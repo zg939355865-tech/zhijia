@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>网关管理</title>
+  <!-- 2026-12-10：依据用户本次需求生成网关管理原型；当前无对应页面蓝图，按 rules/prototype.md 第1节轻量模式制作草稿。
+       列表字段：网关编码、网关名称、状态、首次上报时间、最近一次上报时间、创建人、创建时间，按创建时间倒序。
+       详情字段：网关编码、网关名称、状态、首次上报时间、最近一次上报时间、所属工厂、创建人、创建时间、备注。
+       状态口径：未知=从未上报过；在线=正在上报；离线=设备已离线。
+       上报时间由网关上报自动写入，新增时为空、后续自动获取；原型中状态与上报时间只读，未实现心跳判定阈值，待业务确认。
+       所属工厂跟随菜单页顶部当前水厂；列表、详情与新增编辑按当前水厂展示。
+       网关编码唯一；网关名称、样例编码、状态及上报时间均为虚构演示数据，不代表现场网关或通信实况。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5}
+    .actions{display:flex;gap:10px}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink)}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .btn.danger{color:var(--err)}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;padding:20px 24px;flex:none}
+    .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
+    .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .query-ops{display:flex;justify-content:flex-end;gap:8px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:2;background:var(--bg-soft);font-weight:600;color:var(--gray)}
+    tbody tr:hover{background:#f8fbfc}
+    .check{position:sticky;left:0;z-index:3;width:44px;min-width:44px;text-align:center;background:var(--panel-bg)}
+    th.check{z-index:4;background:var(--bg-soft)}
+    .status{display:inline-block;padding:3px 8px;border-radius:3px;background:var(--ok-bg);color:var(--ok)}
+    .status.offline{background:var(--bg-soft);color:var(--gray)}
+    .status.unknown{background:var(--warn-bg);color:var(--warn)}
+    .link{padding:3px 0;border:0;background:none;color:var(--teal);cursor:pointer}
+    .row-ops{display:flex;gap:12px}
+    .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
+    .pager .total{margin-right:auto;color:var(--gray)}
+    .pager select{width:100px}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .tabs{margin:0 0 20px;border-bottom:1px solid var(--line-soft)}
+    .tab{display:inline-block;padding:10px 16px;color:var(--teal);border-bottom:2px solid var(--teal)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
+    .field .value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .control{height:28px}
+    .wide{grid-column:1/-1}
+    .required{color:var(--err);margin-right:3px}
+    .readonly{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+    .readonly:hover,.readonly:focus{border:0;outline:none;box-shadow:none}
+    .error{min-height:20px;margin:12px 0 0;color:var(--err)}
+    .toast{position:fixed;left:50%;top:50%;z-index:10;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink)}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query-ops{justify-content:flex-end}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query-ops{justify-content:flex-start}.grid{grid-template-columns:1fr}.page-head{gap:12px;align-items:flex-start}.actions{flex-wrap:wrap;justify-content:flex-end}}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    /* 备注按字段顺序填满创建时间后的本行剩余列。 */
+    .grid>.remark-tail{grid-column:span 3}.grid>.remark-tail:nth-child(3n+2){grid-column:span 2}.grid>.remark-tail:nth-child(3n){grid-column:span 1}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid>.remark-tail{grid-column:span 2}.grid>.remark-tail:nth-child(2n){grid-column:span 1}}
+    @media(max-width:640px){.grid{grid-template-columns:1fr}.grid>.remark-tail,.grid>.remark-tail:nth-child(2n){grid-column:1/-1}}
+    .btn,.btn.primary{font-weight:400!important}
+    .form .field{min-height:42px}
+    .form .field .control{height:30px}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head"><h1 id="title">网关管理</h1><div class="actions" id="actions"></div></header>
+    <section class="panel query" id="query">
+      <label>网关编码<input class="control" id="q-code" placeholder="请输入"></label>
+      <label>网关名称<input class="control" id="q-name" placeholder="请输入"></label>
+      <label>状态<select class="control" id="q-status"><option value="">全部</option><option>在线</option><option>离线</option><option>未知</option></select></label>
+      <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
+    </section>
+    <section class="panel list" id="list"><div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer class="pager" id="pager"></footer></section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+  <script>
+    'use strict';
+    // 2026-12-10：依据用户本次字段与增删改查要求生成；状态维护、最后在线时间可编辑、编码唯一及样例数据为原型演示假设，待业务确认。
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    function ago(minutes){const d=new Date(Date.now()-minutes*60000);return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(d)}
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+    const PLANTS=['江陵污水厂','安溪污水厂','稀金污水厂','青浦污水厂','沙河污水厂'];
+    let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
+    if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
+
+    // 网关编码、名称、状态与上报时间为虚构演示数据；最近一次上报时间按打开时刻动态生成，便于持续演示在线/离线/未知。
+    let rows=[
+      {id:'GW-JL-001',name:'进水泵房网关',status:'在线',first:'2026-08-15 09:30:00',last:ago(2),plant:'江陵污水厂',creator:'德清威德',created:'2026-12-09 10:20:00',remark:''},
+      {id:'GW-JL-002',name:'生化池区网关',status:'在线',first:'2026-08-15 10:05:00',last:ago(6),plant:'江陵污水厂',creator:'德清威德',created:'2026-12-09 09:15:00',remark:''},
+      {id:'GW-JL-003',name:'深度处理区网关',status:'离线',first:'2026-09-02 14:20:00',last:ago(4320),plant:'江陵污水厂',creator:'德清威德',created:'2026-12-08 16:40:00',remark:'通信中断，待现场排查。'},
+      {id:'GW-JL-004',name:'污泥脱水机房网关',status:'在线',first:'2026-10-11 08:45:00',last:ago(1),plant:'江陵污水厂',creator:'德清威德',created:'2026-12-08 15:05:00',remark:''},
+      {id:'GW-JL-005',name:'加药间网关',status:'离线',first:'2026-10-11 09:10:00',last:ago(7200),plant:'江陵污水厂',creator:'德清威德',created:'2026-12-08 11:30:00',remark:'设备检修停机。'},
+      {id:'GW-JL-006',name:'出水在线监测网关',status:'未知',first:'',last:'',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-07 14:20:00',remark:'新装网关，尚未完成联网调试。'},
+      {id:'GW-JL-007',name:'中控室汇聚网关',status:'在线',first:'2026-07-20 16:30:00',last:ago(4),plant:'江陵污水厂',creator:'德清威德',created:'2026-12-07 09:10:00',remark:''},
+      {id:'GW-AX-001',name:'进水泵房网关',status:'在线',first:'2026-09-12 09:00:00',last:ago(3),plant:'安溪污水厂',creator:'德清威德',created:'2026-12-09 11:05:00',remark:''},
+      {id:'GW-AX-002',name:'生化池区网关',status:'离线',first:'2026-09-12 09:20:00',last:ago(5760),plant:'安溪污水厂',creator:'德清威德',created:'2026-12-08 14:35:00',remark:'供电线路检修，暂停通信。'},
+      {id:'GW-AX-003',name:'中控室汇聚网关',status:'在线',first:'2026-06-30 15:10:00',last:ago(5),plant:'安溪污水厂',creator:'德清威德',created:'2026-12-06 16:10:00',remark:''},
+      {id:'GW-XJ-001',name:'进水泵房网关',status:'在线',first:'2026-09-25 10:15:00',last:ago(2),plant:'稀金污水厂',creator:'德清威德',created:'2026-12-09 08:50:00',remark:''},
+      {id:'GW-XJ-002',name:'污泥脱水机房网关',status:'未知',first:'',last:'',plant:'稀金污水厂',creator:'德清威德',created:'2026-12-08 10:25:00',remark:'待接入调试。'},
+      {id:'GW-XJ-003',name:'中控室汇聚网关',status:'在线',first:'2026-07-08 14:40:00',last:ago(7),plant:'稀金污水厂',creator:'德清威德',created:'2026-12-05 15:40:00',remark:''},
+      {id:'GW-QP-001',name:'进水泵房网关',status:'在线',first:'2026-10-02 08:30:00',last:ago(4),plant:'青浦污水厂',creator:'德清威德',created:'2026-12-09 09:40:00',remark:''},
+      {id:'GW-QP-002',name:'加药间网关',status:'离线',first:'2026-10-02 08:55:00',last:ago(2880),plant:'青浦污水厂',creator:'德清威德',created:'2026-12-07 11:15:00',remark:'通信模块故障，已报修。'},
+      {id:'GW-QP-003',name:'出水在线监测网关',status:'在线',first:'2026-05-18 11:20:00',last:ago(1),plant:'青浦污水厂',creator:'德清威德',created:'2026-12-04 14:05:00',remark:''},
+      {id:'GW-SH-001',name:'进水泵房网关',status:'在线',first:'2026-11-01 09:05:00',last:ago(3),plant:'沙河污水厂',creator:'德清威德',created:'2026-12-09 10:50:00',remark:''},
+      {id:'GW-SH-002',name:'中控室汇聚网关',status:'离线',first:'2026-08-22 16:50:00',last:ago(10080),plant:'沙河污水厂',creator:'德清威德',created:'2026-12-03 09:30:00',remark:'厂区网络改造期间停用。'}
+    ];
+
+    let query={code:'',name:'',status:''},page=1,size=5,selected=new Set(),draft=null;
+
+    function statusTag(status){
+      const cls=status==='在线'?'online':status==='离线'?'offline':'unknown';
+      return `<span class="status ${cls}">${esc(status)}</span>`;
+    }
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function filtered(){
+      return rows.filter(r=>r.plant===currentPlant)
+        .filter(r=>(!query.code||r.id.toLowerCase().includes(query.code.toLowerCase()))&&(!query.name||r.name.includes(query.name))&&(!query.status||r.status===query.status))
+        .sort((a,b)=>b.created.localeCompare(a.created));
+    }
+
+    function showList(){draft=null;$('title').textContent='网关管理';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;renderList()}
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([button('批量删除',()=>remove([...selected]),'danger',!selected.size),button('新增',()=>edit(null),'primary')]);
+      $('thead').innerHTML='<tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th>网关编码</th><th>网关名称</th><th>状态</th><th>首次上报时间</th><th>最近一次上报时间</th><th>创建人</th><th>创建时间</th><th>操作</th></tr>';
+      $('tbody').innerHTML=visible.map(r=>`<tr><td class="check"><input type="checkbox" data-check="${esc(r.id)}" ${selected.has(r.id)?'checked':''} aria-label="选择${esc(r.name)}"></td><td><button class="link" data-view="${esc(r.id)}">${esc(r.id)}</button></td><td>${esc(r.name)}</td><td>${statusTag(r.status)}</td><td>${esc(r.first||'—')}</td><td>${esc(r.last||'—')}</td><td>${esc(r.creator)}</td><td>${esc(r.created)}</td><td><div class="row-ops"><button class="link" data-edit="${esc(r.id)}">编辑</button><button class="link" data-delete="${esc(r.id)}">删除</button></div></td></tr>`).join('')||'<tr><td colspan="9" style="height:160px;text-align:center;color:var(--gray)">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.id));
+      $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.id):selected.delete(r.id));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>view(rows.find(r=>r.id===el.dataset.view)));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>edit(rows.find(r=>r.id===el.dataset.edit)));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>remove([el.dataset.delete]));
+      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+    }
+    function remove(ids){
+      if(!ids.length)return;
+      rows=rows.filter(r=>!ids.includes(r.id));
+      ids.forEach(id=>selected.delete(id));
+      renderList();
+    }
+
+    function field(label,content,options={}){
+      const cls=label==='备注'?'remark-tail':options.wide?'wide':'';
+      return `<div class="field ${cls}"><label>${options.required?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`;
+    }
+    function input(key,value='',readOnly=false){
+      return `<input class="control ${readOnly?'readonly':''}" id="f-${key}" value="${esc(value)}" ${readOnly?'readonly':''}>`;
+    }
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions)}
+
+    function edit(row){
+      draft=row?{...row,originalId:row.id}:{id:'',name:'',status:'未知',first:'',last:'',plant:currentPlant,creator:currentUser,created:'',remark:'',originalId:null};
+      stage(row?'编辑网关':'新增网关',[button('返回列表',showList),button('保存',save,'primary')]);
+      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('网关编码',input('id',draft.id),{required:true})}
+        ${field('网关名称',input('name',draft.name),{required:true})}
+        ${field('状态',statusTag(draft.status))}
+        ${field('首次上报时间',`<input class="control readonly" id="f-first" value="${esc(draft.first)}" readonly aria-label="首次上报时间">`)}
+        ${field('最近一次上报时间',`<input class="control readonly" id="f-last" value="${esc(draft.last)}" readonly aria-label="最近一次上报时间">`)}
+        ${field('所属工厂',input('plant',draft.plant,true))}
+        ${field('创建人',input('creator',draft.creator,true))}
+        ${field('创建时间',input('created',draft.created,true))}
+        ${field('备注',`<input class="control" id="f-remark" value="${esc(draft.remark)}" placeholder="请输入">`)}
+      </div><p class="error" id="error" role="alert"></p>`;
+    }
+
+    function save(){
+      const id=$('f-id').value.trim(),name=$('f-name').value.trim(),error=$('error');
+      if(!id){error.textContent='请输入网关编码。';return}
+      if(!name){error.textContent='请输入网关名称。';return}
+      if(rows.some(r=>r.id===id&&r.id!==draft.originalId)){error.textContent='网关编码已存在。';return}
+      draft={...draft,id,name,plant:currentPlant,remark:$('f-remark').value.trim(),creator:draft.creator||currentUser,created:draft.created||now()};
+      const index=rows.findIndex(r=>r.id===draft.originalId);
+      if(index>=0)rows[index]=draft;else rows.push(draft);
+      selected.clear();page=1;showList();toast('保存成功');
+    }
+
+    function view(row){
+      stage('网关详情',[button('返回列表',showList)]);
+      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('网关编码',esc(row.id))}
+        ${field('网关名称',esc(row.name))}
+        ${field('状态',statusTag(row.status))}
+        ${field('首次上报时间',esc(row.first||'—'))}
+        ${field('最近一次上报时间',esc(row.last||'—'))}
+        ${field('所属工厂',esc(row.plant))}
+        ${field('创建人',esc(row.creator))}
+        ${field('创建时间',esc(row.created))}
+        ${field('备注',esc(row.remark||'—'))}
+      </div>`;
+    }
+
+    $('search').onclick=()=>{query={code:$('q-code').value.trim(),name:$('q-name').value.trim(),status:$('q-status').value};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');query={code:'',name:'',status:''};page=1;selected.clear();renderList()};
+
+    /* 2026-12-10：接收菜单页顶部水厂切换，列表、所属工厂与新增编辑同步当前水厂。 */
+    window.addEventListener('message',event=>{
+      const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
+      if(!plant||typeof plant!=='string'||plant===currentPlant)return;
+      const wasForm=!$('form').hidden;
+      currentPlant=plant;
+      selected.clear();
+      showList();
+      if(wasForm)toast('已切换工厂，未保存内容已取消');
+    });
+
+    showList();
+  </script>
+</body>
+</html>

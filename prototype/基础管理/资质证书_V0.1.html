@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>资质证书</title>
+  <!-- 2026-12-10：依据用户本次需求生成资质证书原型；当前无对应页面蓝图，按 rules/prototype.md 第1节轻量模式制作草稿。
+       演示假设：状态由“证书有效期至”和“下次复审日期”自动判定，表单内只读展示。
+       状态口径（三态，互斥）：生效=当前日期≤证书有效期至且（下次复审日期不存在或当前日期≤下次复审日期）；已过期=当前日期>证书有效期至；待复审=下次复审日期存在且当前日期>下次复审日期且当前日期≤证书有效期至。
+       复审周期与证书类别的默认对应、证书编号唯一性、人员清单、证书编号及样例数据均为演示假设，待业务确认；
+       证书类别与周期仅用于界面演示，不替代发证机关规定。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5}
+    .actions{display:flex;gap:10px}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink)}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .btn.danger{color:var(--err)}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;padding:20px 24px;flex:none}
+    .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
+    .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .query-ops{display:flex;justify-content:flex-end;gap:8px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:2;background:var(--bg-soft);font-weight:600;color:var(--gray)}
+    tbody tr:hover{background:#f8fbfc}
+    .check{position:sticky;left:0;z-index:3;width:44px;min-width:44px;text-align:center;background:var(--panel-bg)}
+    th.check{z-index:4;background:var(--bg-soft)}
+    .status{display:inline-block;padding:3px 8px;border-radius:3px;background:var(--ok-bg);color:var(--ok)}
+    .status.invalid{background:var(--err-bg);color:var(--err)}
+    .status.review{background:var(--warn-bg);color:var(--warn)}
+    .status.pending{background:var(--bg-soft);color:var(--gray)}
+    .link{padding:3px 0;border:0;background:none;color:var(--teal);cursor:pointer}
+    .row-ops{display:flex;gap:12px}
+    .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
+    .pager .total{margin-right:auto;color:var(--gray)}
+    .pager select{width:100px}
+        .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .tabs{margin:0 0 20px;border-bottom:1px solid var(--line-soft)}
+    .tab{display:inline-block;padding:10px 16px;color:var(--teal);border-bottom:2px solid var(--teal)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
+    .field .value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .control{height:28px}
+    .wide{grid-column:1/-1}
+    .required{color:var(--err);margin-right:3px}
+    .readonly{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+    .readonly:hover,.readonly:focus{border:0;outline:none;box-shadow:none}
+    .picker{display:flex;gap:8px;width:100%}
+    .picker-input{flex:1;min-width:0;background:var(--bg-soft);cursor:pointer}
+    .picker .btn{height:28px;padding:0 10px;flex:none}
+    .error{min-height:20px;margin:12px 0 0;color:var(--err)}
+    .toast{position:fixed;left:50%;top:50%;z-index:20;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink)}
+    dialog{border:1px solid var(--line);border-radius:8px;padding:24px;width:min(900px,95vw);max-height:90vh;color:var(--ink);background:var(--panel-bg)}
+    dialog::backdrop{background:var(--mask)}
+    .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    .modal-head h2{margin:0;font-size:18px}
+    .modal-query{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;margin-bottom:16px;align-items:end}
+    .modal-query label{display:flex;flex-direction:column;gap:6px;color:var(--gray)}
+    .modal-query .query-ops{padding-bottom:0}
+    .modal-table{max-height:44vh;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    .modal-table th,.modal-table td{height:40px;padding:6px 12px}
+    .modal-table tbody tr{cursor:pointer}
+    .modal-table tbody tr.picked{background:var(--info-bg)}
+    .modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query-ops{justify-content:flex-end}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query-ops{justify-content:flex-start}.grid{grid-template-columns:1fr}.page-head{gap:12px;align-items:flex-start}.actions{flex-wrap:wrap;justify-content:flex-end}.modal-query{grid-template-columns:1fr}}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    /* 备注按字段顺序填满创建时间后的本行剩余列。 */
+    .grid>.remark-tail{grid-column:span 3}.grid>.remark-tail:nth-child(3n+2){grid-column:span 2}.grid>.remark-tail:nth-child(3n){grid-column:span 1}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid>.remark-tail{grid-column:span 2}.grid>.remark-tail:nth-child(2n){grid-column:span 1}}
+    @media(max-width:640px){.grid{grid-template-columns:1fr}.grid>.remark-tail,.grid>.remark-tail:nth-child(2n){grid-column:1/-1}}
+    .btn,.btn.primary{font-weight:400!important}
+    .form .field{min-height:42px}
+    .form .field .control{height:30px}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head"><h1 id="title">资质证书</h1><div class="actions" id="actions"></div></header>
+    <section class="panel query" id="query">
+      <label>姓名<input class="control" id="q-name" placeholder="请输入"></label>
+      <label>状态<select class="control" id="q-status"><option value="">全部</option><option>生效</option><option>待复审</option><option>已过期</option></select></label>
+      <label>证书类别<select class="control" id="q-category"><option value="">全部</option></select></label>
+      <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
+    </section>
+    <section class="panel list" id="list"><div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer class="pager" id="pager"></footer></section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+
+  <dialog id="personPicker" aria-labelledby="personPickerTitle">
+    <div class="modal-head"><h2 id="personPickerTitle">选择人员</h2><button class="btn" id="closePerson" type="button" aria-label="关闭">×</button></div>
+    <div class="modal-query">
+      <label>姓名或工号<input class="control" id="p-keyword" placeholder="请输入" autofocus></label>
+      <label>部门<select class="control" id="p-dept"><option value="">全部</option></select></label>
+      <div class="query-ops"><button class="btn" id="p-reset" type="button">重置</button><button class="btn primary" id="p-search" type="button">查询</button></div>
+    </div>
+    <div class="modal-table"><table><thead><tr><th class="check"></th><th>姓名</th><th>工号</th><th>部门</th><th>岗位</th></tr></thead><tbody id="personBody"></tbody></table></div>
+    <div class="modal-footer"><button class="btn" id="p-cancel" type="button">返回</button><button class="btn primary" id="p-confirm" type="button" disabled>确定</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+  <script>
+    'use strict';
+    // 2026-12-10：依据用户字段与查询要求生成；状态自动判定、人员弹窗、证书类别与周期联动为原型演示逻辑，待业务确认。
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const pad=n=>String(n).padStart(2,'0');
+    const isoDate=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    const todayISO=(()=>{const d=new Date();return isoDate(d)})();
+    function rel(y=0,m=0,d=0){const now=new Date();return isoDate(new Date(now.getFullYear()+y,now.getMonth()+m,now.getDate()+d,12))}
+    function addYears(dateStr,years){
+      if(!dateStr||!years)return '';
+      const [y,m,d]=dateStr.split('-').map(Number);
+      const lastDay=new Date(y+years,m,0).getDate();
+      return `${y+years}-${pad(m)}-${pad(Math.min(d,lastDay))}`;
+    }
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+    let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
+
+    const CATEGORIES=[
+      {name:'低压电工',cycle:3},
+      {name:'高压电工',cycle:3},
+      {name:'熔化焊接与热切割',cycle:3},
+      {name:'高处作业',cycle:3},
+      {name:'有限空间作业',cycle:3},
+      {name:'起重机械',cycle:4},
+      {name:'场（厂）内机动车辆',cycle:4},
+      {name:'锅炉水处理',cycle:4},
+      {name:'压力容器',cycle:4},
+      {name:'安全生产管理',cycle:3},
+      {name:'污水处理工',cycle:0},
+      {name:'水质化验员',cycle:3},
+      {name:'消防设施操作员',cycle:0}
+    ];
+    const CYCLES=[{value:0,label:'不需要复审'},{value:1,label:'1年'},{value:2,label:'2年'},{value:3,label:'3年'},{value:4,label:'4年'},{value:5,label:'5年'},{value:6,label:'6年'}];
+    function people(plant,list){return list.map(([id,name,dept,post])=>({id,name,dept,post,plant}))}
+    // 人员为虚构演示数据，仅用于“当前工厂人员”选择弹窗，不代表现场组织或真实人员。
+    const peopleByPlant={
+      '江陵污水厂':people('江陵污水厂',[
+        ['P0101','王建国','运行部','运行班长'],['P0102','李海峰','机电部','电气维修工'],['P0103','张卫东','机电部','焊工'],
+        ['P0104','陈志强','运行部','中控值班员'],['P0105','刘晓峰','安全部','安全员'],['P0106','赵明','化验室','水质化验员'],
+        ['P0107','周文斌','污泥车间','污泥处理工'],['P0108','孙立新','设备部','起重设备操作工'],['P0109','吴国强','设备部','叉车司机'],
+        ['P0110','徐晓东','运行部','污水处理工'],['P0111','郑海涛','机电部','高压电工'],['P0112','马晓燕','化验室','化验员'],
+        ['P0113','高敏','安全部','安全管理员'],['P0114','蒋丽华','运行部','中控值班员'],['P0115','何俊','运行部','巡检工']
+      ]),
+      '安溪污水厂':people('安溪污水厂',[
+        ['P0201','沈国平','机电部','电工'],['P0202','陆伟','运行部','运行班长'],['P0203','方志明','运行部','污水处理工'],
+        ['P0204','许文静','化验室','化验员'],['P0205','曹建华','安全部','安全员'],['P0206','邓丽','运行部','中控值班员']
+      ]),
+      '稀金污水厂':people('稀金污水厂',[
+        ['P0301','顾晓明','机电部','焊工'],['P0302','钱伟东','设备部','起重设备操作工'],['P0303','袁志刚','机电部','电工'],
+        ['P0304','傅晓燕','化验室','化验员'],['P0305','钟国华','运行部','运行班长'],['P0306','汪海燕','运行部','污水处理工']
+      ]),
+      '青浦污水厂':people('青浦污水厂',[
+        ['P0401','朱红梅','化验室','水质化验员'],['P0402','韩立','安全部','安全管理员'],['P0403','邵军','机电部','电工'],
+        ['P0404','崔晓峰','运行部','中控值班员'],['P0405','金丽','运行部','污水处理工'],['P0406','戴志强','设备部','叉车司机']
+      ]),
+      '沙河污水厂':people('沙河污水厂',[
+        ['P0501','罗建军','机电部','高压电工'],['P0502','唐敏','运行部','污水处理工'],['P0503','彭伟','运行部','运行班长'],
+        ['P0504','董雪','化验室','化验员'],['P0505','傅强','安全部','安全员'],['P0506','严晓东','设备部','维修工']
+      ])
+    };
+    if(!peopleByPlant[currentPlant])currentPlant=Object.keys(peopleByPlant)[0];
+
+    // 证书编号、日期与人员均为虚构演示数据；有效期与复审日期按打开当天动态生成，便于持续演示生效/待复审/已过期。
+    let rows=[
+      {id:'C001',personId:'P0101',personName:'王建国',category:'低压电工',number:'ZJ-TZ-2018-060117',first:rel(-8,-4),validTo:rel(4,-4),lastReview:rel(-1,-4),cycle:3,issuer:'属地应急管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-09 10:20:00',remark:''},
+      {id:'C002',personId:'P0102',personName:'李海峰',category:'高压电工',number:'ZJ-TZ-2016-110243',first:rel(-10,-1),validTo:rel(2,-1),lastReview:rel(-1,-1),cycle:3,issuer:'属地应急管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-09 09:35:00',remark:''},
+      {id:'C003',personId:'P0103',personName:'张卫东',category:'熔化焊接与热切割',number:'ZJ-TZ-2017-100358',first:rel(-9,-2),validTo:rel(3,-2),lastReview:rel(-3,-2),cycle:3,issuer:'属地应急管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-08 16:10:00',remark:'复审已逾期，待安排复训。'},
+      {id:'C004',personId:'P0104',personName:'陈志强',category:'有限空间作业',number:'ZJ-TZ-2023-070426',first:rel(-3,-5),validTo:rel(3,-5),lastReview:rel(-1,-5),cycle:3,issuer:'属地应急管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-08 14:25:00',remark:''},
+      {id:'C005',personId:'P0105',personName:'刘晓峰',category:'安全生产管理',number:'ZJ-AQ-2024-040512',first:rel(-2,-8),validTo:rel(1,-8),lastReview:'',cycle:3,issuer:'属地应急管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-08 11:05:00',remark:''},
+      {id:'C006',personId:'P0106',personName:'赵明',category:'水质化验员',number:'ZJ-HY-2022-090631',first:rel(-4,-3),validTo:rel(1,-3),lastReview:rel(-2,-3),cycle:3,issuer:'职业技能等级认定机构',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-07 15:40:00',remark:''},
+      {id:'C007',personId:'P0107',personName:'周文斌',category:'有限空间作业',number:'ZJ-TZ-2024-020744',first:rel(-2,-10),validTo:rel(4,-10),lastReview:rel(-2,-10),cycle:3,issuer:'属地应急管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-07 10:15:00',remark:''},
+      {id:'C008',personId:'P0108',personName:'孙立新',category:'起重机械',number:'TS6-3305-2023-0612',first:rel(-5,-6),validTo:rel(3,-6),lastReview:rel(-1,-6),cycle:4,issuer:'属地市场监督管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-06 16:30:00',remark:''},
+      {id:'C009',personId:'P0109',personName:'吴国强',category:'场（厂）内机动车辆',number:'TS6-3305-2022-1187',first:rel(-4,0,20),validTo:rel(0,0,20),lastReview:rel(-4,0,20),cycle:4,issuer:'属地市场监督管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-06 09:20:00',remark:'有效期临近，已列入复审计划。'},
+      {id:'C010',personId:'P0110',personName:'徐晓东',category:'污水处理工',number:'ZY-2021-100832',first:rel(-5,-2),validTo:rel(15),lastReview:'',cycle:0,issuer:'职业技能等级认定机构',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-05 14:50:00',remark:'职业技能等级证书，长期有效。'},
+      {id:'C011',personId:'P0111',personName:'郑海涛',category:'低压电工',number:'ZJ-TZ-2017-050911',first:rel(-9,-7),validTo:rel(-3,-7),lastReview:rel(-6,-7),cycle:3,issuer:'属地应急管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-04 09:30:00',remark:'证书已过期，续期材料准备中。'},
+      {id:'C012',personId:'P0112',personName:'马晓燕',category:'水质化验员',number:'ZJ-HY-2020-110325',first:rel(-6,-1),validTo:rel(0,-1),lastReview:rel(-3,-1),cycle:3,issuer:'职业技能等级认定机构',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-03 15:20:00',remark:'已提交复审申请，待发证机构受理。'},
+      {id:'C013',personId:'P0113',personName:'高敏',category:'消防设施操作员',number:'XF-2023-080416',first:rel(-3,-4),validTo:rel(5,-4),lastReview:'',cycle:0,issuer:'消防救援机构',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-05 10:05:00',remark:''},
+      {id:'C014',personId:'P0114',personName:'蒋丽华',category:'有限空间作业',number:'ZJ-TZ-2025-030128',first:rel(-1,-9),validTo:rel(5,-9),lastReview:rel(-1,-9),cycle:3,issuer:'属地应急管理局',plant:'江陵污水厂',creator:'德清威德',created:'2026-12-04 16:45:00',remark:''},
+      {id:'C015',personId:'P0201',personName:'沈国平',category:'低压电工',number:'ZJ-TZ-2019-070522',first:rel(-7,-5),validTo:rel(5,-5),lastReview:rel(-1,-5),cycle:3,issuer:'属地应急管理局',plant:'安溪污水厂',creator:'德清威德',created:'2026-12-03 10:10:00',remark:''},
+      {id:'C016',personId:'P0202',personName:'陆伟',category:'有限空间作业',number:'ZJ-TZ-2020-100619',first:rel(-6,-2),validTo:rel(0,-2),lastReview:rel(-3,-2),cycle:3,issuer:'属地应急管理局',plant:'安溪污水厂',creator:'德清威德',created:'2026-12-02 16:05:00',remark:'证书到期未复审，需重新培训取证。'},
+      {id:'C017',personId:'P0301',personName:'顾晓明',category:'熔化焊接与热切割',number:'ZJ-TZ-2021-090735',first:rel(-5,-3),validTo:rel(1,-3),lastReview:rel(-2,-3),cycle:3,issuer:'属地应急管理局',plant:'稀金污水厂',creator:'德清威德',created:'2026-12-02 09:40:00',remark:''},
+      {id:'C018',personId:'P0302',personName:'钱伟东',category:'起重机械',number:'TS6-3305-2023-0524',first:rel(-3,-7),validTo:rel(1,-7),lastReview:rel(-3,-7),cycle:4,issuer:'属地市场监督管理局',plant:'稀金污水厂',creator:'德清威德',created:'2026-12-01 15:30:00',remark:''},
+      {id:'C019',personId:'P0401',personName:'朱红梅',category:'水质化验员',number:'ZJ-HY-2022-030817',first:rel(-4,-9),validTo:rel(2,-9),lastReview:rel(-1,-9),cycle:3,issuer:'职业技能等级认定机构',plant:'青浦污水厂',creator:'德清威德',created:'2026-12-01 10:25:00',remark:''},
+      {id:'C020',personId:'P0402',personName:'韩立',category:'安全生产管理',number:'ZJ-AQ-2023-110923',first:rel(-3,-1),validTo:rel(0,-1),lastReview:rel(-3,-1),cycle:3,issuer:'属地应急管理局',plant:'青浦污水厂',creator:'德清威德',created:'2026-11-30 16:15:00',remark:'证书已到期，换证申请待提交。'},
+      {id:'C021',personId:'P0501',personName:'罗建军',category:'高压电工',number:'ZJ-TZ-2020-080341',first:rel(-6,-4),validTo:rel(6,-4),lastReview:rel(-1,-4),cycle:3,issuer:'属地应急管理局',plant:'沙河污水厂',creator:'德清威德',created:'2026-11-30 09:50:00',remark:''},
+      {id:'C022',personId:'P0502',personName:'唐敏',category:'污水处理工',number:'ZY-2024-060254',first:rel(-2,-6),validTo:rel(18),lastReview:'',cycle:0,issuer:'职业技能等级认定机构',plant:'沙河污水厂',creator:'德清威德',created:'2026-11-28 14:35:00',remark:'职业技能等级证书，长期有效。'}
+    ].map(r=>({...r,nextReview:r.cycle>0?addYears(r.lastReview||r.first,r.cycle):''}));
+
+    let query={name:'',status:'',category:''},page=1,size=5,selected=new Set(),draft=null,pickedPerson='';
+
+    function statusOf(row){
+      if(!row.validTo)return '已过期';
+      if(todayISO>row.validTo)return '已过期';
+      if(row.nextReview&&todayISO>row.nextReview)return '待复审';
+      return '生效';
+    }
+    function statusTag(row){const s=statusOf(row),cls=s==='已过期'?'invalid':s==='待复审'?'review':'';return `<span class="status ${cls}">${s}</span>`}
+    function cycleLabel(c){return c===0?'不需要复审':`${c}年`}
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function filtered(){return rows.filter(r=>r.plant===currentPlant).filter(r=>(!query.name||r.personName.includes(query.name))&&(!query.status||statusOf(r)===query.status)&&(!query.category||r.category===query.category)).sort((a,b)=>b.created.localeCompare(a.created))}
+
+    function showList(){draft=null;$('title').textContent='资质证书';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;renderList()}
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      // 2026-12-10：按项目既有口径，导入、导出仅作界面入口，不实现功能。
+      setActions([button('导入',()=>{}),button('导出',()=>{}),button('批量删除',()=>remove([...selected]),'danger',!selected.size),button('新增',()=>edit(null),'primary')]);
+      $('thead').innerHTML='<tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th>姓名</th><th>状态</th><th>证书类别</th><th>首次发证日期</th><th>证书有效期至</th><th>上次复审日期</th><th>下次复审日期</th><th>操作</th></tr>';
+      $('tbody').innerHTML=visible.map(r=>`<tr><td class="check"><input type="checkbox" data-check="${esc(r.id)}" ${selected.has(r.id)?'checked':''} aria-label="选择${esc(r.personName)}"></td><td><button class="link" data-view="${esc(r.id)}">${esc(r.personName)}</button></td><td>${statusTag(r)}</td><td>${esc(r.category)}</td><td>${esc(r.first)}</td><td>${esc(r.validTo)}</td><td>${esc(r.lastReview||'—')}</td><td>${esc(r.nextReview||'—')}</td><td><div class="row-ops"><button class="link" data-edit="${esc(r.id)}">编辑</button><button class="link" data-delete="${esc(r.id)}">删除</button></div></td></tr>`).join('')||'<tr><td colspan="9" style="height:160px;text-align:center;color:var(--gray)">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.id));
+      $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.id):selected.delete(r.id));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>view(rows.find(r=>r.id===el.dataset.view)));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>edit(rows.find(r=>r.id===el.dataset.edit)));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>remove([el.dataset.delete]));
+      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+    }
+    function remove(ids){
+      if(!ids.length)return;
+      rows=rows.filter(r=>!ids.includes(r.id));
+      ids.forEach(id=>selected.delete(id));
+      renderList();
+    }
+
+    function field(label,content,options={}){
+      const cls=label==='备注'?'remark-tail':options.wide?'wide':'';
+      return `<div class="field ${cls}"><label>${options.required?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`;
+    }
+    function input(key,value='',readOnly=false){
+      return `<input class="control ${readOnly?'readonly':''}" id="f-${key}" value="${esc(value)}" ${readOnly?'readonly':''}>`;
+    }
+    function dateInput(key,value=''){
+      return `<input class="control" type="date" id="f-${key}" value="${esc(value)}">`;
+    }
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions)}
+
+    function formStatusTag(){
+      const validTo=$('f-validTo').value,cycle=Number($('f-cycle').value),next=cycle>0?addYears($('f-lastReview').value||$('f-first').value,cycle):'';
+      if(!validTo)return '<span class="status pending">—</span>';
+      if(todayISO>validTo)return '<span class="status invalid">已过期</span>';
+      if(next&&todayISO>next)return '<span class="status review">待复审</span>';
+      return '<span class="status">生效</span>';
+    }
+    function refreshDerived(){
+      const first=$('f-first').value,last=$('f-lastReview').value,cycle=Number($('f-cycle').value);
+      const next=cycle>0?addYears(last||first,cycle):'';
+      $('f-nextReview').value=next;
+      $('f-status-wrap').innerHTML=formStatusTag();
+    }
+
+    function edit(row){
+      draft=row?{...row}:{id:'',personId:'',personName:'',category:'',number:'',first:'',validTo:'',lastReview:'',cycle:3,nextReview:'',issuer:'',plant:currentPlant,creator:currentUser,created:'',remark:''};
+      stage(row?'编辑资质证书':'新增资质证书',[button('返回列表',showList),button('保存',save,'primary')]);
+      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('姓名',`<div class="picker"><input class="control picker-input" id="f-person" value="${esc(draft.personName)}" readonly placeholder="请选择" aria-label="姓名"><button class="btn picker-btn" id="pick-person" type="button">选择</button></div>`,{required:true})}
+        ${field('状态',`<span id="f-status-wrap"><span class="status pending">—</span></span>`)}
+        ${field('证书类别',`<select class="control" id="f-category"><option value="">请选择</option>${CATEGORIES.map(c=>`<option value="${esc(c.name)}" ${c.name===draft.category?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`,{required:true})}
+        ${field('证书编号',`<input class="control" id="f-number" value="${esc(draft.number)}" placeholder="请输入">`,{required:true})}
+        ${field('首次发证日期',dateInput('first',draft.first),{required:true})}
+        ${field('证书有效期至',dateInput('validTo',draft.validTo),{required:true})}
+        ${field('上次复审日期',dateInput('lastReview',draft.lastReview))}
+        ${field('下次复审日期',`<input class="control readonly" id="f-nextReview" value="${esc(draft.nextReview||'')}" readonly aria-label="下次复审日期">`)}
+        ${field('复审周期',`<select class="control" id="f-cycle">${CYCLES.map(c=>`<option value="${c.value}" ${c.value===draft.cycle?'selected':''}>${c.label}</option>`).join('')}</select>`,{required:true})}
+        ${field('发证部门',`<input class="control" id="f-issuer" value="${esc(draft.issuer)}" placeholder="请输入">`,{required:true})}
+        ${field('所属工厂',input('plant',draft.plant,true))}
+        ${field('创建人',input('creator',draft.creator,true))}
+        ${field('创建时间',input('created',draft.created,true))}
+        ${field('备注',`<input class="control" id="f-remark" value="${esc(draft.remark)}" placeholder="请输入">`)}
+      </div><p class="error" id="error" role="alert"></p>`;
+      $('pick-person').onclick=openPerson;
+      $('f-person').onclick=openPerson;
+      $('f-category').onchange=()=>{
+        const c=CATEGORIES.find(x=>x.name===$('f-category').value);
+        if(c)$('f-cycle').value=String(c.cycle);
+        refreshDerived();
+      };
+      $('f-first').onchange=()=>{
+        const first=$('f-first').value;
+        if(first){$('f-validTo').min=first;$('f-lastReview').min=first}
+        refreshDerived();
+      };
+      $('f-validTo').onchange=refreshDerived;
+      $('f-lastReview').onchange=refreshDerived;
+      $('f-cycle').onchange=refreshDerived;
+      refreshDerived();
+    }
+
+    function save(){
+      const personName=$('f-person').value.trim();
+      const category=$('f-category').value;
+      const number=$('f-number').value.trim();
+      const first=$('f-first').value;
+      const validTo=$('f-validTo').value;
+      const lastReview=$('f-lastReview').value;
+      const cycle=Number($('f-cycle').value);
+      const issuer=$('f-issuer').value.trim();
+      const error=$('error');
+      if(!personName){error.textContent='请选择姓名。';return}
+      if(!category){error.textContent='请选择证书类别。';return}
+      if(!number){error.textContent='请输入证书编号。';return}
+      if(!first){error.textContent='请选择首次发证日期。';return}
+      if(!validTo){error.textContent='请选择证书有效期至。';return}
+      if(validTo<=first){error.textContent='证书有效期至须晚于首次发证日期。';return}
+      if(lastReview&&lastReview<first){error.textContent='上次复审日期不得早于首次发证日期。';return}
+      if(lastReview&&lastReview>validTo){error.textContent='上次复审日期不得晚于证书有效期至。';return}
+      if(lastReview&&lastReview>todayISO){error.textContent='上次复审日期不得晚于当前日期。';return}
+      if(!issuer){error.textContent='请输入发证部门。';return}
+      if(rows.some(r=>r.id!==draft.id&&r.number===number)){error.textContent='证书编号已存在。';return}
+      const nextReview=cycle>0?addYears(lastReview||first,cycle):'';
+      draft={...draft,personName,category,number,first,validTo,lastReview,cycle,nextReview,issuer,plant:currentPlant,remark:$('f-remark').value.trim(),creator:draft.creator||currentUser,created:draft.created||now()};
+      const index=rows.findIndex(r=>r.id===draft.id);
+      if(index>=0)rows[index]=draft;else rows.push({...draft,id:'C'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)});
+      selected.clear();page=1;showList();toast('保存成功');
+    }
+
+    function view(row){
+      stage('资质证书详情',[button('返回列表',showList)]);
+      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('姓名',esc(row.personName))}
+        ${field('状态',statusTag(row))}
+        ${field('证书类别',esc(row.category))}
+        ${field('证书编号',esc(row.number))}
+        ${field('首次发证日期',esc(row.first))}
+        ${field('证书有效期至',esc(row.validTo))}
+        ${field('上次复审日期',esc(row.lastReview||'—'))}
+        ${field('下次复审日期',esc(row.nextReview||'—'))}
+        ${field('复审周期',cycleLabel(row.cycle))}
+        ${field('发证部门',esc(row.issuer))}
+        ${field('所属工厂',esc(row.plant))}
+        ${field('创建人',esc(row.creator))}
+        ${field('创建时间',esc(row.created))}
+        ${field('备注',esc(row.remark||'—'))}
+      </div>`;
+    }
+
+    function openPerson(){
+      if(!draft)return;
+      pickedPerson=draft.personId||'';
+      $('p-keyword').value='';
+      const peopleList=peopleByPlant[currentPlant]||[];
+      const depts=[...new Set(peopleList.map(p=>p.dept))];
+      $('p-dept').innerHTML='<option value="">全部</option>'+depts.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
+      renderPeople();
+      if(!$('personPicker').open)$('personPicker').showModal();
+      $('p-keyword').focus();
+    }
+    function renderPeople(){
+      const keyword=$('p-keyword').value.trim().toLowerCase(),dept=$('p-dept').value;
+      const list=(peopleByPlant[currentPlant]||[]).filter(p=>(!keyword||p.name.includes(keyword)||p.id.toLowerCase().includes(keyword))&&(!dept||p.dept===dept));
+      $('personBody').innerHTML=list.map(p=>`<tr data-person="${esc(p.id)}" class="${p.id===pickedPerson?'picked':''}"><td class="check"><input type="radio" name="person" value="${esc(p.id)}" ${p.id===pickedPerson?'checked':''} aria-label="选择${esc(p.name)}"></td><td>${esc(p.name)}</td><td>${esc(p.id)}</td><td>${esc(p.dept)}</td><td>${esc(p.post)}</td></tr>`).join('')||'<tr><td colspan="5" style="height:120px;text-align:center;color:var(--gray)">暂无人员</td></tr>';
+      $('p-confirm').disabled=!list.some(p=>p.id===pickedPerson);
+      document.querySelectorAll('[data-person]').forEach(tr=>{
+        tr.onclick=e=>{if(e.target.matches('input'))return;pickedPerson=tr.dataset.person;renderPeople()};
+      });
+      document.querySelectorAll('input[name="person"]').forEach(r=>r.onchange=()=>{pickedPerson=r.value;renderPeople()});
+    }
+
+    $('q-category').innerHTML='<option value="">全部</option>'+CATEGORIES.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+    $('search').onclick=()=>{query={name:$('q-name').value.trim(),status:$('q-status').value,category:$('q-category').value};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');query={name:'',status:'',category:''};page=1;selected.clear();renderList()};
+    $('p-search').onclick=()=>{pickedPerson='';renderPeople()};
+    $('p-reset').onclick=()=>{$('p-keyword').value='';$('p-dept').value='';pickedPerson='';renderPeople()};
+    $('p-keyword').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('p-search').click()}};
+    $('p-confirm').onclick=()=>{
+      const p=(peopleByPlant[currentPlant]||[]).find(x=>x.id===pickedPerson);
+      if(!p)return;
+      draft.personId=p.id;draft.personName=p.name;
+      $('f-person').value=p.name;
+      $('personPicker').close();
+    };
+    $('closePerson').onclick=$('p-cancel').onclick=()=>$('personPicker').close();
+
+    /* 2026-12-10：接收菜单页顶部水厂切换，列表、人员候选与所属工厂同步当前水厂。 */
+    window.addEventListener('message',event=>{
+      const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
+      if(!plant||typeof plant!=='string'||plant===currentPlant)return;
+      const wasForm=!$('form').hidden;
+      currentPlant=plant;
+      selected.clear();
+      if($('personPicker').open)$('personPicker').close();
+      showList();
+      if(wasForm)toast('已切换工厂，未保存内容已取消');
+    });
+
+    showList();
+  </script>
+</body>
+</html>

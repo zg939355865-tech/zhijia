@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>告警规则</title>
+  <!-- 2026-12-12：依据用户本次需求生成告警规则原型；当前无对应页面蓝图，按 rules/prototype.md 第1节轻量模式制作草稿。
+       用户要求：支持增删改查；告警规则设置包括趋势类、阈值类、组合告警。
+       2026-12-12修订：按用户要求将告警条件从页签改为在基础信息下方直接展示；告警级别调整为低、中、高、紧急。
+       2026-12-12修订：告警类型调整为设备、工艺、水质、仪表与数据、安全环保、能耗物耗；新增触发方式（阈值类、趋势类、组合告警）；查询条件与列表增加触发方式；告警条件增加工艺单元，并与监测参数级联。
+       2026-12-12修订：列表监测对象仅展示监测参数，不展示工艺单元；列表增加导入、导出入口，按项目既有口径仅作界面入口，不实现功能。
+       2026-12-12修订：导出功能实现为 UTF-8 CSV，列结构即导入模板；组合告警按条件拆行，以规则编码与条件序号归组；导入解析尚未实现。
+       页面口径：列表与维护按菜单顶部当前工厂隔离；规则编码必填且平台内唯一为AI假设；删除仅移除规则配置，不追溯历史告警。
+       工艺单元、监测参数及单位取自测点管理原型的厂内演示测点，仅列出有演示测点的工艺单元；阈值类按单参数比较条件配置；趋势类按统计窗口内的持续上升、持续下降或剧烈波动配置；
+       组合告警由至少2项阈值类或趋势类条件按“全部满足／任一满足”组合，不支持嵌套组合。
+       告警级别按用户要求为低、中、高、紧急；比较方式、趋势方向、默认持续时长与统计窗口为AI建议，待业务确认；
+       告警恢复未设独立配置，按条件不再满足后自动恢复处理；通知方式、接收人、生效时段及规则审批未纳入本期，均待确认。
+       页面不触发真实告警、不连接生产系统；规则与样例数据均为虚构演示数据。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5}
+    .actions{display:flex;gap:10px}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-weight:400}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .btn.danger{color:var(--err)}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:14px 20px;padding:20px 24px;flex:none}
+    .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
+    .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .query-ops{grid-column:2/-1;display:flex;justify-content:flex-end;gap:8px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:4;background:var(--bg-soft);font-weight:600;color:var(--gray)}
+    tbody tr:hover{background:#f8fbfc}
+    .check{position:sticky;left:0;z-index:3;width:44px;min-width:44px;text-align:center;background:var(--panel-bg)}
+    th.check{z-index:5;background:var(--bg-soft)}
+    td.ops,th.ops{position:sticky;right:0;z-index:3;background:var(--panel-bg)}
+    th.ops{z-index:5;background:var(--bg-soft)}
+    tbody tr:hover td.check,tbody tr:hover td.ops{background:#f8fbfc}
+    .status{display:inline-block;padding:3px 8px;border-radius:3px;background:var(--ok-bg);color:var(--ok)}
+    .status.off{background:var(--bg-soft);color:var(--gray)}
+    .tag{display:inline-block;padding:3px 8px;border-radius:3px;background:var(--info-bg);color:var(--teal);line-height:1.5}
+    .tag.type-business{background:var(--bg-soft);color:var(--navy-2)}
+    .tag.type-trend{background:var(--bg-soft);color:var(--navy-2)}
+    .tag.type-combo{background:var(--warn-bg);color:var(--warn)}
+    .tag.lv-1{background:var(--bg-soft);color:var(--gray)}
+    .tag.lv-2{background:var(--info-bg);color:var(--teal)}
+    .tag.lv-3{background:var(--warn-bg);color:var(--warn)}
+    .tag.lv-4{background:var(--err-bg);color:var(--err)}
+    .link{padding:3px 0;border:0;background:none;color:var(--teal);cursor:pointer}
+    .row-ops{display:flex;gap:12px}
+    .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
+    .pager .total{margin-right:auto;color:var(--gray)}
+    .pager select{width:100px}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .section-head{display:flex;align-items:center;gap:16px;margin:20px 0 14px}
+    .section-head h2{margin:0;font-size:16px;line-height:1.5}
+    .section-head:after{content:"";height:1px;background:var(--line-soft);flex:1}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
+    .field .value{display:flex;align-items:center;flex-wrap:wrap;min-width:0;padding:6px 10px;background:var(--panel-bg);overflow-wrap:anywhere}
+    .field .control{height:28px}
+    .wide{grid-column:1/-1}
+    .required{color:var(--err);margin-right:3px}
+    .readonly{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+    .readonly:hover,.readonly:focus{border:0;outline:none;box-shadow:none}
+    .error{min-height:20px;margin:12px 0 0;color:var(--err)}
+    .error:empty{display:none}
+    .unit-field{display:flex;align-items:center;gap:6px;width:100%}
+    .unit-field .control{flex:1;min-width:0}
+    .unit-field span{color:var(--gray);white-space:nowrap}
+    .cond-toolbar{display:flex;justify-content:flex-end;margin:16px 0 10px}
+    .cond-table-wrap{margin-top:16px;border:1px solid var(--line-soft);border-radius:4px;overflow:auto}
+    .cond-table{width:100%;border-collapse:collapse;white-space:nowrap}
+    .cond-table th,.cond-table td{height:40px;padding:8px 12px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    .cond-table th{background:var(--bg-soft);color:var(--gray);font-weight:600}
+    .cond-table tr:last-child td{border-bottom:0}
+    .cond-empty{height:88px;text-align:center;color:var(--gray)}
+    .modal-mask{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(10,24,38,.45)}
+    .modal{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
+    .modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--line-soft)}
+    .modal-head h2{margin:0;font-size:16px}
+    .modal-close{border:0;background:none;color:var(--gray);font-size:20px;line-height:1;padding:4px 6px}
+    .modal-body{padding:20px 22px;overflow:auto}
+    .modal-grid{display:flex;flex-direction:column;gap:14px}
+    .modal-field{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray)}
+    .modal-field .control{height:32px}
+    .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid var(--line-soft)}
+    .toast{position:fixed;left:50%;top:50%;z-index:30;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink)}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query-ops{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query-ops{justify-content:flex-start}.grid{grid-template-columns:1fr}.page-head{gap:12px;align-items:flex-start}.actions{flex-wrap:wrap;justify-content:flex-end}.modal-field{grid-template-columns:1fr}}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    /* 备注按字段顺序填满创建信息后的本行剩余列。 */
+    .grid>.remark-tail{grid-column:span 3}.grid>.remark-tail:nth-child(3n+2){grid-column:span 2}.grid>.remark-tail:nth-child(3n){grid-column:span 1}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid>.remark-tail{grid-column:span 2}.grid>.remark-tail:nth-child(2n){grid-column:span 1}}
+    @media(max-width:640px){.grid{grid-template-columns:1fr}.grid>.remark-tail,.grid>.remark-tail:nth-child(2n){grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head"><h1 id="title">告警规则</h1><div class="actions" id="actions"></div></header>
+    <section class="panel query" id="query">
+      <label>规则编码或名称<input class="control" id="q-kw" placeholder="请输入"></label>
+      <label>告警类型<select class="control" id="q-type"><option value="">全部</option><option>设备</option><option>工艺</option><option>水质</option><option>仪表与数据</option><option>安全环保</option><option>能耗物耗</option></select></label>
+      <label>告警级别<select class="control" id="q-level"><option value="">全部</option><option>低</option><option>中</option><option>高</option><option>紧急</option></select></label>
+      <label>触发方式<select class="control" id="q-trigger"><option value="">全部</option><option>阈值类</option><option>趋势类</option><option>组合告警</option></select></label>
+      <label>状态<select class="control" id="q-status"><option value="">全部</option><option>启用</option><option>停用</option></select></label>
+      <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
+    </section>
+    <section class="panel list" id="list"><div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer class="pager" id="pager"></footer></section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+  <div class="modal-mask" id="condModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="condTitle">
+      <header class="modal-head"><h2 id="condTitle">添加条件</h2><button class="modal-close" id="condClose" type="button" aria-label="关闭">×</button></header>
+      <div class="modal-body" id="condBody"></div>
+      <footer class="modal-foot"><button class="btn" id="condCancel" type="button">取消</button><button class="btn primary" id="condOk" type="button">确定</button></footer>
+    </section>
+  </div>
+  <script>
+    'use strict';
+    // 2026-12-12：按用户增删改查与三类告警规则要求生成；业务字段、条件口径、样例数据及默认值为原型演示假设，待业务确认。
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const clone=v=>JSON.parse(JSON.stringify(v));
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+    const PLANTS=['江陵污水厂','安溪污水厂','稀金污水厂','青浦污水厂','沙河污水厂'];
+    let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
+    if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
+    // 参数与单位沿用测点管理原型的厂内演示测点，仅用于规则配置演示。
+    const PARAM_TEMPLATE=[
+      {name:'进水COD',unit:'mg/L'},
+      {name:'进水瞬时流量',unit:'m³/h'},
+      {name:'好氧池溶解氧',unit:'mg/L'},
+      {name:'好氧池污泥浓度',unit:'mg/L'},
+      {name:'出水COD',unit:'mg/L'},
+      {name:'出水氨氮',unit:'mg/L'},
+      {name:'PAC投加流量',unit:'L/h'},
+      {name:'泥饼含水率',unit:'%'}
+    ];
+    const PARAM_MAP=Object.fromEntries(PARAM_TEMPLATE.map(p=>[p.name,p.unit]));
+    // 工艺单元与监测参数沿用测点管理原型的厂内演示测点，仅列出有演示测点的单元。
+    const UNIT_PARAMS=[
+      {unit:'粗格栅及提升泵房',params:['进水COD','进水瞬时流量']},
+      {unit:'好氧池',params:['好氧池溶解氧','好氧池污泥浓度']},
+      {unit:'消毒接触池',params:['出水COD','出水氨氮']},
+      {unit:'加药间',params:['PAC投加流量']},
+      {unit:'污泥脱水机房',params:['泥饼含水率']}
+    ];
+    const UNIT_OF=Object.fromEntries(UNIT_PARAMS.flatMap(u=>u.params.map(p=>[p,u.unit])));
+    const TYPES=['设备','工艺','水质','仪表与数据','安全环保','能耗物耗'];
+    const TRIGGERS=['阈值类','趋势类','组合告警'];
+    const LEVELS=['低','中','高','紧急'];
+    const OPS=['高于','高于或等于','低于','低于或等于','等于','不等于'];
+    const DIRECTIONS=['持续上升','持续下降','剧烈波动'];
+    function thr(point,op,threshold,duration){return {kind:'阈值类',processUnit:UNIT_OF[point],point,unit:PARAM_MAP[point],op,threshold:String(threshold),duration:String(duration)}}
+    function trd(point,direction,window,change){return {kind:'趋势类',processUnit:UNIT_OF[point],point,unit:PARAM_MAP[point],direction,window:String(window),change:String(change)}}
+    function comb(logic,conditions){return {logic,conditions}}
+    let rules=[];
+    let query={kw:'',type:'',level:'',trigger:'',status:''},page=1,size=5,selected=new Set(),draft=null,condDraft=null,condIndex=null,lastFocus=null;
+
+    // 样例规则为虚构演示数据，编码、阈值、时间与备注不代表现场真实规则或工艺结论。
+    rules=[
+      {id:'GZ-JL-001',name:'出水COD超标告警',type:'水质',level:'高',trigger:'阈值类',plant:'江陵污水厂',status:'启用',condition:thr('出水COD','高于',50,10),creator:'德清威德',created:'2026-11-18 09:20:00',updated:'2026-12-12 09:40:00',remark:''},
+      {id:'GZ-JL-002',name:'出水氨氮超标告警',type:'水质',level:'高',trigger:'阈值类',plant:'江陵污水厂',status:'启用',condition:thr('出水氨氮','高于',5,10),creator:'德清威德',created:'2026-11-18 09:35:00',updated:'2026-12-12 09:20:00',remark:''},
+      {id:'GZ-JL-003',name:'进水COD突升预警',type:'水质',level:'中',trigger:'趋势类',plant:'江陵污水厂',status:'启用',condition:trd('进水COD','持续上升',30,80),creator:'德清威德',created:'2026-11-20 14:10:00',updated:'2026-12-11 16:35:00',remark:'用于提前识别来水负荷上升。'},
+      {id:'GZ-JL-004',name:'好氧池溶解氧持续下降',type:'工艺',level:'高',trigger:'趋势类',plant:'江陵污水厂',status:'启用',condition:trd('好氧池溶解氧','持续下降',20,1.0),creator:'德清威德',created:'2026-11-21 10:05:00',updated:'2026-12-11 14:10:00',remark:''},
+      {id:'GZ-JL-005',name:'进水负荷冲击组合告警',type:'工艺',level:'紧急',trigger:'组合告警',plant:'江陵污水厂',status:'启用',condition:comb('全部满足',[thr('进水COD','高于',600,15),trd('进水瞬时流量','持续上升',30,300)]),creator:'德清威德',created:'2026-11-22 15:45:00',updated:'2026-12-10 17:30:00',remark:'用于识别高浓度来水与流量同步上升的冲击工况。'},
+      {id:'GZ-JL-006',name:'生化系统异常组合告警',type:'工艺',level:'中',trigger:'组合告警',plant:'江陵污水厂',status:'启用',condition:comb('任一满足',[thr('好氧池污泥浓度','高于',4500,30),thr('好氧池溶解氧','低于',1.0,15)]),creator:'德清威德',created:'2026-11-24 11:20:00',updated:'2026-12-10 11:05:00',remark:'任一条件满足即触发，便于尽早发现生化系统异常。'},
+      {id:'GZ-JL-007',name:'进水瞬时流量过高',type:'设备',level:'中',trigger:'阈值类',plant:'江陵污水厂',status:'停用',condition:thr('进水瞬时流量','高于',1200,5),creator:'德清威德',created:'2026-11-25 09:30:00',updated:'2026-12-09 15:50:00',remark:'冬季低水量期间暂停使用。'},
+      {id:'GZ-JL-008',name:'PAC投加流量偏低',type:'能耗物耗',level:'低',trigger:'阈值类',plant:'江陵污水厂',status:'启用',condition:thr('PAC投加流量','低于',20,20),creator:'德清威德',created:'2026-11-26 16:10:00',updated:'2026-12-09 10:15:00',remark:''},
+      {id:'GZ-JL-009',name:'泥饼含水率偏高',type:'工艺',level:'中',trigger:'阈值类',plant:'江陵污水厂',status:'启用',condition:thr('泥饼含水率','高于',80,30),creator:'德清威德',created:'2026-11-27 13:25:00',updated:'2026-12-08 16:40:00',remark:''},
+      {id:'GZ-JL-010',name:'进水COD剧烈波动',type:'仪表与数据',level:'低',trigger:'趋势类',plant:'江陵污水厂',status:'停用',condition:trd('进水COD','剧烈波动',60,150),creator:'德清威德',created:'2026-11-28 10:40:00',updated:'2026-12-08 09:25:00',remark:'规则阈值调整中，暂停使用。'},
+      {id:'GZ-JL-011',name:'出水COD与氨氮同步上升',type:'水质',level:'高',trigger:'组合告警',plant:'江陵污水厂',status:'启用',condition:comb('全部满足',[trd('出水COD','持续上升',30,15),trd('出水氨氮','持续上升',30,1.5)]),creator:'德清威德',created:'2026-11-29 14:50:00',updated:'2026-12-07 14:55:00',remark:''},
+      {id:'GZ-JL-012',name:'好氧池溶解氧过低',type:'工艺',level:'高',trigger:'阈值类',plant:'江陵污水厂',status:'启用',condition:thr('好氧池溶解氧','低于',1.0,10),creator:'德清威德',created:'2026-11-30 09:15:00',updated:'2026-12-06 11:30:00',remark:''},
+      {id:'GZ-JL-013',name:'出水达标风险组合告警',type:'安全环保',level:'高',trigger:'组合告警',plant:'江陵污水厂',status:'启用',condition:comb('任一满足',[thr('出水COD','高于',45,20),thr('出水氨氮','高于',4,20)]),creator:'德清威德',created:'2026-11-30 15:20:00',updated:'2026-12-06 10:20:00',remark:'用于跟踪出水指标接近限值的风险，不替代达标判定。'},
+      {id:'GZ-AX-001',name:'出水COD超标告警',type:'水质',level:'高',trigger:'阈值类',plant:'安溪污水厂',status:'启用',condition:thr('出水COD','高于',50,10),creator:'德清威德',created:'2026-11-19 10:10:00',updated:'2026-12-11 15:20:00',remark:''},
+      {id:'GZ-AX-002',name:'进水流量突增预警',type:'工艺',level:'中',trigger:'趋势类',plant:'安溪污水厂',status:'启用',condition:trd('进水瞬时流量','持续上升',30,250),creator:'德清威德',created:'2026-11-23 09:40:00',updated:'2026-12-10 14:05:00',remark:''},
+      {id:'GZ-AX-003',name:'进水负荷冲击组合告警',type:'工艺',level:'紧急',trigger:'组合告警',plant:'安溪污水厂',status:'停用',condition:comb('全部满足',[thr('进水COD','高于',600,15),trd('进水瞬时流量','持续上升',30,300)]),creator:'德清威德',created:'2026-11-25 14:35:00',updated:'2026-12-09 09:50:00',remark:'待进水在线仪表校准后启用。'},
+      {id:'GZ-XJ-001',name:'出水氨氮超标告警',type:'水质',level:'高',trigger:'阈值类',plant:'稀金污水厂',status:'启用',condition:thr('出水氨氮','高于',5,10),creator:'德清威德',created:'2026-11-21 11:05:00',updated:'2026-12-10 16:30:00',remark:''},
+      {id:'GZ-XJ-002',name:'好氧池溶解氧持续下降',type:'工艺',level:'中',trigger:'趋势类',plant:'稀金污水厂',status:'启用',condition:trd('好氧池溶解氧','持续下降',20,1.0),creator:'德清威德',created:'2026-11-24 15:20:00',updated:'2026-12-09 13:40:00',remark:''},
+      {id:'GZ-QP-001',name:'泥饼含水率偏高',type:'工艺',level:'低',trigger:'阈值类',plant:'青浦污水厂',status:'启用',condition:thr('泥饼含水率','高于',80,30),creator:'德清威德',created:'2026-11-26 09:50:00',updated:'2026-12-10 10:15:00',remark:''},
+      {id:'GZ-QP-002',name:'出水COD与氨氮同步上升',type:'水质',level:'高',trigger:'组合告警',plant:'青浦污水厂',status:'启用',condition:comb('全部满足',[trd('出水COD','持续上升',30,15),trd('出水氨氮','持续上升',30,1.5)]),creator:'德清威德',created:'2026-11-28 14:25:00',updated:'2026-12-08 15:35:00',remark:''},
+      {id:'GZ-SH-001',name:'进水COD突升预警',type:'水质',level:'中',trigger:'趋势类',plant:'沙河污水厂',status:'启用',condition:trd('进水COD','持续上升',30,80),creator:'德清威德',created:'2026-11-22 10:35:00',updated:'2026-12-09 11:25:00',remark:''},
+      {id:'GZ-SH-002',name:'PAC投加流量偏低',type:'能耗物耗',level:'低',trigger:'阈值类',plant:'沙河污水厂',status:'停用',condition:thr('PAC投加流量','低于',20,20),creator:'德清威德',created:'2026-11-27 15:10:00',updated:'2026-12-07 09:45:00',remark:'加药间改造期间停用。'}
+    ];
+
+    function typeTag(type){return `<span class="tag type-business">${esc(type)}</span>`}
+    function triggerTag(trigger){const cls=trigger==='趋势类'?'trend':trigger==='组合告警'?'combo':'threshold';return `<span class="tag type-${cls}">${esc(trigger)}</span>`}
+    function levelTag(level){const n={'低':1,'中':2,'高':3,'紧急':4}[level]||2;return `<span class="tag lv-${n}">${esc(level)}</span>`}
+    function statusTag(status){return `<span class="status ${status==='启用'?'':'off'}">${esc(status)}</span>`}
+    function condText(c){
+      if(c.kind==='阈值类')return `${c.point} ${c.op} ${c.threshold} ${c.unit}，持续 ${c.duration} 分钟`;
+      const word=c.direction==='持续上升'?'升幅':c.direction==='持续下降'?'降幅':'极差';
+      return `${c.point} ${c.direction}，${c.window} 分钟${word}≥${c.change} ${c.unit}`;
+    }
+    function rulePoints(r){
+      if(r.trigger!=='组合告警')return r.condition.point;
+      return [...new Set(r.condition.conditions.map(c=>c.point))].join('、');
+    }
+    function ruleCondFull(r){
+      if(r.trigger!=='组合告警')return condText(r.condition);
+      return r.condition.conditions.map(condText).join(r.condition.logic==='全部满足'?' 且 ':' 或 ');
+    }
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function filtered(){
+      const kw=query.kw.toLowerCase();
+      return rules.filter(r=>r.plant===currentPlant)
+        .filter(r=>!kw||r.id.toLowerCase().includes(kw)||r.name.includes(query.kw))
+        .filter(r=>!query.type||r.type===query.type)
+        .filter(r=>!query.level||r.level===query.level)
+        .filter(r=>!query.trigger||r.trigger===query.trigger)
+        .filter(r=>!query.status||r.status===query.status)
+        .sort((a,b)=>b.updated.localeCompare(a.updated));
+    }
+
+    function showList(){
+      draft=null;condDraft=null;condIndex=null;
+      $('condModal').hidden=true;
+      $('title').textContent='告警规则';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;$('form').innerHTML='';
+      renderList();
+    }
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      // 2026-12-12：按项目既有口径增加导入、导出入口，仅作界面展示，不实现功能；仅在列表视图显示。
+      setActions([button('导入',()=>{}),button('导出',exportRules),button('批量删除',()=>remove([...selected]),'danger',!selected.size),button('新增',()=>edit(null),'primary')]);
+      $('thead').innerHTML='<tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th>规则编码</th><th>规则名称</th><th>告警类型</th><th>告警级别</th><th>触发方式</th><th>监测对象</th><th>触发条件</th><th>状态</th><th>更新时间</th><th class="ops">操作</th></tr>';
+      $('tbody').innerHTML=visible.map(r=>`<tr><td class="check"><input type="checkbox" data-check="${esc(r.id)}" ${selected.has(r.id)?'checked':''} aria-label="选择${esc(r.name)}"></td><td><button class="link" data-view="${esc(r.id)}">${esc(r.id)}</button></td><td>${esc(r.name)}</td><td>${typeTag(r.type)}</td><td>${levelTag(r.level)}</td><td>${triggerTag(r.trigger)}</td><td>${esc(rulePoints(r))}</td><td>${esc(ruleCondFull(r))}</td><td>${statusTag(r.status)}</td><td>${esc(r.updated)}</td><td class="ops"><div class="row-ops"><button class="link" data-edit="${esc(r.id)}">编辑</button><button class="link" data-delete="${esc(r.id)}">删除</button></div></td></tr>`).join('')||'<tr><td colspan="11" style="height:160px;text-align:center;color:var(--gray)">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.id));
+      $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.id):selected.delete(r.id));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>view(rules.find(r=>r.id===el.dataset.view)));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>edit(rules.find(r=>r.id===el.dataset.edit)));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>remove([el.dataset.delete]));
+      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+    }
+    function remove(ids){
+      if(!ids.length)return;
+      rules=rules.filter(r=>!ids.includes(r.id));
+      ids.forEach(id=>selected.delete(id));
+      renderList();
+    }
+    // 2026-12-12：导出当前筛选结果，列结构作为导入模板；组合告警按条件拆行，同一规则编码与条件序号归组；导入解析尚未实现。
+    function csvCell(value){const s=String(value??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+    function exportRules(){
+      const header=['规则编码','规则名称','告警类型','告警级别','触发方式','所属工厂','状态','组合逻辑','条件序号','条件类型','工艺单元','监测参数','单位','比较方式','阈值','持续时长（分钟）','趋势方向','统计时长（分钟）','变化阈值','备注'];
+      const rows=[header];
+      filtered().forEach(r=>{
+        const list=r.trigger==='组合告警'?r.condition.conditions:[r.condition];
+        list.forEach((c,i)=>{
+          rows.push([
+            r.id,r.name,r.type,r.level,r.trigger,r.plant,r.status,
+            r.trigger==='组合告警'?r.condition.logic:'',
+            i+1,c.kind,c.processUnit,c.point,c.unit,
+            c.op||'',c.threshold||'',c.duration||'',
+            c.direction||'',c.window||'',c.change||'',r.remark||''
+          ]);
+        });
+      });
+      const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+      const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;
+      a.download=`告警规则导入模板_${currentPlant}_${now().slice(0,10).replace(/-/g,'')}.csv`;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+
+    function field(label,content,options={}){
+      const cls=label==='备注'?'remark-tail':options.wide?'wide':'';
+      return `<div class="field ${cls}"><label>${options.required?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`;
+    }
+    function input(key,value='',readOnly=false){
+      return `<input class="control${readOnly?' readonly':''}" id="f-${key}" value="${esc(value)}" ${readOnly?'readonly':''} ${readOnly?'':'placeholder="请输入"'}>`;
+    }
+    function selectControl(key,options,value){
+      return `<select class="control" id="f-${key}">${options.map(o=>`<option value="${esc(o)}" ${o===value?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+    }
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions)}
+
+    function edit(row){
+      draft=row?clone(row):{id:'',name:'',type:'工艺',level:'中',trigger:'阈值类',plant:currentPlant,status:'启用',condition:defaultCondition('阈值类'),creator:currentUser,created:'',updated:'',remark:''};
+      draft.originalId=row?row.id:null;
+      draft.conditionCache={[draft.trigger]:clone(draft.condition)};
+      stage(row?'编辑告警规则':'新增告警规则',[button('返回列表',showList),button('保存',save,'primary')]);
+      renderForm();
+    }
+
+    function defaultCondition(type){
+      if(type==='趋势类')return trd('进水COD','持续上升',30,'');
+      if(type==='组合告警')return comb('全部满足',[]);
+      return thr('进水COD','高于','',5);
+    }
+
+    function renderForm(){
+      $('form').innerHTML=`<div class="grid">
+          ${field('规则编码',input('id',draft.id),{required:true})}
+          ${field('规则名称',input('name',draft.name),{required:true})}
+          ${field('告警类型',selectControl('type',TYPES,draft.type),{required:true})}
+          ${field('告警级别',selectControl('level',LEVELS,draft.level),{required:true})}
+          ${field('触发方式',selectControl('trigger',TRIGGERS,draft.trigger),{required:true})}
+          ${field('所属工厂',input('plant',draft.plant,true))}
+          ${field('状态',selectControl('status',['启用','停用'],draft.status))}
+          ${field('创建人',input('creator',draft.creator,true))}
+          ${field('创建时间',input('created',draft.created,true))}
+          ${field('更新时间',input('updated',draft.updated,true))}
+          ${field('备注',input('remark',draft.remark))}
+        </div>
+        <p class="error" id="error-base" role="alert"></p>
+        <div class="section-head"><h2>告警条件</h2></div>
+        <div id="conditionArea"></div>
+        <p class="error" id="error-cond" role="alert"></p>`;
+      $('f-trigger').onchange=e=>{
+        const next=e.target.value;
+        if(next===draft.trigger)return;
+        captureCondition();
+        draft.conditionCache=draft.conditionCache||{};
+        draft.conditionCache[draft.trigger]=clone(draft.condition);
+        draft.trigger=next;
+        draft.condition=draft.conditionCache[next]?clone(draft.conditionCache[next]):defaultCondition(next);
+        if($('error-cond'))$('error-cond').textContent='';
+        renderConditionArea();
+      };
+      renderConditionArea();
+    }
+
+    function unitSelect(value){
+      return `<select class="control" id="c-unit-select" data-config="processUnit">${UNIT_PARAMS.map(u=>`<option value="${esc(u.unit)}" ${u.unit===value?'selected':''}>${esc(u.unit)}</option>`).join('')}</select>`;
+    }
+    function paramsOf(processUnit){return (UNIT_PARAMS.find(u=>u.unit===processUnit)||{params:[]}).params}
+    function paramSelect(value,processUnit){
+      const params=paramsOf(processUnit);
+      return `<select class="control" id="c-point" data-config="point">${params.map(name=>`<option value="${esc(name)}" ${name===value?'selected':''}>${esc(name)}（${esc(PARAM_MAP[name])}）</option>`).join('')}</select>`;
+    }
+    function conditionSelect(key,options,value){
+      return `<select class="control" id="c-${key}" data-config="${key}">${options.map(o=>`<option value="${esc(o)}" ${o===value?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+    }
+    function unitInput(key,value,unit,options={}){
+      const step=options.step||'any';
+      return `<div class="unit-field"><input class="control" type="number" step="${step}" ${step==='1'?'min="1"':''} id="c-${key}" data-config="${key}" value="${esc(value??'')}" placeholder="请输入"><span class="${options.measure?'unit-label measure-unit':''}">${esc(unit)}</span></div>`;
+    }
+    function combinedTable(){
+      const list=draft.condition.conditions||[];
+      const rows=list.map((c,i)=>`<tr><td>${i+1}</td><td>${triggerTag(c.kind)}</td><td>${esc(c.processUnit)}</td><td>${esc(c.point)}</td><td>${esc(condText(c))}</td><td><div class="row-ops"><button class="link" type="button" data-cond-edit="${i}">编辑</button><button class="link" type="button" data-cond-del="${i}">删除</button></div></td></tr>`).join('');
+      return `<div class="cond-table-wrap"><table class="cond-table"><thead><tr><th style="width:56px">序号</th><th style="width:96px">条件类型</th><th style="width:150px">工艺单元</th><th style="width:150px">监测参数</th><th>触发条件</th><th style="width:96px">操作</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="cond-empty">暂无告警条件，请添加至少2项条件</td></tr>'}</tbody></table></div>`;
+    }
+    function renderConditionArea(){
+      const box=$('conditionArea');
+      if(!box)return;
+      const c=draft.condition;
+      if(draft.trigger==='阈值类'){
+        box.innerHTML=`<div class="grid">
+          ${field('工艺单元',unitSelect(c.processUnit),{required:true})}
+          ${field('监测参数',paramSelect(c.point,c.processUnit),{required:true})}
+          ${field('比较方式',conditionSelect('op',OPS,c.op),{required:true})}
+          ${field('阈值',unitInput('threshold',c.threshold,c.unit,{measure:true}),{required:true})}
+          ${field('持续时长（分钟）',unitInput('duration',c.duration,'分钟',{step:'1'}),{required:true})}
+        </div>`;
+      }else if(draft.trigger==='趋势类'){
+        box.innerHTML=`<div class="grid">
+          ${field('工艺单元',unitSelect(c.processUnit),{required:true})}
+          ${field('监测参数',paramSelect(c.point,c.processUnit),{required:true})}
+          ${field('趋势方向',conditionSelect('direction',DIRECTIONS,c.direction),{required:true})}
+          ${field('统计时长（分钟）',unitInput('window',c.window,'分钟',{step:'1'}),{required:true})}
+          ${field('变化阈值',unitInput('change',c.change,c.unit,{measure:true}),{required:true})}
+        </div>`;
+      }else{
+        box.innerHTML=`<div class="grid">
+          ${field('组合逻辑',`<select class="control" id="f-logic">${['全部满足','任一满足'].map(o=>`<option value="${esc(o)}" ${o===c.logic?'selected':''}>${esc(o)}</option>`).join('')}</select>`,{wide:true})}
+        </div>
+        <div class="cond-toolbar"><button class="btn" type="button" id="add-cond">添加条件</button></div>
+        ${combinedTable()}`;
+      }
+      bindConditionArea();
+    }
+    function bindConditionArea(){
+      document.querySelectorAll('#conditionArea [data-config]').forEach(el=>{
+        const sync=()=>{if(draft.condition)draft.condition[el.dataset.config]=el.value};
+        el.addEventListener('input',sync);
+        el.addEventListener('change',sync);
+      });
+      const processUnit=$('c-unit-select');
+      if(processUnit)processUnit.onchange=()=>{
+        draft.condition.processUnit=processUnit.value;
+        const first=paramsOf(processUnit.value)[0]||'';
+        draft.condition.point=first;
+        draft.condition.unit=PARAM_MAP[first]||'';
+        renderConditionArea();
+      };
+      const point=$('c-point');
+      if(point)point.onchange=()=>{draft.condition.point=point.value;draft.condition.unit=PARAM_MAP[point.value];document.querySelectorAll('#conditionArea .measure-unit').forEach(el=>el.textContent=draft.condition.unit)};
+      const logic=$('f-logic');
+      if(logic)logic.onchange=()=>{draft.condition.logic=logic.value};
+      const add=$('add-cond');
+      if(add)add.onclick=()=>openCondModal(null);
+      document.querySelectorAll('#conditionArea [data-cond-edit]').forEach(b=>b.onclick=()=>openCondModal(+b.dataset.condEdit));
+      document.querySelectorAll('#conditionArea [data-cond-del]').forEach(b=>b.onclick=()=>{draft.condition.conditions.splice(+b.dataset.condDel,1);renderConditionArea()});
+    }
+
+    function openCondModal(index){
+      condIndex=index;
+      const firstUnit=UNIT_PARAMS[0].unit,firstPoint=UNIT_PARAMS[0].params[0];
+      condDraft=index==null
+        ?{kind:'阈值类',processUnit:firstUnit,point:firstPoint,unit:PARAM_MAP[firstPoint],op:'高于',threshold:'',duration:'5',direction:'持续上升',window:'30',change:''}
+        :clone(draft.condition.conditions[index]);
+      $('condTitle').textContent=index==null?'添加条件':'编辑条件';
+      $('condModal').hidden=false;
+      lastFocus=document.activeElement;
+      renderCondModal();
+      const first=$('m-kind');if(first)first.focus();
+    }
+    function closeCondModal(restore=true){
+      $('condModal').hidden=true;condDraft=null;condIndex=null;
+      if(restore&&lastFocus&&typeof lastFocus.focus==='function')lastFocus.focus();
+    }
+    function renderCondModal(){
+      const c=condDraft;
+      const kindHtml=['阈值类','趋势类'].map(o=>`<option value="${o}" ${o===c.kind?'selected':''}>${o}</option>`).join('');
+      const unitHtml=UNIT_PARAMS.map(u=>`<option value="${esc(u.unit)}" ${u.unit===c.processUnit?'selected':''}>${esc(u.unit)}</option>`).join('');
+      const pointHtml=paramsOf(c.processUnit).map(name=>`<option value="${esc(name)}" ${name===c.point?'selected':''}>${esc(name)}（${esc(PARAM_MAP[name])}）</option>`).join('');
+      let html=`<div class="modal-grid">
+        <label class="modal-field"><span><span class="required">*</span>条件类型</span><select class="control" id="m-kind">${kindHtml}</select></label>
+        <label class="modal-field"><span><span class="required">*</span>工艺单元</span><select class="control" id="m-process-unit">${unitHtml}</select></label>
+        <label class="modal-field"><span><span class="required">*</span>监测参数</span><select class="control" id="m-point">${pointHtml}</select></label>`;
+      if(c.kind==='阈值类'){
+        html+=`<label class="modal-field"><span><span class="required">*</span>比较方式</span><select class="control" id="m-op">${OPS.map(o=>`<option value="${esc(o)}" ${o===c.op?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
+        <label class="modal-field"><span><span class="required">*</span>阈值</span><div class="unit-field"><input class="control" type="number" step="any" id="m-threshold" value="${esc(c.threshold??'')}" placeholder="请输入"><span id="m-unit">${esc(c.unit)}</span></div></label>
+        <label class="modal-field"><span><span class="required">*</span>持续时长（分钟）</span><input class="control" type="number" min="1" step="1" id="m-duration" value="${esc(c.duration??'')}" placeholder="请输入"></label>`;
+      }else{
+        html+=`<label class="modal-field"><span><span class="required">*</span>趋势方向</span><select class="control" id="m-direction">${DIRECTIONS.map(o=>`<option value="${esc(o)}" ${o===c.direction?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
+        <label class="modal-field"><span><span class="required">*</span>统计时长（分钟）</span><input class="control" type="number" min="1" step="1" id="m-window" value="${esc(c.window??'')}" placeholder="请输入"></label>
+        <label class="modal-field"><span><span class="required">*</span>变化阈值</span><div class="unit-field"><input class="control" type="number" step="any" id="m-change" value="${esc(c.change??'')}" placeholder="请输入"><span id="m-unit">${esc(c.unit)}</span></div></label>`;
+      }
+      html+=`</div><p class="error" id="m-error" role="alert"></p>`;
+      $('condBody').innerHTML=html;
+      $('m-kind').onchange=e=>{
+        readCondModal();
+        condDraft.kind=e.target.value;
+        if(condDraft.kind==='阈值类'){
+          if(condDraft.op==null)condDraft.op='高于';
+          if(condDraft.duration==null)condDraft.duration='5';
+        }else{
+          if(condDraft.direction==null)condDraft.direction='持续上升';
+          if(condDraft.window==null)condDraft.window='30';
+          if(condDraft.change==null)condDraft.change='';
+        }
+        renderCondModal();
+        const first=$('m-kind');if(first)first.focus();
+      };
+      $('m-process-unit').onchange=e=>{
+        readCondModal();
+        condDraft.processUnit=e.target.value;
+        const first=paramsOf(condDraft.processUnit)[0]||'';
+        condDraft.point=first;
+        condDraft.unit=PARAM_MAP[first]||'';
+        renderCondModal();
+        const firstEl=$('m-process-unit');if(firstEl)firstEl.focus();
+      };
+      $('m-point').onchange=e=>{condDraft.point=e.target.value;condDraft.unit=PARAM_MAP[e.target.value]||'';const u=$('m-unit');if(u)u.textContent=condDraft.unit};
+    }
+    function readCondModal(){
+      if($('m-kind'))condDraft.kind=$('m-kind').value;
+      if($('m-process-unit'))condDraft.processUnit=$('m-process-unit').value;
+      if($('m-point')){condDraft.point=$('m-point').value;condDraft.unit=PARAM_MAP[condDraft.point]||''}
+      if(condDraft.kind==='阈值类'){
+        if($('m-op'))condDraft.op=$('m-op').value;
+        if($('m-threshold'))condDraft.threshold=$('m-threshold').value.trim();
+        if($('m-duration'))condDraft.duration=$('m-duration').value.trim();
+      }else{
+        if($('m-direction'))condDraft.direction=$('m-direction').value;
+        if($('m-window'))condDraft.window=$('m-window').value.trim();
+        if($('m-change'))condDraft.change=$('m-change').value.trim();
+      }
+    }
+    function saveCondition(){
+      readCondModal();
+      const msg=validateCondition(condDraft);
+      if(msg){$('m-error').textContent=msg;return}
+      if(condIndex==null)draft.condition.conditions.push(condDraft);
+      else draft.condition.conditions[condIndex]=condDraft;
+      closeCondModal(false);
+      if($('error-cond'))$('error-cond').textContent='';
+      renderConditionArea();
+    }
+    function isPosInt(v){const n=Number(v);return Number.isInteger(n)&&n>0}
+    function validateCondition(c){
+      if(!c)return '请选择告警条件。';
+      if(!c.processUnit||!UNIT_PARAMS.some(u=>u.unit===c.processUnit))return '请选择工艺单元。';
+      if(!c.point||UNIT_OF[c.point]!==c.processUnit)return '请选择该工艺单元下的监测参数。';
+      if(c.kind==='阈值类'){
+        if(!OPS.includes(c.op))return '请选择比较方式。';
+        if(c.threshold==null||c.threshold===''||isNaN(Number(c.threshold)))return `请填写${c.point}的有效阈值。`;
+        if(!isPosInt(c.duration))return `请填写${c.point}的持续时长（大于0的整数分钟）。`;
+      }else{
+        if(!DIRECTIONS.includes(c.direction))return '请选择趋势方向。';
+        if(!isPosInt(c.window))return `请填写${c.point}的统计时长（大于0的整数分钟）。`;
+        if(c.change==null||c.change===''||isNaN(Number(c.change))||Number(c.change)<=0)return `请填写${c.point}大于0的变化阈值。`;
+      }
+      return '';
+    }
+    function captureCondition(){
+      if(!draft.condition)return;
+      if(draft.trigger==='组合告警'){const el=$('f-logic');if(el)draft.condition.logic=el.value;return}
+      document.querySelectorAll('#conditionArea [data-config]').forEach(el=>{draft.condition[el.dataset.config]=el.value});
+      if(PARAM_MAP[draft.condition.point])draft.condition.unit=PARAM_MAP[draft.condition.point];
+    }
+    function fail(section,message){
+      const el=$(section==='base'?'error-base':'error-cond');
+      if(el){el.textContent=message;el.scrollIntoView({block:'center'});}
+    }
+    function save(){
+      const baseErr=$('error-base'),condErr=$('error-cond');
+      if(baseErr)baseErr.textContent='';if(condErr)condErr.textContent='';
+      const id=$('f-id').value.trim(),name=$('f-name').value.trim();
+      if(!id)return fail('base','请输入规则编码。');
+      if(!name)return fail('base','请输入规则名称。');
+      if(rules.some(r=>r.id===id&&r.id!==draft.originalId))return fail('base','规则编码已存在。');
+      draft.id=id;draft.name=name;draft.type=$('f-type').value;draft.level=$('f-level').value;draft.trigger=$('f-trigger').value;draft.status=$('f-status').value;draft.remark=$('f-remark').value.trim();
+      captureCondition();
+      if(draft.trigger==='组合告警'){
+        const list=draft.condition.conditions||[];
+        if(list.length<2)return fail('cond','组合告警至少需要2项条件。');
+        for(let i=0;i<list.length;i++){const msg=validateCondition(list[i]);if(msg)return fail('cond',`第 ${i+1} 项条件：${msg}`)}
+      }else{
+        const msg=validateCondition(draft.condition);
+        if(msg)return fail('cond',msg);
+      }
+      draft.creator=draft.creator||currentUser;
+      draft.created=draft.created||now();
+      draft.updated=now();
+      const record=clone(draft);
+      delete record.originalId;delete record.conditionCache;
+      const index=rules.findIndex(r=>r.id===draft.originalId);
+      if(index>=0)rules[index]=record;else rules.push(record);
+      selected.clear();page=1;showList();toast('保存成功');
+    }
+
+    function conditionDetail(r){
+      const c=r.condition;
+      if(r.trigger==='阈值类'){
+        return `<div class="grid">
+          ${field('工艺单元',esc(c.processUnit))}
+          ${field('监测参数',esc(c.point))}
+          ${field('比较方式',esc(c.op))}
+          ${field('阈值',`${esc(c.threshold)} ${esc(c.unit)}`)}
+          ${field('持续时长（分钟）',esc(c.duration))}
+        </div>`;
+      }
+      if(r.trigger==='趋势类'){
+        return `<div class="grid">
+          ${field('工艺单元',esc(c.processUnit))}
+          ${field('监测参数',esc(c.point))}
+          ${field('趋势方向',esc(c.direction))}
+          ${field('统计时长（分钟）',esc(c.window))}
+          ${field('变化阈值',`${esc(c.change)} ${esc(c.unit)}`)}
+        </div>`;
+      }
+      const rows=c.conditions.map((x,i)=>`<tr><td>${i+1}</td><td>${triggerTag(x.kind)}</td><td>${esc(x.processUnit)}</td><td>${esc(x.point)}</td><td>${esc(condText(x))}</td></tr>`).join('');
+      return `<div class="grid">${field('组合逻辑',esc(c.logic),{wide:true})}</div>
+        <div class="cond-table-wrap"><table class="cond-table"><thead><tr><th style="width:56px">序号</th><th style="width:96px">条件类型</th><th style="width:150px">工艺单元</th><th style="width:150px">监测参数</th><th>触发条件</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="cond-empty">暂无告警条件</td></tr>'}</tbody></table></div>`;
+    }
+    function view(row){
+      stage('告警规则详情',[button('返回列表',showList)]);
+      $('form').innerHTML=`<div class="grid">
+        ${field('规则编码',esc(row.id))}
+        ${field('规则名称',esc(row.name))}
+        ${field('告警类型',typeTag(row.type))}
+        ${field('告警级别',levelTag(row.level))}
+        ${field('触发方式',triggerTag(row.trigger))}
+        ${field('所属工厂',esc(row.plant))}
+        ${field('状态',statusTag(row.status))}
+        ${field('创建人',esc(row.creator))}
+        ${field('创建时间',esc(row.created))}
+        ${field('更新时间',esc(row.updated))}
+        ${field('备注',esc(row.remark||'—'))}
+      </div>
+      <div class="section-head"><h2>告警条件</h2></div>
+      <div>${conditionDetail(row)}</div>`;
+    }
+
+    $('search').onclick=()=>{query={kw:$('q-kw').value.trim(),type:$('q-type').value,level:$('q-level').value,trigger:$('q-trigger').value,status:$('q-status').value};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');query={kw:'',type:'',level:'',trigger:'',status:''};page=1;selected.clear();renderList()};
+    $('condClose').onclick=()=>closeCondModal();
+    $('condCancel').onclick=()=>closeCondModal();
+    $('condOk').onclick=saveCondition;
+    $('condModal').addEventListener('click',e=>{if(e.target.id==='condModal')closeCondModal()});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('condModal').hidden)closeCondModal()});
+
+    /* 2026-12-12：接收菜单页顶部工厂切换；切换后列表与维护范围同步当前工厂。 */
+    window.addEventListener('message',event=>{
+      const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
+      if(!plant||typeof plant!=='string'||plant===currentPlant)return;
+      const wasForm=!$('form').hidden;
+      currentPlant=plant;selected.clear();
+      if(!$('condModal').hidden)closeCondModal(false);
+      showList();
+      if(wasForm)toast('已切换工厂，未保存内容已取消');
+    });
+
+    showList();
+  </script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>登录日志</title>
+  <!-- 2026-12-11：依据用户本次需求生成登录日志原型；当前无对应页面蓝图，按 rules/prototype.md 第1节轻量模式制作草稿。
+       2026-12-12：按用户要求去除“登录终端”字段及详情查看，日志仅保留列表视图。
+       页面记录账号登录信息，提供查询、列表与导出入口；日志为只读数据，不提供新增、编辑、删除，不提供详情查看。
+       查询条件为登录账号、登录状态、登录时间范围；列表字段为日志编号、登录账号、用户姓名、登录时间、登录IP、登录状态、失败原因。
+       演示假设（待确认）：按当前工厂过滤；日志编号厂内唯一；失败原因仅为演示分类（密码错误、验证码错误等）；
+       导出仅作界面入口，不实现功能；样例账号、姓名、IP、时间均为虚构演示数据，不代表真实用户或登录记录。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5}
+    .actions{display:flex;gap:10px}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink)}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;padding:20px 24px;flex:none}
+    .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
+    .query label.span2{grid-column:span 2}
+    .range{display:flex;align-items:center;gap:6px;min-width:0}
+    .range .control{flex:1;min-width:0}
+    .range span{color:var(--gray);flex:none}
+    .query-ops{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
+    .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:2;background:var(--bg-soft);font-weight:600;color:var(--gray)}
+    tbody tr:hover{background:#f8fbfc}
+    .status{display:inline-block;padding:3px 8px;border-radius:3px;background:var(--ok-bg);color:var(--ok)}
+    .status.fail{background:var(--err-bg);color:var(--err)}
+    .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
+    .pager .total{margin-right:auto;color:var(--gray)}
+    .pager select{width:100px}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query label.span2{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query label.span2{grid-column:1/-1}.query-ops{justify-content:flex-start}.page-head{gap:12px;align-items:flex-start}.actions{flex-wrap:wrap;justify-content:flex-end}}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    .btn,.btn.primary{font-weight:400!important}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head"><h1 id="title">登录日志</h1><div class="actions" id="actions"></div></header>
+    <section class="panel query" id="query">
+      <label>登录账号<input class="control" id="q-account" placeholder="请输入"></label>
+      <label>登录状态<select class="control" id="q-status"><option value="">全部</option><option>成功</option><option>失败</option></select></label>
+      <label class="span2">登录时间<span class="range"><input class="control" type="date" id="q-from" aria-label="登录开始日期"><span>至</span><input class="control" type="date" id="q-to" aria-label="登录结束日期"></span></label>
+      <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
+    </section>
+    <section class="panel list" id="list"><div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer class="pager" id="pager"></footer></section>
+  </main>
+  <script>
+    'use strict';
+    // 2026-12-11：登录日志为只读记录；按厂过滤、查询条件及样例数据为原型演示假设，待业务确认。
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT_CODES={'江陵污水厂':'JL','安溪污水厂':'AX','稀金污水厂':'XJ','青浦污水厂':'QP','沙河污水厂':'SH'};
+    const PLANTS=Object.keys(PLANT_CODES);
+    let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
+    if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
+
+    // 登录记录为虚构演示数据，账号、姓名、IP 均不对应真实人员与设备。
+    const LOGIN_TEMPLATE=[
+      {account:'zhangwei',name:'张伟',time:'2026-12-11 08:12:36',ip:'10.20.{p}.24',status:'成功',reason:''},
+      {account:'liyan',name:'李岩',time:'2026-12-11 07:58:02',ip:'10.20.{p}.18',status:'成功',reason:''},
+      {account:'wangqiang',name:'王强',time:'2026-12-10 20:41:17',ip:'116.23.88.41',status:'失败',reason:'密码错误'},
+      {account:'chenjie',name:'陈洁',time:'2026-12-10 16:25:44',ip:'10.20.{p}.31',status:'成功',reason:''},
+      {account:'zhaolei',name:'赵磊',time:'2026-12-10 09:03:51',ip:'10.20.{p}.27',status:'失败',reason:'验证码错误'},
+      {account:'liumin',name:'刘敏',time:'2026-12-09 18:47:20',ip:'10.20.{p}.36',status:'成功',reason:''},
+      {account:'sunhao',name:'孙浩',time:'2026-12-09 13:12:08',ip:'10.20.{p}.42',status:'成功',reason:''},
+      {account:'zhouting',name:'周婷',time:'2026-12-09 08:30:15',ip:'10.20.{p}.15',status:'成功',reason:''}
+    ];
+    let rows=[];
+    Object.entries(PLANT_CODES).forEach(([plant,prefix],plantIndex)=>{
+      LOGIN_TEMPLATE.forEach((t,i)=>rows.push({
+        id:`LG-${prefix}-${String(i+1).padStart(4,'0')}`,account:t.account,name:t.name,time:t.time,
+        ip:t.ip.replace('{p}',String(11+plantIndex)),status:t.status,reason:t.reason,plant
+      }));
+    });
+
+    let query={account:'',status:'',from:'',to:''},page=1,size=5;
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function statusTag(status){return `<span class="status ${status==='失败'?'fail':''}">${esc(status)}</span>`}
+    function filtered(){
+      return rows.filter(r=>r.plant===currentPlant)
+        .filter(r=>(!query.account||r.account.toLowerCase().includes(query.account.toLowerCase()))
+          &&(!query.status||r.status===query.status)
+          &&(!query.from||r.time.slice(0,10)>=query.from)
+          &&(!query.to||r.time.slice(0,10)<=query.to))
+        .sort((a,b)=>b.time.localeCompare(a.time));
+    }
+
+    function showList(){$('title').textContent='登录日志';$('query').hidden=false;$('list').hidden=false;renderList()}
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      // 2026-12-11：导出仅作界面展示，不实现功能；不显示点击反馈。
+      setActions([button('导出',()=>{})]);
+      $('thead').innerHTML='<tr><th>日志编号</th><th>登录账号</th><th>用户姓名</th><th>登录时间</th><th>登录IP</th><th>登录状态</th><th>失败原因</th></tr>';
+      $('tbody').innerHTML=visible.map(r=>`<tr><td>${esc(r.id)}</td><td>${esc(r.account)}</td><td>${esc(r.name)}</td><td>${esc(r.time)}</td><td>${esc(r.ip)}</td><td>${statusTag(r.status)}</td><td>${esc(r.reason)||'—'}</td></tr>`).join('')||'<tr><td colspan="7" style="height:160px;text-align:center;color:var(--gray)">暂无数据</td></tr>';
+      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+    }
+
+    
+    
+    $('search').onclick=()=>{query={account:$('q-account').value.trim(),status:$('q-status').value,from:$('q-from').value,to:$('q-to').value};page=1;renderList()};
+    $('reset').onclick=()=>{document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');query={account:'',status:'',from:'',to:''};page=1;renderList()};
+
+    /* 2026-12-11：接收菜单页顶部水厂切换，登录日志按当前水厂展示。 */
+    window.addEventListener('message',event=>{
+      const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
+      if(!plant||typeof plant!=='string'||plant===currentPlant)return;
+      currentPlant=plant;query={account:'',status:'',from:'',to:''};
+      document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');
+      showList();
+    });
+
+    showList();
+  </script>
+</body>
+</html>

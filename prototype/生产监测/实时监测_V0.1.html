@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>实时监测</title>
+  <!-- 2026-12-12：依据用户提供的实时监测列表、参数监控详情与历史数据截图生成；当前无对应页面蓝图，按 rules/prototype.md 第1节轻量模式制作草稿。
+       2026-12-12修订：按用户反馈去除左侧参数列头统计项；卡片固定每行3个；参数详情默认全屏；历史数据列表取消表内纵向滚动，直接展示当前页10条。
+       2026-12-12第二轮回执：去除详情弹窗全屏切换按钮、趋势图统计区间说明、左侧底部已选／重置／查询栏；缩小卡片尺寸并固定每行3个。
+       2026-12-12第三轮修订：按用户反馈，顶部搜索区仅保留搜索按钮；左侧参数面板底部新增“重置、查询”操作栏，勾选参数后点击查询生效，重置取消全部参数选中并清空卡片。
+       页面布局：左侧参数分类与参数多选，右侧按已选参数展示监控卡片；卡片可查看参数监控详情（时间范围查询、最新值与平均值、趋势图、历史数据列表）。
+       口径说明：参数分类与加药数据参数名沿用截图样例并补充演示测点；卡片每页24条（可选12、24、48、96），历史数据每页10条（可选10、20、50）；
+       平均值按所选时间范围内全部采样记录计算；趋势图与历史列表使用同一组采样数据，默认展示最近1小时、10秒采样。
+       演示假设（待确认）：按当前水厂分别生成演示数据；参数分类视为设备/工艺点位分组，可跨分类多选参数；数值、时间为虚构演示数据，不代表现场运行状态；
+       页面不设置告警阈值、达标结论、远程控制或联锁操作；趋势图下载为SVG文件。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui);overflow:hidden}
+    button,input,select{font:inherit}
+    button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal-web);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-weight:400;white-space:nowrap}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff;background:var(--navy-2);border-color:var(--navy-2)}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .body{flex:1;min-height:0;display:grid;grid-template-columns:400px minmax(0,1fr);gap:16px}
+    .filters{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+    .search-row{display:flex;align-items:center;gap:8px;padding:16px 16px 12px;flex:none}
+    .search-row input{flex:1;min-width:0;height:32px;padding:5px 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .search-row input::placeholder{color:var(--gray-l)}
+    .picker{flex:1;min-height:0;display:grid;grid-template-columns:154px minmax(0,1fr);border-top:1px solid var(--line-soft)}
+    .picker-foot{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--line-soft)}
+    .group-list{min-height:0;overflow:auto;padding:9px 8px;border-right:1px solid var(--line-soft);scrollbar-width:thin}
+    .group{width:100%;min-height:34px;display:flex;align-items:center;gap:6px;margin-bottom:6px;padding:7px 8px;border:1px solid var(--line-soft);border-radius:4px;background:var(--panel-bg);color:var(--gray);text-align:left;line-height:1.4}
+    .group:hover{border-color:var(--teal);color:var(--teal)}
+    .group.active{background:var(--info-bg);border-color:var(--teal-l);color:var(--teal);font-weight:600;box-shadow:inset 3px 0 var(--teal)}
+    .group-name{flex:1;min-width:0;word-break:break-all}
+    .group-dot{width:5px;height:5px;flex:none;border-radius:50%;background:var(--teal)}
+    .group-badge{flex:none;min-width:16px;height:16px;padding:0 5px;border-radius:8px;background:var(--teal-l);color:var(--teal);font-size:11px;font-weight:400;line-height:16px;text-align:center}
+    .params{min-width:0;min-height:0;display:flex;flex-direction:column}
+    .param-chips{flex:1;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;padding:10px;scrollbar-width:thin}
+    .param-chip{max-width:100%;padding:7px 10px;border:1px solid var(--line-soft);border-radius:4px;background:var(--panel-bg);color:var(--gray);font-size:12.5px;line-height:1.35;text-align:left}
+    .param-chip:hover{border-color:var(--teal);color:var(--teal)}
+    .param-chip[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+    .side-empty{margin:14px 12px;color:var(--gray-l);font-size:12px;line-height:1.7}
+    .monitor{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+    .cards-wrap{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start;scrollbar-width:thin}
+    .param-card{display:flex;flex-direction:column;min-width:0;min-height:132px;overflow:hidden;border:1px solid var(--line-soft);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-card)}
+    .card-head{flex:none;display:flex;align-items:center;gap:7px;min-height:40px;padding:8px 12px;background:var(--teal);color:#fff;font-size:13px;line-height:1.35}
+    .card-head svg{width:16px;height:16px;flex:none}
+    .card-head span{min-width:0;word-break:break-all}
+    .card-body{flex:1;display:flex;align-items:baseline;gap:5px;padding:16px 12px 12px;min-width:0}
+    .card-value{font-family:var(--font-num);font-size:24px;font-weight:600;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums;word-break:break-all}
+    .card-unit{font-size:12px;color:var(--gray);white-space:nowrap}
+    .card-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px;border-top:1px solid var(--line-soft);color:var(--gray-l);font-size:11px}
+    .card-foot time{font-variant-numeric:tabular-nums}
+    .link{padding:2px;border:0;background:none;color:var(--teal);font-size:11px;font-weight:400;white-space:nowrap}
+    .link:hover{text-decoration:underline}
+    .empty{grid-column:1/-1;min-height:280px;display:grid;place-content:center;gap:8px;padding:24px;border:1px dashed var(--line);border-radius:6px;background:var(--panel-bg);text-align:center;color:var(--gray-l)}
+    .empty svg{width:38px;height:38px;margin:0 auto;color:var(--steel)}
+    .empty strong{color:var(--gray);font-size:14px;font-weight:600}
+    .empty span{font-size:12px;line-height:1.7}
+    .card-pager{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:34px;color:var(--gray);font-size:12px;flex-wrap:wrap}
+    .card-pager .total{margin-right:4px}
+    .pg-btn{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--gray);font-size:12px;font-weight:400;line-height:1}
+    .pg-btn:hover:not(:disabled){border-color:var(--teal);color:var(--teal)}
+    .pg-btn:disabled{opacity:.42;cursor:not-allowed}
+    .pg-btn.current{border-color:var(--teal);background:var(--teal);color:#fff}
+    .card-pager select{height:30px;padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--gray);font-size:12px}
+    .toast{position:fixed;left:50%;top:50%;z-index:90;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink)}
+    [hidden]{display:none!important}
+    .overlay{position:fixed;inset:0;z-index:50;display:flex;padding:20px;overflow:auto;background:var(--mask)}
+    .overlay.full{padding:0}
+    .dialog{display:flex;flex-direction:column;width:min(1400px,calc(100vw - 40px));height:92vh;min-height:0;margin:auto;border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop)}
+    .dialog.full{width:100vw;height:100vh;border-radius:0}
+    .dlg-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 20px;border-bottom:1px solid var(--line-soft)}
+    .dlg-head h2{margin:0;font-size:17px;font-weight:600;line-height:1.4;min-width:0;word-break:break-all}
+    .dlg-tools{display:flex;align-items:center;gap:2px;flex:none}
+    .icon-btn{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:4px;background:none;color:var(--gray)}
+    .icon-btn:hover{background:var(--bg-soft);color:var(--teal)}
+    .icon-btn svg{width:18px;height:18px}
+    .dlg-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:16px 20px 20px;scrollbar-width:thin}
+    .range-row{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--gray)}
+    .range-row label{white-space:nowrap}
+    .range-row input{height:32px;min-width:196px;padding:0 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-variant-numeric:tabular-nums}
+    .range-error{flex-basis:100%;margin:0;color:var(--err);font-size:12px}
+    .range-error:empty{display:none}
+    .stats{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+    .stat{min-width:0;padding:14px 16px;border:1px solid var(--line-soft);border-radius:6px;background:var(--panel-bg)}
+    .stat-label{margin-bottom:8px;color:var(--gray-l);font-size:12px}
+    .stat-value{font-size:24px;font-weight:600;line-height:1.3;color:var(--ink);font-variant-numeric:tabular-nums;word-break:break-word}
+    .stat-value small{margin-left:4px;color:var(--gray);font-size:13px;font-weight:400}
+    .stat-value.time{font-family:var(--font-num);font-size:17px;font-weight:500}
+    .chart-panel{flex:none;padding:14px 16px 12px;border:1px solid var(--line-soft);border-radius:6px;background:var(--panel-bg)}
+    .chart-head{position:relative;display:flex;align-items:center;justify-content:center;min-height:30px}
+    .chart-head h3{margin:0;font-size:15px;font-weight:600;line-height:1.5;text-align:center;padding:0 36px;word-break:break-all}
+    .chart-head .icon-btn{position:absolute;right:0;top:-1px}
+    .chart-wrap{position:relative}
+    .chart-wrap svg{display:block;width:100%;height:auto}
+    .chart-tip{position:absolute;z-index:2;padding:6px 9px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink);font-size:12px;white-space:nowrap;pointer-events:none}
+    .chart-tip .t{display:block;color:var(--gray-l);font-size:11px;margin-bottom:2px}
+    .chart-tip .v{font-variant-numeric:tabular-nums}
+    .history-panel{flex:none;display:flex;flex-direction:column;min-height:0;border:1px solid var(--line-soft);border-radius:6px;background:var(--panel-bg)}
+    .history-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px}
+    .history-head h3{margin:0;font-size:15px;font-weight:600}
+    .history-tools{display:flex;align-items:center;gap:2px}
+    .table-wrap{min-height:0;border-top:1px solid var(--line-soft)}
+    .table-wrap table{width:100%;min-width:520px;border-collapse:collapse}
+    .table-wrap th,.table-wrap td{height:40px;padding:8px 16px;border-bottom:1px solid var(--line-soft);text-align:left;white-space:nowrap}
+    .table-wrap th{background:var(--bg-soft);color:var(--gray);font-weight:600}
+    .table-wrap td{font-variant-numeric:tabular-nums}
+    .table-wrap tbody tr:hover{background:var(--table-row-hover)}
+    .his-pager{flex:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 16px;color:var(--gray);font-size:12px}
+    .his-pager .total{margin-right:auto}
+    .his-pager select{height:28px;margin-right:6px;padding:0 4px;border:1px solid var(--line);border-radius:3px;background:var(--panel-bg);color:var(--gray);font-size:12px}
+    .dlg-body.table-focus{overflow:hidden}
+    .dlg-body.table-focus .stats,.dlg-body.table-focus .chart-panel{display:none}
+    .dlg-body.table-focus .history-panel{flex:1;min-height:0}
+    .dlg-body.table-focus .table-wrap{flex:1;max-height:none}
+    @media(max-width:1180px){
+      .body{grid-template-columns:340px minmax(0,1fr)}
+    }
+    @media(max-width:1000px){
+      .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .cards-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media(max-width:820px){
+      .page{padding:14px}
+      .body{grid-template-columns:1fr;grid-template-rows:minmax(220px,42%) minmax(0,1fr)}
+      .picker{grid-template-columns:132px minmax(0,1fr)}
+    }
+    @media(max-width:640px){
+      .page{padding:12px}
+      .page-head h1{font-size:18px}
+      .cards-wrap{grid-template-columns:1fr}
+      .card-pager{justify-content:flex-start}
+      .overlay{padding:0}
+      .dialog,.dialog.full{width:100vw;height:100vh;border-radius:0}
+      .dlg-head{padding:11px 12px}
+      .dlg-head h2{font-size:15px}
+      .dlg-body{padding:12px}
+      .stats{grid-template-columns:1fr 1fr;gap:10px}
+      .stat{padding:10px 12px}
+      .stat-value{font-size:20px}
+      .range-row label{width:100%}
+      .range-row input{flex:1 1 140px;min-width:0}
+      .chart-head h3{padding:0 30px;font-size:14px}
+      .his-pager{gap:4px}
+    }
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head">
+      <h1>实时监测</h1>
+    </header>
+    <div class="body">
+      <aside class="panel filters" aria-label="参数选择">
+        <div class="search-row">
+          <input id="q" type="search" placeholder="请输入" aria-label="搜索参数" autocomplete="off">
+          <button class="btn primary" type="button" id="searchBtn">搜索</button>
+        </div>
+        <div class="picker">
+          <nav class="group-list" id="groups" aria-label="参数分类"></nav>
+          <div class="params" id="params"></div>
+        </div>
+        <footer class="picker-foot">
+          <button class="btn" type="button" id="resetBtn">重置</button>
+          <button class="btn primary" type="button" id="applyBtn">查询</button>
+        </footer>
+      </aside>
+      <section class="monitor" aria-label="参数监控">
+        <div class="cards-wrap" id="cardsWrap"></div>
+        <footer class="card-pager" id="cardPager"></footer>
+      </section>
+    </div>
+  </main>
+
+  <div class="overlay full" id="overlay" hidden>
+    <section class="dialog full" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+      <header class="dlg-head">
+        <h2 id="dlgTitle">参数监控详情</h2>
+        <div class="dlg-tools">
+          <button class="icon-btn" type="button" id="dlgClose" title="关闭" aria-label="关闭"></button>
+        </div>
+      </header>
+      <div class="dlg-body" id="dlgBody">
+        <div class="range-row">
+          <label for="rangeStart">时间范围：</label>
+          <input type="datetime-local" id="rangeStart" step="1">
+          <span>至</span>
+          <input type="datetime-local" id="rangeEnd" step="1">
+          <button class="btn primary" type="button" id="rangeQuery">查询</button>
+          <p class="range-error" id="rangeError" role="alert"></p>
+        </div>
+        <div class="stats" id="stats"></div>
+        <section class="chart-panel">
+          <div class="chart-head">
+            <h3 id="chartTitle">趋势</h3>
+            <button class="icon-btn" type="button" id="downloadChart" title="下载图表" aria-label="下载图表"></button>
+          </div>
+          <div class="chart-wrap" id="chartWrap"></div>
+        </section>
+        <section class="history-panel">
+          <div class="history-head">
+            <h3>历史数据列表</h3>
+            <div class="history-tools">
+              <button class="icon-btn" type="button" id="historyRefresh" title="刷新最新数据" aria-label="刷新最新数据"></button>
+              <button class="icon-btn" type="button" id="historyExpand" title="放大历史数据列表" aria-label="放大历史数据列表"></button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col" style="width:90px">序号</th><th scope="col">时间</th><th scope="col" style="width:180px">参数值</th></tr></thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+          <footer class="his-pager" id="hisPager"></footer>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const pad=n=>String(n).padStart(2,'0');
+    const fmtDateTime=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
+    const fmtInput=ms=>fmtDateTime(ms).replace(' ','T');
+    const fmtNum=(v,dp=2)=>Number.isFinite(+v)?(+v).toFixed(dp):'—';
+    const PLANT_CODES={'江陵污水厂':'JL','安溪污水厂':'AX','稀金污水厂':'XJ','青浦污水厂':'QP','沙河污水厂':'SH'};
+    const PLANTS=Object.keys(PLANT_CODES);
+    let currentPlant=new URLSearchParams(location.search).get('plant')||PLANTS[0];
+    if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
+
+    // 参数分类与参数名沿用截图样例补充；数值为虚构演示数据，不代表现场测点或运行状态。
+    const GROUPS=[
+      {id:'g-other',name:'其它仪表',params:[
+        {id:'p-room-temp',name:'中控室温度',unit:'℃',base:24.6,amp:0.8},
+        {id:'p-room-hum',name:'中控室湿度',unit:'%',base:56.3,amp:2},
+        {id:'p-out-turb',name:'出厂水浊度',unit:'NTU',base:0.86,amp:0.08},
+        {id:'p-out-cl',name:'出厂水余氯',unit:'mg/L',base:0.42,amp:0.03}
+      ]},
+      {id:'g-level',name:'液位计',params:[
+        {id:'p-well-level',name:'集水井液位',unit:'米',base:1.86,amp:0.05},
+        {id:'p-eq-tank',name:'调节池液位',unit:'米',base:3.42,amp:0.06},
+        {id:'p-accident',name:'事故池液位',unit:'米',base:0.75,amp:0.02},
+        {id:'p-out-channel',name:'出水渠液位',unit:'米',base:0.92,amp:0.03},
+        {id:'p-sludge-tank',name:'污泥池液位',unit:'米',base:2.18,amp:0.04}
+      ]},
+      {id:'g-dose',name:'加药数据',params:[
+        {id:'p-ac-weigh',name:'活性炭投加-料仓-称重',unit:'kg',base:2484.8928,amp:6},
+        {id:'p-ac-prep',name:'活性炭制备罐液位',unit:'米',base:1.62,amp:0.03},
+        {id:'p-ac-store',name:'活性炭储存罐液位',unit:'米',base:2.41,amp:0.04},
+        {id:'p-ac-flow1',name:'活性炭1#流量计',unit:'kg/h',base:12.6,amp:0.5},
+        {id:'p-ac-flow2',name:'活性炭2#流量计',unit:'kg/h',base:0,amp:0},
+        {id:'p-naac-1',name:'乙酸钠1#药罐液位',unit:'米',base:2.8466,amp:0.03},
+        {id:'p-naac-2',name:'乙酸钠2#药罐液位',unit:'米',base:0,amp:0},
+        {id:'p-naac-flow',name:'乙酸钠计量泵流量',unit:'m³/h',base:0.42,amp:0.02},
+        {id:'p-pac-1',name:'PAC1#药罐液位',unit:'米',base:0.3154,amp:0.015},
+        {id:'p-pac-2',name:'PAC2#药罐液位',unit:'米',base:1.5888,amp:0.03},
+        {id:'p-pac-flow',name:'PAC计量泵流量',unit:'m³/h',base:0.86,amp:0.03},
+        {id:'p-naclo-1',name:'次氯酸钠1#药罐液位',unit:'米',base:0.6775,amp:0.02},
+        {id:'p-naclo-2',name:'次氯酸钠2#药罐液位',unit:'米',base:0,amp:0},
+        {id:'p-naclo-flow',name:'次氯酸钠计量泵流量',unit:'m³/h',base:0.35,amp:0.02}
+      ]},
+      {id:'g-blower2-2',name:'二期2#鼓风机',params:[
+        {id:'p-b22-pressure',name:'出口压力',unit:'kPa',base:68.4,amp:1.2},
+        {id:'p-b22-current',name:'运行电流',unit:'A',base:186.2,amp:3},
+        {id:'p-b22-freq',name:'运行频率',unit:'Hz',base:42.6,amp:0.6},
+        {id:'p-b22-flow',name:'出口流量',unit:'m³/h',base:3280,amp:40}
+      ]},
+      {id:'g-bio2',name:'二期生化池仪表',params:[
+        {id:'p-do2',name:'好氧池溶解氧',unit:'mg/L',base:2.36,amp:0.12},
+        {id:'p-mlss2',name:'好氧池污泥浓度',unit:'mg/L',base:3860,amp:60},
+        {id:'p-orp-ana',name:'厌氧池ORP',unit:'mV',base:-186,amp:6},
+        {id:'p-orp-anx',name:'缺氧池ORP',unit:'mV',base:-92,amp:5},
+        {id:'p-ph2',name:'好氧池pH',unit:'无量纲',base:7.18,amp:0.05,dp:2},
+        {id:'p-temp2',name:'好氧池温度',unit:'℃',base:21.4,amp:0.4},
+        {id:'p-reflux2',name:'内回流流量',unit:'m³/h',base:1260,amp:25}
+      ]},
+      {id:'g-blower1-1',name:'一期1#鼓风机',params:[
+        {id:'p-b11-pressure',name:'出口压力',unit:'kPa',base:61.8,amp:1.1},
+        {id:'p-b11-current',name:'运行电流',unit:'A',base:162.4,amp:2.8},
+        {id:'p-b11-freq',name:'运行频率',unit:'Hz',base:40.2,amp:0.5},
+        {id:'p-b11-flow',name:'出口流量',unit:'m³/h',base:2960,amp:36}
+      ]},
+      {id:'g-outstation',name:'厂外泵站',params:[
+        {id:'p-os-level',name:'泵站液位',unit:'米',base:2.64,amp:0.06},
+        {id:'p-os-freq1',name:'1#泵运行频率',unit:'Hz',base:38.4,amp:0.5},
+        {id:'p-os-freq2',name:'2#泵运行频率',unit:'Hz',base:0,amp:0},
+        {id:'p-os-flow',name:'泵站流量',unit:'m³/h',base:980,amp:20}
+      ]},
+      {id:'g-inflow',name:'进水数据',params:[
+        {id:'p-in-cod',name:'进水COD',unit:'mg/L',base:286,amp:12},
+        {id:'p-in-nh3',name:'进水氨氮',unit:'mg/L',base:24.6,amp:1.2},
+        {id:'p-in-tp',name:'进水总磷',unit:'mg/L',base:3.12,amp:0.15},
+        {id:'p-in-ph',name:'进水pH',unit:'无量纲',base:7.24,amp:0.05,dp:2},
+        {id:'p-in-flow',name:'进水流量',unit:'m³/h',base:1420,amp:30},
+        {id:'p-in-ss',name:'进水悬浮物',unit:'mg/L',base:168,amp:10},
+        {id:'p-in-temp',name:'进水温度',unit:'℃',base:19.8,amp:0.4}
+      ]},
+      {id:'g-blower2-1',name:'二期1#鼓风机',params:[
+        {id:'p-b21-pressure',name:'出口压力',unit:'kPa',base:65.2,amp:1.2},
+        {id:'p-b21-current',name:'运行电流',unit:'A',base:178.6,amp:3},
+        {id:'p-b21-freq',name:'运行频率',unit:'Hz',base:41.4,amp:0.5},
+        {id:'p-b21-flow',name:'出口流量',unit:'m³/h',base:3120,amp:38}
+      ]},
+      {id:'g-mag',name:'磁混凝',params:[
+        {id:'p-mag-powder',name:'磁粉投加量',unit:'kg/h',base:8.6,amp:0.4},
+        {id:'p-mag-level',name:'磁混凝池液位',unit:'米',base:2.34,amp:0.04},
+        {id:'p-mag-mixer',name:'搅拌机频率',unit:'Hz',base:36.2,amp:0.5},
+        {id:'p-mag-out',name:'出水流量',unit:'m³/h',base:1180,amp:25}
+      ]},
+      {id:'g-direct',name:'工厂直排废水数据',params:[
+        {id:'p-dir-cod',name:'直排COD',unit:'mg/L',base:46.8,amp:3},
+        {id:'p-dir-nh3',name:'直排氨氮',unit:'mg/L',base:4.26,amp:0.3},
+        {id:'p-dir-ph',name:'直排pH',unit:'无量纲',base:7.32,amp:0.05,dp:2},
+        {id:'p-dir-flow',name:'直排流量',unit:'m³/h',base:86.4,amp:4}
+      ]},
+      {id:'g-lift',name:'进水提升泵房',params:[
+        {id:'p-lift-level',name:'提升泵房液位',unit:'米',base:2.12,amp:0.05},
+        {id:'p-lift-freq1',name:'1#提升泵频率',unit:'Hz',base:42.8,amp:0.6},
+        {id:'p-lift-freq2',name:'2#提升泵频率',unit:'Hz',base:39.6,amp:0.5},
+        {id:'p-lift-freq3',name:'3#提升泵频率',unit:'Hz',base:0,amp:0},
+        {id:'p-lift-flow',name:'提升泵房流量',unit:'m³/h',base:1380,amp:30}
+      ]}
+    ];
+
+    let dataNow=Date.now();
+    let keyword='';
+    let activeGroup='g-dose';
+    // 初始选择沿用截图的加药数据7个参数，仅作演示。
+    const selectedParams=new Set(['p-ac-weigh','p-naac-1','p-naac-2','p-pac-1','p-pac-2','p-naclo-1','p-naclo-2']);
+    // 左侧勾选为待查询状态，点击“查询”后才应用到右侧卡片。
+    const appliedParams=new Set(selectedParams);
+    let cardPage=1,cardSize=24,detail=null,lastFocus=null,tableFocus=false,chartState=null;
+
+    function hash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+    function rng(seed){let s=seed>>>0;return function(){s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
+    function allParams(){return GROUPS.flatMap(g=>g.params)}
+    function updatedAtFor(p){return dataNow-(hash(p.id+'|'+currentPlant)%55)*1000}
+    // 演示采样序列：默认10秒一个点；超长区间自动放大间隔，最多约3000个点。
+    function seriesFor(p,start,end){
+      const span=Math.max(1000,end-start);
+      let interval=10000;
+      if(span/interval>3000)interval=Math.ceil(span/3000/1000)*1000;
+      const first=Math.ceil(start/interval)*interval;
+      const rnd=rng(hash(`${p.id}|${currentPlant}|${Math.floor(start/3600000)}|${interval}`));
+      const phase=rnd()*Math.PI*2;
+      let drift=0;
+      const points=[];
+      for(let i=0,t=first;t<=end;i++,t+=interval){
+        if(!p.amp){points.push({t,v:p.base});continue}
+        drift=drift*0.94+(rnd()-0.5)*p.amp*0.35;
+        const wave=Math.sin(phase+i/28)*p.amp*0.5;
+        const v=p.base+wave+drift;
+        points.push({t,v:p.base>=0?Math.max(0,v):v});
+      }
+      if(!points.length)points.push({t:end,v:p.base});
+      return points;
+    }
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+        const CARD_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15a5 5 0 0 1 10 0"/><path d="M12 15l3.5-4.5"/><circle cx="12" cy="15" r="1.2"/></svg>';
+    const EMPTY_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M4 16l4.5-4.5 3.5 3.5 3-3L20 17"/><circle cx="8.5" cy="9" r="1.4"/></svg>';
+        const COLLAPSE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
+    const CLOSE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+    const DOWNLOAD_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>';
+    const REFRESH_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 6.34"/><path d="M20 4v7h-7"/></svg>';
+    const EXPAND_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>';
+
+    function visibleGroups(){
+      const kw=keyword.trim().toLowerCase();
+      if(!kw)return GROUPS;
+      return GROUPS.filter(g=>g.name.toLowerCase().includes(kw)||g.params.some(p=>p.name.toLowerCase().includes(kw)));
+    }
+    function renderPicker(){renderGroups();renderParams()}
+    function renderGroups(){
+      const list=visibleGroups();
+      if(!list.length){$('groups').innerHTML='<p class="side-empty">未找到匹配参数</p>';return}
+      $('groups').innerHTML=list.map(g=>{
+        const n=g.params.filter(p=>selectedParams.has(p.id)).length;
+        return `<button type="button" class="group${g.id===activeGroup?' active':''}" data-group="${g.id}" ${g.id===activeGroup?'aria-current="true"':''} title="${esc(g.name)}">${n?'<span class="group-dot" aria-hidden="true"></span>':''}<span class="group-name">${esc(g.name)}</span>${n?`<span class="group-badge" title="已选${n}项">${n}</span>`:''}</button>`;
+      }).join('');
+    }
+    function renderParams(){
+      const g=GROUPS.find(x=>x.id===activeGroup);
+      if(!g){$('params').innerHTML='<p class="side-empty">请选择参数分类</p>';return}
+      const kw=keyword.trim().toLowerCase();
+      let list=g.params.slice();
+      if(kw&&!g.name.toLowerCase().includes(kw))list=list.filter(p=>p.name.toLowerCase().includes(kw));
+      const chips=list.length?list.map(p=>`<button type="button" class="param-chip" data-param="${p.id}" aria-pressed="${selectedParams.has(p.id)}">${esc(p.name)}</button>`).join(''):'<p class="side-empty">该分类暂无匹配参数</p>';
+      $('params').innerHTML=list.length?`<div class="param-chips">${chips}</div>`:chips;
+    }
+    function applySearch(){
+      keyword=$('q').value.trim();
+      const list=visibleGroups();
+      if(list.length&&!list.some(g=>g.id===activeGroup))activeGroup=list[0].id;
+      renderPicker();
+    }
+    function toggleParam(id){
+      if(selectedParams.has(id))selectedParams.delete(id);else selectedParams.add(id);
+      renderPicker();
+    }
+    function cardSnapshot(p){
+      const end=updatedAtFor(p);
+      const pts=seriesFor(p,end-3600000,end);
+      const last=pts[pts.length-1];
+      return {value:last.v,time:last.t};
+    }
+    function renderCards(){
+      const list=allParams().filter(p=>appliedParams.has(p.id));
+      const pages=Math.max(1,Math.ceil(list.length/cardSize));
+      if(cardPage>pages)cardPage=pages;
+      const visible=list.slice((cardPage-1)*cardSize,cardPage*cardSize);
+      if(list.length){
+        $('cardsWrap').innerHTML=visible.map(p=>{
+          const snap=cardSnapshot(p);
+          return `<article class="param-card"><header class="card-head">${CARD_ICON}<span>${esc(p.name)}</span></header><div class="card-body"><span class="card-value">${fmtNum(snap.value,p.dp||4)}</span><span class="card-unit">${esc(p.unit)}</span></div><footer class="card-foot"><time datetime="${fmtInput(snap.time)}">${fmtDateTime(snap.time)}</time><button class="link" type="button" data-detail="${p.id}">查看详情</button></footer></article>`;
+        }).join('');
+      }else{
+        $('cardsWrap').innerHTML=`<div class="empty">${EMPTY_ICON}<strong>请选择参数</strong><span>在左侧选择参数分类和参数后，查看实时数据与历史趋势。</span></div>`;
+      }
+      $('cardPager').innerHTML=`<span class="total">共 ${list.length} 条</span><button class="pg-btn" type="button" data-card-nav="-1" aria-label="上一页" ${cardPage<=1?'disabled':''}>‹</button><span class="pg-btn current" aria-current="page" aria-label="第 ${cardPage} 页，共 ${pages} 页">${cardPage}</span><button class="pg-btn" type="button" data-card-nav="1" aria-label="下一页" ${cardPage>=pages?'disabled':''}>›</button><select id="cardSize" aria-label="每页条数">${[12,24,48,96].map(n=>`<option value="${n}" ${n===cardSize?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+    }
+    const FONT='HarmonyOS Sans SC, Microsoft YaHei, sans-serif';
+    const fmtHMS=ms=>{const d=new Date(ms);return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
+    function samplePoints(points,max){if(points.length<=max)return points.slice();const out=[];for(let i=0;i<max;i++)out.push(points[Math.round(i*(points.length-1)/(max-1))]);return out}
+    function niceStep(raw){
+      if(!Number.isFinite(raw)||raw<=0)return 1;
+      const exp=Math.pow(10,Math.floor(Math.log10(raw)));
+      const f=raw/exp;
+      const n=f<=1?1:f<=2?2:f<=5?5:10;
+      return n*exp;
+    }
+    function setTableFocus(on){
+      tableFocus=on;
+      $('dlgBody').classList.toggle('table-focus',on);
+      $('historyExpand').innerHTML=on?COLLAPSE_ICON:EXPAND_ICON;
+      const label=on?'还原历史数据列表':'放大历史数据列表';
+      $('historyExpand').title=label;$('historyExpand').setAttribute('aria-label',label);
+    }
+    function openDetail(id){
+      const p=allParams().find(x=>x.id===id);
+      if(!p)return;
+      lastFocus=document.activeElement;
+      const end=updatedAtFor(p);
+      detail={param:p,start:end-3600000,end,page:1,size:10,points:[]};
+      $('rangeStart').value=fmtInput(detail.start);
+      $('rangeEnd').value=fmtInput(detail.end);
+      $('rangeError').textContent='';
+      setTableFocus(false);
+      $('overlay').hidden=false;
+      renderDetail();
+      $('dlgClose').focus();
+    }
+    function closeDetail(){
+      if($('overlay').hidden)return;
+      $('overlay').hidden=true;
+      detail=null;chartState=null;
+      if(lastFocus&&document.contains(lastFocus))lastFocus.focus();
+    }
+    function renderDetail(){
+      if(!detail)return;
+      const p=detail.param;
+      const pts=seriesFor(p,detail.start,detail.end);
+      detail.points=pts;
+      const last=pts[pts.length-1];
+      const avg=pts.reduce((sum,pt)=>sum+pt.v,0)/pts.length;
+      $('dlgTitle').textContent=`参数监控详情 - ${p.name}`;
+      $('stats').innerHTML=`<div class="stat"><div class="stat-label">最新值</div><div class="stat-value">${fmtNum(last.v,2)}<small>${esc(p.unit)}</small></div></div><div class="stat"><div class="stat-label">平均值</div><div class="stat-value">${fmtNum(avg,2)}<small>${esc(p.unit)}</small></div></div><div class="stat"><div class="stat-label">单位</div><div class="stat-value">${esc(p.unit)}</div></div><div class="stat"><div class="stat-label">更新时间</div><div class="stat-value time">${fmtDateTime(last.t)}</div></div>`;
+      $('chartTitle').textContent=`${p.name}趋势`;
+      drawChart(pts,p);
+      renderHistory();
+    }
+    function drawChart(points,p){
+      const W=1200,H=320,L=64,R=70,T=22,B=54;
+      const plotW=W-L-R,plotH=H-T-B;
+      const sampled=samplePoints(points,72);
+      const vals=points.map(x=>x.v);
+      const dataMin=Math.min(...vals),dataMax=Math.max(...vals);
+      let lo=0,hi=dataMax>0?dataMax:1;
+      if(dataMin<0){
+        const room=(dataMax-dataMin)||Math.abs(dataMax||1)*0.05;
+        lo=dataMin-room*0.4;hi=dataMax+room*0.4;
+      }
+      let step=niceStep((hi-lo)/7);
+      lo=Math.floor(lo/step)*step;
+      hi=Math.ceil(hi/step)*step;
+      if(hi<=lo)hi=lo+step;
+      const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+      const C={teal:css('--teal-web')||'#0D8FAE',tealDeep:css('--teal')||'#0A6F88',tealL:css('--teal-l')||'#CFE4ED',grid:css('--grid')||'#E9EFF6',line:css('--line-soft')||'#E5EBF3',grayL:css('--gray-l')||'#7E93A9',ink:css('--ink')||'#16283C',panel:css('--panel-bg')||'#FFFFFF'};
+      const xAt=i=>L+(sampled.length===1?plotW/2:(i/(sampled.length-1))*plotW);
+      const yAt=v=>T+plotH-((v-lo)/(hi-lo))*plotH;
+      const xs=sampled.map((_,i)=>xAt(i));
+      const ys=sampled.map(pt=>yAt(pt.v));
+      const baseY=T+plotH;
+      const ticks=Math.max(1,Math.round((hi-lo)/step));
+      const dec=Math.max(0,Math.min(4,-Math.floor(Math.log10(step)+1e-9)));
+      let gridLines='',yLabels='';
+      for(let i=0;i<=ticks;i++){
+        const v=lo+i*step,y=yAt(v);
+        gridLines+=`<line x1="${L}" y1="${y}" x2="${W-R}" y2="${y}" stroke="${C.grid}" stroke-width="1"/>`;
+        yLabels+=`<text x="${L-10}" y="${(y+4).toFixed(1)}" text-anchor="end" font-size="12" fill="${C.grayL}" font-family="${FONT}">${v.toFixed(dec)}</text>`;
+      }
+      let xLabels='';
+      const labelCount=Math.min(9,sampled.length),seen=new Set();
+      for(let i=0;i<labelCount;i++){
+        const idx=sampled.length===1?0:Math.round(i*(sampled.length-1)/(labelCount-1));
+        if(seen.has(idx))continue;
+        seen.add(idx);
+        const x=xs[idx],y=H-B+20;
+        xLabels+=`<text x="${x.toFixed(1)}" y="${y}" text-anchor="end" font-size="11" fill="${C.grayL}" font-family="${FONT}" transform="rotate(-45 ${x.toFixed(1)} ${y})">${fmtHMS(sampled[idx].t)}</text>`;
+      }
+      const areaD=`M ${xs[0].toFixed(1)} ${baseY} `+xs.map((x,i)=>`L ${x.toFixed(1)} ${ys[i].toFixed(1)}`).join(' ')+` L ${xs[xs.length-1].toFixed(1)} ${baseY} Z`;
+      const lineD=xs.map((x,i)=>`${i?'L':'M'} ${x.toFixed(1)} ${ys[i].toFixed(1)}`).join(' ');
+      const dots=xs.map((x,i)=>`<circle cx="${x.toFixed(1)}" cy="${ys[i].toFixed(1)}" r="2.7" fill="${C.panel}" stroke="${C.teal}" stroke-width="1.4"/>`).join('');
+      const lastVal=fmtNum(sampled[sampled.length-1].v,2);
+      const lastX=xs[xs.length-1],lastY=ys[ys.length-1];
+      const labelAnchor=lastX+8+lastVal.length*7>W-4?'end':'start';
+      const labelX=labelAnchor==='end'?lastX-8:lastX+8;
+      const lastLabel=`<text x="${labelX.toFixed(1)}" y="${Math.max(T+12,lastY-10).toFixed(1)}" text-anchor="${labelAnchor}" font-size="12" font-weight="600" fill="${C.tealDeep}" font-family="${FONT}">${lastVal}</text>`;
+      const svg=`<rect width="${W}" height="${H}" fill="${C.panel}"/>${gridLines}<line x1="${L}" y1="${T}" x2="${L}" y2="${baseY}" stroke="${C.line}" stroke-width="1"/><line x1="${L}" y1="${baseY}" x2="${W-R}" y2="${baseY}" stroke="${C.line}" stroke-width="1"/><path d="${areaD}" fill="${C.tealL}" fill-opacity=".5"/><path d="${lineD}" fill="none" stroke="${C.teal}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}${xLabels}${yLabels}<text x="${L}" y="${T-8}" font-size="12" fill="${C.grayL}" font-family="${FONT}">${esc(p.unit)}</text>${lastLabel}<line id="hoverLine" x1="0" y1="${T}" x2="0" y2="${baseY}" stroke="${C.teal}" stroke-width="1" stroke-dasharray="3 3" opacity="0" pointer-events="none"/><circle id="hoverDot" cx="0" cy="0" r="4" fill="${C.teal}" stroke="${C.panel}" stroke-width="1.5" opacity="0" pointer-events="none"/>`;
+      $('chartWrap').innerHTML=`<div class="chart-tip" id="chartTip" hidden></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.name)}趋势图，${fmtDateTime(detail.start)} 至 ${fmtDateTime(detail.end)}，单位${esc(p.unit)}，共${points.length}条采样记录"><title>${esc(p.name)}趋势</title>${svg}</svg>`;
+      chartState={W,H,L,R,T,plotW,plotH,xs,ys,sampled,unit:p.unit,svg:$('chartWrap').querySelector('svg')};
+      bindChartHover();
+    }
+    function bindChartHover(){
+      if(!chartState)return;
+      const wrap=$('chartWrap'),svg=chartState.svg,tip=$('chartTip');
+      const line=svg.querySelector('#hoverLine'),dot=svg.querySelector('#hoverDot');
+      wrap.onmousemove=e=>{
+        const rect=svg.getBoundingClientRect();
+        if(!rect.width)return;
+        const sx=(e.clientX-rect.left)/rect.width*chartState.W;
+        if(sx<chartState.L-14||sx>chartState.W-chartState.R+14){wrap.onmouseleave();return}
+        let best=0,bestD=Infinity;
+        chartState.xs.forEach((x,i)=>{const d=Math.abs(x-sx);if(d<bestD){bestD=d;best=i}});
+        const x=chartState.xs[best],y=chartState.ys[best],pt=chartState.sampled[best];
+        line.setAttribute('x1',x);line.setAttribute('x2',x);line.setAttribute('opacity','.7');
+        dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('opacity','1');
+        const px=(x/chartState.W)*rect.width,py=(y/chartState.H)*rect.height;
+        tip.innerHTML=`<span class="t">${fmtDateTime(pt.t)}</span><span class="v">${fmtNum(pt.v,2)} ${esc(chartState.unit)}</span>`;
+        tip.hidden=false;
+        const tw=tip.offsetWidth,th=tip.offsetHeight;
+        const left=Math.max(tw/2+4,Math.min(px,rect.width-tw/2-4));
+        const below=py<th+16;
+        tip.style.left=left+'px';
+        tip.style.top=(below?py+14:py-10)+'px';
+        tip.style.transform=below?'translate(-50%,0)':'translate(-50%,-100%)';
+      };
+      wrap.onmouseleave=()=>{tip.hidden=true;line.setAttribute('opacity','0');dot.setAttribute('opacity','0')};
+    }
+    function downloadChart(){
+      if(!detail||!chartState)return;
+      const svg=chartState.svg.cloneNode(true);
+      svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
+      const blob=new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;
+      a.download=`${detail.param.name}趋势_${fmtInput(detail.start).replace(/[-:T]/g,'')}-${fmtInput(detail.end).replace(/[-:T]/g,'')}.svg`;
+      document.body.append(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1200);
+    }
+    function renderHistory(){
+      if(!detail)return;
+      const data=detail.points.slice().reverse();
+      const pages=Math.max(1,Math.ceil(data.length/detail.size));
+      detail.page=Math.min(Math.max(1,detail.page),pages);
+      const fromIdx=(detail.page-1)*detail.size;
+      const rows=data.slice(fromIdx,fromIdx+detail.size);
+      $('historyBody').innerHTML=rows.map((pt,i)=>`<tr><td>${fromIdx+i+1}</td><td>${fmtDateTime(pt.t)}</td><td>${fmtNum(pt.v,2)}</td></tr>`).join('')||'<tr><td colspan="3" style="height:120px;text-align:center;color:var(--gray-l)">暂无数据</td></tr>';
+      const pageFrom=Math.max(1,Math.min(detail.page-2,pages-4));
+      const pageTo=Math.min(pages,pageFrom+4);
+      let nums='';
+      for(let i=pageFrom;i<=pageTo;i++)nums+=`<button class="pg-btn${i===detail.page?' current':''}" type="button" data-page="${i}" ${i===detail.page?'aria-current="page"':''} aria-label="第 ${i} 页">${i}</button>`;
+      $('hisPager').innerHTML=`<span class="total">共 ${data.length} 条记录</span><select id="hisSize" aria-label="每页条数">${[10,20,50].map(n=>`<option value="${n}" ${n===detail.size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="pg-btn" type="button" data-page="1" aria-label="第一页" ${detail.page<=1?'disabled':''}>«</button><button class="pg-btn" type="button" data-page="${detail.page-1}" aria-label="上一页" ${detail.page<=1?'disabled':''}>‹</button>${nums}<button class="pg-btn" type="button" data-page="${detail.page+1}" aria-label="下一页" ${detail.page>=pages?'disabled':''}>›</button><button class="pg-btn" type="button" data-page="${pages}" aria-label="最后一页" ${detail.page>=pages?'disabled':''}>»</button>`;
+      const wrap=$('historyBody').closest('.table-wrap');
+      if(wrap)wrap.scrollTop=0;
+    }
+    function queryRange(){
+      const sv=$('rangeStart').value,ev=$('rangeEnd').value;
+      const sm=sv?new Date(sv).getTime():NaN,em=ev?new Date(ev).getTime():NaN;
+      if(!sv||!ev||!Number.isFinite(sm)||!Number.isFinite(em)){$('rangeError').textContent='请选择完整的时间范围。';return}
+      if(sm>=em){$('rangeError').textContent='开始时间需早于结束时间。';return}
+      $('rangeError').textContent='';
+      detail.start=sm;detail.end=em;detail.page=1;
+      renderDetail();
+    }
+
+    $('dlgClose').innerHTML=CLOSE_ICON;
+    $('downloadChart').innerHTML=DOWNLOAD_ICON;
+    $('historyRefresh').innerHTML=REFRESH_ICON;
+    $('historyExpand').innerHTML=EXPAND_ICON;
+
+    $('searchBtn').onclick=applySearch;
+    /* 2026-12-12：左侧面板底部查询应用勾选参数；重置取消全部参数选中并清空卡片。 */
+    $('applyBtn').onclick=()=>{
+      appliedParams.clear();
+      selectedParams.forEach(id=>appliedParams.add(id));
+      cardPage=1;
+      renderCards();
+    };
+    $('resetBtn').onclick=()=>{
+      selectedParams.clear();
+      appliedParams.clear();
+      cardPage=1;
+      renderPicker();renderCards();
+    };
+    $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applySearch()}});
+    $('groups').addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(!b)return;activeGroup=b.dataset.group;renderPicker()});
+    $('params').addEventListener('click',e=>{const b=e.target.closest('[data-param]');if(!b)return;toggleParam(b.dataset.param)});
+    $('cardsWrap').addEventListener('click',e=>{const b=e.target.closest('[data-detail]');if(!b)return;openDetail(b.dataset.detail)});
+    $('cardPager').addEventListener('click',e=>{const b=e.target.closest('[data-card-nav]');if(!b||b.disabled)return;cardPage+=Number(b.dataset.cardNav);renderCards();$('cardsWrap').scrollTop=0});
+    $('cardPager').addEventListener('change',e=>{if(e.target.id!=='cardSize')return;cardSize=Number(e.target.value);cardPage=1;renderCards()});
+
+    $('dlgClose').onclick=closeDetail;
+    $('historyExpand').onclick=()=>setTableFocus(!tableFocus);
+    $('downloadChart').onclick=downloadChart;
+    $('rangeQuery').onclick=queryRange;
+    $('historyRefresh').onclick=()=>{
+      if(!detail)return;
+      dataNow=Date.now();
+      const duration=Math.max(60000,detail.end-detail.start);
+      const end=updatedAtFor(detail.param);
+      detail.end=end;detail.start=end-duration;
+      $('rangeStart').value=fmtInput(detail.start);
+      $('rangeEnd').value=fmtInput(detail.end);
+      $('rangeError').textContent='';
+      renderDetail();
+    };
+    $('hisPager').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(!b||b.disabled||!detail)return;detail.page=Number(b.dataset.page);renderHistory()});
+    $('hisPager').addEventListener('change',e=>{if(e.target.id!=='hisSize'||!detail)return;detail.size=Number(e.target.value);detail.page=1;renderHistory()});
+    $('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeDetail()});
+    document.addEventListener('keydown',e=>{
+      if($('overlay').hidden)return;
+      if(e.key==='Escape'){e.preventDefault();closeDetail();return}
+      if(e.key==='Tab'){
+        const els=[...$('dialog').querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled])')].filter(el=>el.offsetParent!==null);
+        if(!els.length)return;
+        const first=els[0],last=els[els.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+      }
+    });
+
+    /* 2026-12-12：接收菜单页顶部水厂切换，刷新当前水厂的演示监测数据。 */
+    window.addEventListener('message',event=>{
+      const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
+      if(!plant||typeof plant!=='string'||plant===currentPlant)return;
+      currentPlant=plant;
+      if(!$('overlay').hidden)closeDetail();
+      dataNow=Date.now();cardPage=1;
+      renderPicker();renderCards();
+      toast(`已切换至${plant}，监测数据已刷新`);
+    });
+
+    renderPicker();
+    renderCards();
+  </script>
+</body>
+</html>

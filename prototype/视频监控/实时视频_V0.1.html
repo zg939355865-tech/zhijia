@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>实时视频</title>
+  <!-- 2026-12-12：依据用户本次要求生成实时视频原型；用户要求实时视频支持在线、离线显示。
+       页面布局：左侧为 NVR 与视频通道组成的监测点树，右侧为分屏视频墙；顶部显示当前范围在线、离线与总路数。
+       状态口径：在线监测点显示实时画面占位与 LIVE 标识；离线监测点显示离线占位、最后在线时间，点击不播放。
+       取流口径：视频由平台远程访问 NVR 获取，系统不接收、不存储视频；主码流/子码流为播放取流选项，在页面顶部切换，不作为监测点注册参数。
+       演示假设（待确认）：视频画面为原型示意场景，不接入真实视频流；在线、离线状态与时间均为虚构演示数据；
+       分屏支持单画面、4画面、9画面；点击在线画面放大查看；页面仅作视频查看，不提供云台控制、录像或报警操作。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui);overflow:hidden}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .split-control{display:flex;align-items:center;gap:8px;color:var(--gray);white-space:nowrap}
+    .split-control select{height:34px;min-width:100px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink)}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-weight:400;white-space:nowrap}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .body{flex:1;min-height:0;display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px}
+    .tree-panel{display:flex;flex-direction:column;min-height:0}
+    .tree-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line-soft);flex:none}
+    .tree-title{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap}
+    .scope-tag{height:18px;padding:0 5px;border:1px solid var(--line);border-radius:3px;background:var(--bg-soft);color:var(--gray);font-size:10px;font-weight:400;line-height:16px}
+    .tree-filter{padding:10px 12px 4px;flex:none}
+    .tree-filter input{width:100%;height:30px;padding:5px 9px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .tree-filter input::placeholder{color:var(--gray-l)}
+    .status-tabs{display:flex;gap:6px;padding:8px 12px 4px;flex:none}
+    .status-tab{flex:1;min-width:0;height:28px;padding:0 6px;border:1px solid var(--line-soft);border-radius:4px;background:var(--panel-bg);color:var(--gray);font-size:12px;white-space:nowrap}
+    .status-tab:hover{border-color:var(--teal);color:var(--teal)}
+    .status-tab.active{background:var(--info-bg);border-color:var(--teal-l);color:var(--teal);font-weight:600}
+    .status-tab b{font-weight:600;margin-left:3px}
+    .tree-body{flex:1;min-height:0;overflow:auto;padding:6px 8px 10px;scrollbar-width:thin}
+    .tree-all{display:flex;align-items:center;width:100%;min-height:32px;padding:7px 9px;border:0;border-radius:4px;background:none;color:var(--ink);text-align:left}
+    .tree-all:hover{background:var(--bg-soft)}
+    .tree-all.active{background:var(--info-bg);color:var(--teal);font-weight:600;box-shadow:inset 3px 0 var(--teal)}
+    .tree-all .tree-count{margin-left:auto;color:var(--gray-l);font-size:11px;font-weight:400}
+    .nvr-group{margin-top:2px}
+    .tree-row{display:flex;align-items:center;gap:5px;min-height:32px;border-radius:4px;padding-right:6px}
+    .tree-row:hover{background:var(--bg-soft)}
+    .tree-row.active{background:var(--info-bg);box-shadow:inset 3px 0 var(--teal)}
+    .tree-row.active .tree-select{color:var(--teal);font-weight:600}
+    .caret{width:18px;height:26px;flex:none;border:0;background:none;color:var(--gray-l);font-size:12px;line-height:1;padding:0}
+    .caret:hover{color:var(--teal)}
+    .dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--ok)}
+    .dot.off{background:var(--gray-l)}
+    .tree-select{flex:1;min-width:0;border:0;background:none;padding:5px 0;text-align:left;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tree-select:hover{color:var(--teal)}
+    .tree-status{flex:none;font-size:11px;white-space:nowrap}
+    .tree-status.ok{color:var(--ok)}
+    .tree-status.off{color:var(--gray-l)}
+    .tree-children{padding-left:24px}
+    .tree-leaf{display:flex;align-items:center;gap:6px;width:100%;min-height:30px;padding:5px 6px;border:0;border-radius:4px;background:none;color:var(--gray);text-align:left}
+    .tree-leaf:hover{background:var(--bg-soft);color:var(--ink)}
+    .tree-leaf.active{background:var(--info-bg);color:var(--teal);font-weight:600;box-shadow:inset 3px 0 var(--teal)}
+    .leaf-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .tree-empty{padding:7px 8px;color:var(--gray-l);font-size:12px}
+    .tree-none{padding:28px 12px;color:var(--gray-l);text-align:center;line-height:1.7}
+    .wall-panel{display:flex;flex-direction:column;min-height:0;padding:16px 18px 12px;gap:12px}
+    .wall-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .wall-title{font-size:15px;font-weight:600;line-height:1.5;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .stats{display:flex;align-items:center;gap:14px;color:var(--gray);font-size:12px;white-space:nowrap}
+    .stats span{display:inline-flex;align-items:center;gap:5px}
+    .stats b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+    .video-grid{flex:1;min-height:0;display:grid;gap:10px}
+    .video-grid.split-4{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+    .video-grid.split-9{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+    .video-grid.split-1{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+    .tile{position:relative;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:var(--navy);cursor:pointer;outline:none}
+    .tile:hover,.tile:focus-visible{border-color:var(--teal-web);box-shadow:0 0 0 1px var(--teal-l)}
+    .tile:before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,var(--navy) 0%,transparent 30%,transparent 66%,var(--navy) 100%);opacity:.58}
+    .scene{position:absolute;inset:0;display:block;width:100%;height:100%}
+    .scan{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,transparent,var(--steel),transparent);opacity:.1;animation:scan 9s linear infinite}
+    @keyframes scan{from{transform:translateY(-100%)}to{transform:translateY(100%)}}
+    .tile-top{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:10px 12px;color:#fff;font-size:12px;line-height:1.3}
+    .live{display:inline-flex;align-items:center;gap:5px;height:20px;flex:none;padding:0 7px;border-radius:3px;background:var(--err);color:#fff;font-size:10px;font-weight:600;letter-spacing:.4px}
+    .live i{width:5px;height:5px;border-radius:50%;background:#fff;animation:blink 1.6s ease-in-out infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+    .tile-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+    .tile-status{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:11px;color:#fff;white-space:nowrap}
+    .tile-status .dot{width:6px;height:6px}
+    .tile-status.off{color:var(--steel)}
+    .tile-bottom{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;color:#fff;font-size:11px;line-height:1.4}
+    .tile-bottom span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .tile-bottom time{flex:none;font-family:var(--font-num);font-variant-numeric:tabular-nums;color:#e8f2f6}
+    .tile.offline{cursor:not-allowed;background:var(--bg-deep)}
+    .tile.offline:before{background:none}
+    .tile.offline .tile-top{color:var(--gray)}
+    .tile.offline .tile-name{color:var(--ink)}
+    .tile.offline .tile-bottom{color:var(--gray)}
+    .tile.offline .tile-status.off{color:var(--gray)}
+    .tile.empty-slot{display:grid;place-content:center;border-style:dashed;border-color:var(--line);background:var(--bg-soft);cursor:default;color:var(--gray-l);font-size:12px}
+    .tile.empty-slot:before{display:none}
+    .tile.empty-slot:hover{box-shadow:none;border-color:var(--line)}
+    .offline-body{position:absolute;inset:0;z-index:2;display:grid;place-content:center;gap:7px;padding:38px 12px;text-align:center;color:var(--gray)}
+    .offline-body svg{width:34px;height:34px;margin:0 auto;color:var(--gray-l)}
+    .offline-body strong{font-size:13px;font-weight:600}
+    .offline-body span{font-size:11px;color:var(--gray-l);font-variant-numeric:tabular-nums}
+    .wall-empty{grid-column:1/-1;grid-row:1/-1;display:grid;place-content:center;gap:8px;padding:30px;border:1px dashed var(--line);border-radius:6px;background:var(--bg-soft);text-align:center;color:var(--gray-l)}
+    .wall-empty svg{width:40px;height:40px;margin:0 auto;color:var(--steel)}
+    .wall-empty strong{color:var(--gray);font-size:14px;font-weight:600}
+    .wall-empty span{font-size:12px;line-height:1.7}
+    .wall-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;color:var(--gray);font-size:12px}
+    .wall-foot .pager-btns{display:flex;align-items:center;gap:6px}
+    .pg-btn{min-width:30px;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--gray);font-size:12px;font-weight:400}
+    .pg-btn:hover:not(:disabled){border-color:var(--teal);color:var(--teal)}
+    .pg-btn:disabled{opacity:.42;cursor:not-allowed}
+    .overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:22px;background:var(--mask)}
+    .big-player{display:flex;flex-direction:column;width:min(1180px,96vw);height:min(760px,88vh);min-height:0;overflow:hidden;border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop)}
+    .big-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 18px;border-bottom:1px solid var(--line-soft)}
+    .big-title{min-width:0}
+    .big-title h2{margin:0;font-size:17px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .big-title p{margin:3px 0 0;color:var(--gray);font-size:12px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .big-actions{display:flex;align-items:center;gap:10px;flex:none}
+    .big-stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--navy)}
+    .big-stage .scene{position:absolute;inset:0;width:100%;height:100%}
+    .big-stamp{position:absolute;right:14px;bottom:12px;z-index:3;padding:5px 9px;border-radius:3px;background:var(--navy);color:#fff;font-family:var(--font-num);font-size:12px;font-variant-numeric:tabular-nums;opacity:.86}
+    .big-stage .live{position:absolute;left:14px;top:12px;z-index:3}
+    .big-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;border-top:1px solid var(--line-soft);color:var(--gray);font-size:12px;flex-wrap:wrap}
+    .toast{position:fixed;left:50%;top:50%;z-index:80;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink)}
+    [hidden]{display:none!important}
+    @media(prefers-reduced-motion:reduce){.scan,.live i{animation:none}}
+    @media(max-width:1180px){.body{grid-template-columns:260px minmax(0,1fr)}}
+    @media(max-width:1000px){.body{grid-template-columns:240px minmax(0,1fr)}.wall-panel{padding:14px 14px 10px}.tile-bottom time{display:none}}
+    @media(max-width:800px){.body{grid-template-columns:1fr;grid-template-rows:220px minmax(0,1fr)}.page{padding:14px}.video-grid.split-4{grid-template-columns:repeat(2,minmax(0,1fr))}.video-grid.split-9{grid-template-columns:repeat(3,minmax(0,1fr))}.tile-top{padding:7px 8px;gap:6px}.tile-name{font-size:11px}.tile-bottom{padding:7px 8px}}
+    @media(max-width:640px){.page{padding:10px}.page-head{gap:10px;align-items:flex-start}.actions{justify-content:flex-end}.wall-head{align-items:flex-start}.stats{gap:10px}.big-head{padding:10px 12px}.big-actions .btn{height:30px;padding:0 10px}}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head">
+      <h1>实时视频</h1>
+      <div class="actions">
+        <label class="split-control">码流<select id="stream" aria-label="码流类型"><option>主码流</option><option>子码流</option></select></label>
+        <label class="split-control">分屏<select id="split" aria-label="分屏方式"><option value="4">4画面</option><option value="9">9画面</option><option value="1">单画面</option></select></label>
+        <button class="btn" id="refresh" type="button">刷新</button>
+      </div>
+    </header>
+    <div class="body">
+      <aside class="panel tree-panel">
+        <div class="tree-head"><div class="tree-title">视频监测点<span class="scope-tag">国标</span><span class="scope-tag">NVR</span></div></div>
+        <div class="tree-filter"><input id="treeSearch" placeholder="请输入" aria-label="搜索NVR或监测点"></div>
+        <div class="status-tabs" id="statusTabs">
+          <button class="status-tab active" type="button" data-status="">全部<b id="cntAll">0</b></button>
+          <button class="status-tab" type="button" data-status="在线">在线<b id="cntOnline">0</b></button>
+          <button class="status-tab" type="button" data-status="离线">离线<b id="cntOffline">0</b></button>
+        </div>
+        <div class="tree-body" id="tree"></div>
+      </aside>
+      <section class="panel wall-panel">
+        <div class="wall-head">
+          <div class="wall-title" id="wallTitle">全部监测点</div>
+          <div class="stats"><span><i class="dot"></i>在线 <b id="onlineCount">0</b></span><span><i class="dot off"></i>离线 <b id="offlineCount">0</b></span><span>共 <b id="totalCount">0</b> 路</span></div>
+        </div>
+        <div class="video-grid split-4" id="grid"></div>
+        <footer class="wall-foot"><span id="pageInfo"></span><div class="pager-btns" id="pager"></div></footer>
+      </section>
+    </div>
+  </main>
+  <div class="overlay" id="overlay" hidden>
+    <section class="big-player" role="dialog" aria-modal="true" aria-labelledby="bigName">
+      <header class="big-head">
+        <div class="big-title"><h2 id="bigName"></h2><p id="bigMeta"></p></div>
+        <div class="big-actions"><span class="live"><i></i>LIVE</span><button class="btn" id="closeOverlay" type="button">关闭</button></div>
+      </header>
+      <div class="big-stage">
+        <svg class="scene" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use id="bigUse" href="#scene-tank"></use></svg>
+        <span class="scan" aria-hidden="true"></span>
+        <span class="live"><i></i>LIVE</span>
+        <div class="big-stamp"><time id="bigClock">—</time></div>
+      </div>
+      <footer class="big-foot"><span id="bigFoot"></span><span>在线 · <span id="bigStream">主码流</span> · 国标 GB/T 28181 · NVR本地存储</span></footer>
+    </section>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c374a"/><stop offset="1" stop-color="#0a1721"/></linearGradient>
+      <linearGradient id="gWater" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d4a5b"/><stop offset="1" stop-color="#1f7f93"/></linearGradient>
+      <symbol id="scene-tank" viewBox="0 0 320 180">
+        <rect width="320" height="180" fill="url(#gSky)"/>
+        <rect y="118" width="320" height="62" fill="#0c1c27"/>
+        <path d="M0 118h320" stroke="#275166" stroke-width="1"/>
+        <g stroke="#2d6578" fill="none">
+          <ellipse cx="78" cy="139" rx="46" ry="13" fill="#0b2b38"/>
+          <ellipse cx="78" cy="139" rx="33" ry="8" fill="url(#gWater)" stroke="none" opacity=".85"/>
+          <path d="M32 139v-20a46 13 0 0 1 92 0v20"/>
+          <ellipse cx="78" cy="119" rx="46" ry="13" fill="#0e2531"/>
+          <ellipse cx="78" cy="119" rx="30" ry="7" fill="#123645" stroke="none"/>
+          <path d="M24 155h108M138 155h56" stroke-width="2"/>
+        </g>
+        <g fill="#173343" stroke="#2d6578">
+          <rect x="196" y="88" width="54" height="42" rx="2"/>
+          <rect x="206" y="100" width="10" height="12" fill="#2d6578" stroke="none"/>
+          <rect x="226" y="100" width="10" height="12" fill="#2d6578" stroke="none"/>
+          <path d="M250 104h34v26h-34z"/>
+        </g>
+        <g stroke="#2d6578" fill="none" opacity=".8">
+          <path d="M156 100h34v38M190 112h32M190 130h18"/>
+          <circle cx="156" cy="100" r="2" fill="#4b94a8"/>
+        </g>
+        <g fill="#65b1c2" opacity=".75"><circle cx="272" cy="52" r="1.3"/><circle cx="290" cy="68" r="1"/><circle cx="250" cy="38" r="1"/></g>
+      </symbol>
+      <symbol id="scene-pump" viewBox="0 0 320 180">
+        <rect width="320" height="180" fill="url(#gSky)"/>
+        <rect y="128" width="320" height="52" fill="#0c1c27"/>
+        <g fill="#122d3b" stroke="#2d6578">
+          <path d="M30 128V66h118v62z"/>
+          <path d="M54 66V50h24v16M98 66V50h24v16"/>
+          <rect x="48" y="88" width="24" height="18" fill="#0d4053" stroke="none"/>
+          <rect x="86" y="88" width="24" height="18" fill="#0d4053" stroke="none"/>
+          <rect x="120" y="88" width="16" height="40" fill="#18394a"/>
+        </g>
+        <g stroke="#3b7f93" fill="none" stroke-width="4" opacity=".85">
+          <path d="M30 112H8v20h22M148 112h32v-34h60"/>
+          <path d="M180 128v-50h42"/>
+        </g>
+        <g fill="#0b2b38" stroke="#2d6578"><path d="M206 128V92h54v36zM260 108h36v20h-36z"/></g>
+        <g fill="#65b1c2" opacity=".7"><circle cx="270" cy="48" r="1.2"/><circle cx="292" cy="60" r="1"/></g>
+      </symbol>
+      <symbol id="scene-gate" viewBox="0 0 320 180">
+        <rect width="320" height="180" fill="url(#gSky)"/>
+        <rect y="120" width="320" height="60" fill="#0c1c27"/>
+        <path d="M60 180l24-60h70l30 60z" fill="#152c38"/>
+        <path d="M0 132h70M158 132h162" stroke="#2d6578" stroke-width="2"/>
+        <g stroke="#2d6578" fill="none">
+          <path d="M42 132V82h64v50M52 82V66h44v16"/>
+          <path d="M206 132V78h78v54"/>
+          <path d="M206 96h78M206 114h78M226 78v54M246 78v54M266 78v54"/>
+          <path d="M300 132v-22h12v22"/>
+          <path d="M18 132V88m0 8h24M18 104h24"/>
+        </g>
+        <g fill="#0b2b38" stroke="#2d6578"><path d="M120 120h40v16h-40zM160 112h54v24h-54z"/></g>
+        <g fill="#65b1c2" opacity=".75"><circle cx="60" cy="46" r="1.3"/><circle cx="250" cy="38" r="1"/><circle cx="290" cy="62" r="1.2"/></g>
+      </symbol>
+    </defs>
+  </svg>
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function nowText(){const d=new Date(),f=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${f(d.getMonth()+1)}-${f(d.getDate())} ${f(d.getHours())}:${f(d.getMinutes())}:${f(d.getSeconds())}`}
+    const PLANT_CODES={'江陵污水厂':'JL','安溪污水厂':'AX','稀金污水厂':'XJ','青浦污水厂':'QP','沙河污水厂':'SH'};
+    const PLANTS=Object.keys(PLANT_CODES);
+    let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
+    if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
+
+    // 演示台账与“视频监测点”页面保持一致；状态、时间为虚构演示数据。
+    const NVR_TEMPLATE={
+      '江陵污水厂':[
+        ['中控室存储NVR','中控室','在线',[
+          ['进水提升泵房全景','预处理区','在线'],
+          ['粗格栅渠道','预处理区','在线'],
+          ['细格栅及曝气沉砂池','预处理区','离线'],
+          ['进水在线监测间','预处理区','在线']]],
+        ['生化池区NVR','生化处理区配电间','在线',[
+          ['厌氧池东侧','生化处理区','在线'],
+          ['缺氧池搅拌区','生化处理区','在线'],
+          ['好氧池曝气廊道','生化处理区','在线'],
+          ['二沉池刮泥机','生化处理区','在线']]],
+        ['深度处理区NVR','高效沉淀池配电间','在线',[
+          ['高效沉淀池','深度处理区','在线'],
+          ['反硝化滤池','深度处理区','离线'],
+          ['消毒接触池','深度处理区','在线'],
+          ['出水计量渠','深度处理区','在线']]],
+        ['污泥脱水机房NVR','污泥脱水机房','离线',[
+          ['污泥浓缩池','污泥处理区','离线'],
+          ['脱水机房进料端','污泥处理区','离线'],
+          ['泥饼外运区','污泥处理区','离线']]],
+        ['厂区周界NVR','门卫室','在线',[
+          ['东门及厂区道路','厂区周界','在线'],
+          ['西侧围墙','厂区周界','在线'],
+          ['加药间门口','加药区','在线']]]
+      ],
+      '安溪污水厂':[
+        ['中控室存储NVR','中控室','在线',[
+          ['进水提升泵房全景','预处理区','在线'],
+          ['细格栅及曝气沉砂池','预处理区','在线'],
+          ['出水计量渠','深度处理区','在线']]],
+        ['生化池区NVR','生化处理区配电间','在线',[
+          ['好氧池曝气廊道','生化处理区','在线'],
+          ['二沉池刮泥机','生化处理区','离线'],
+          ['污泥浓缩池','污泥处理区','在线']]],
+        ['厂区周界NVR','门卫室','在线',[
+          ['东门及厂区道路','厂区周界','在线'],
+          ['加药间门口','加药区','在线']]]
+      ],
+      '稀金污水厂':[
+        ['中控室存储NVR','中控室','在线',[
+          ['进水提升泵房全景','预处理区','在线'],
+          ['粗格栅渠道','预处理区','在线'],
+          ['出水计量渠','深度处理区','在线']]],
+        ['生化池区NVR','生化处理区配电间','在线',[
+          ['厌氧池东侧','生化处理区','在线'],
+          ['好氧池曝气廊道','生化处理区','在线'],
+          ['二沉池刮泥机','生化处理区','在线']]],
+        ['污泥脱水机房NVR','污泥脱水机房','离线',[
+          ['脱水机房进料端','污泥处理区','离线'],
+          ['泥饼外运区','污泥处理区','离线']]]
+      ],
+      '青浦污水厂':[
+        ['中控室存储NVR','中控室','在线',[
+          ['进水提升泵房全景','预处理区','在线'],
+          ['细格栅及曝气沉砂池','预处理区','在线'],
+          ['消毒接触池','深度处理区','在线']]],
+        ['深度处理区NVR','高效沉淀池配电间','在线',[
+          ['高效沉淀池','深度处理区','在线'],
+          ['反硝化滤池','深度处理区','离线'],
+          ['出水计量渠','深度处理区','在线']]],
+        ['厂区周界NVR','门卫室','在线',[
+          ['东门及厂区道路','厂区周界','在线'],
+          ['西侧围墙','厂区周界','在线']]]
+      ],
+      '沙河污水厂':[
+        ['中控室存储NVR','中控室','在线',[
+          ['进水提升泵房全景','预处理区','在线'],
+          ['出水计量渠','深度处理区','在线']]],
+        ['生化池区NVR','生化处理区配电间','在线',[
+          ['好氧池曝气廊道','生化处理区','在线'],
+          ['二沉池刮泥机','生化处理区','在线']]],
+        ['厂区周界NVR','门卫室','在线',[
+          ['东门及厂区道路','厂区周界','在线'],
+          ['加药间门口','加药区','离线']]]
+      ]
+    };
+    const gbNvr=(p,i)=>`3402000000${p}1110000${String(i+1).padStart(2,'0')}`;
+    const gbPoint=(p,seq)=>`3402000000${p}1320000${String(seq).padStart(2,'0')}`;
+    function updatedTime(seq,status){
+      if(status==='离线')return `2026-12-12 09:${String((seq*3)%60).padStart(2,'0')}:12`;
+      return `2026-12-12 ${String(15-Math.floor((seq-1)/8)).padStart(2,'0')}:${String((seq*7)%60).padStart(2,'0')}:${String((seq*13)%60).padStart(2,'0')}`;
+    }
+    let nvrs=[],points=[];
+    function buildData(){
+      nvrs=[];points=[];
+      Object.entries(PLANT_CODES).forEach(([plant,prefix],pi)=>{
+        const p=pi+1;let seq=0;
+        (NVR_TEMPLATE[plant]||[]).forEach((t,ni)=>{
+          const [name,location,status,channels]=t;
+          const nvrId=`NVR-${prefix}-${String(ni+1).padStart(3,'0')}`;
+          nvrs.push({id:nvrId,gb:gbNvr(p,ni),name,location,status,plant});
+          channels.forEach((c,ci)=>{
+            seq++;
+            const pointStatus=status==='离线'?'离线':c[2];
+            points.push({id:gbPoint(p,seq),name:c[0],nvrId,area:c[1],channel:ci+1,status:pointStatus,plant,updated:updatedTime(seq,pointStatus)});
+          });
+        });
+      });
+    }
+    buildData();
+
+    let selectedNvr='',selectedPoint='',treeQuery='',statusFilter='';
+    let splitMode=4,page=1,size=splitMode;
+    const collapsed=new Set();
+    const nvrById=id=>nvrs.find(n=>n.id===id&&n.plant===currentPlant);
+    const nvrName=id=>{const n=nvrById(id);return n?n.name:'—'};
+    const plantNvrs=()=>nvrs.filter(n=>n.plant===currentPlant);
+    const plantPoints=()=>points.filter(p=>p.plant===currentPlant);
+
+    const initialPoint=new URLSearchParams(location.search).get('point');
+    if(initialPoint){
+      const p=points.find(x=>x.id===initialPoint&&x.plant===currentPlant);
+      if(p){selectedPoint=p.id;selectedNvr=p.nvrId}
+    }
+
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+    function sceneFor(area){if(area==='厂区周界')return 'scene-gate';if(area==='预处理区')return 'scene-pump';return 'scene-tank'}
+    function scopedPoints(){
+      const kws=treeQuery.toLowerCase();
+      return plantPoints()
+        .filter(p=>!selectedPoint||p.id===selectedPoint)
+        .filter(p=>!selectedNvr||p.nvrId===selectedNvr)
+        .filter(p=>!kws||p.name.toLowerCase().includes(kws)||p.id.includes(treeQuery)||nvrName(p.nvrId).toLowerCase().includes(kws));
+    }
+    function wallPoints(){
+      return scopedPoints()
+        .filter(p=>!statusFilter||p.status===statusFilter)
+        .sort((a,b)=>a.nvrId.localeCompare(b.nvrId)||a.channel-b.channel);
+    }
+
+    function renderTree(){
+      const kws=treeQuery.toLowerCase();
+      const nvrList=plantNvrs().filter(n=>{
+        if(!kws)return true;
+        const pts=plantPoints().filter(p=>p.nvrId===n.id);
+        return n.name.toLowerCase().includes(kws)||n.id.toLowerCase().includes(kws)||pts.some(p=>p.name.toLowerCase().includes(kws)||p.id.includes(treeQuery));
+      });
+      let html=`<button class="tree-all${!selectedNvr&&!selectedPoint?' active':''}" type="button" data-all="1">全部监测点<span class="tree-count">${plantPoints().length}</span></button>`;
+      html+=nvrList.map(n=>{
+        const pts=plantPoints().filter(p=>p.nvrId===n.id).filter(p=>!kws||n.name.toLowerCase().includes(kws)||n.id.toLowerCase().includes(kws)||p.name.toLowerCase().includes(kws)||p.id.includes(treeQuery));
+        const open=kws?true:!collapsed.has(n.id);
+        return `<div class="nvr-group">
+          <div class="tree-row${selectedNvr===n.id&&!selectedPoint?' active':''}">
+            <button class="caret" type="button" data-toggle="${esc(n.id)}" aria-label="${open?'收起':'展开'}" aria-expanded="${open}">${open?'▾':'▸'}</button>
+            <span class="dot${n.status==='在线'?'':' off'}" aria-hidden="true"></span>
+            <button class="tree-select" type="button" data-nvr="${esc(n.id)}" title="${esc(n.name)}">${esc(n.name)}</button>
+            <span class="tree-status ${n.status==='在线'?'ok':'off'}">${n.status}</span>
+          </div>
+          <div class="tree-children"${open?'':' hidden'}>${pts.map(p=>`<button class="tree-leaf${selectedPoint===p.id?' active':''}" type="button" data-point="${esc(p.id)}"><span class="dot${p.status==='在线'?'':' off'}" aria-hidden="true"></span><span class="leaf-name" title="${esc(p.name)}">${esc(p.name)}</span><span class="tree-status ${p.status==='在线'?'ok':'off'}">${p.status}</span></button>`).join('')||'<div class="tree-empty">暂无监测点</div>'}</div>
+        </div>`;
+      }).join('');
+      if(!nvrList.length)html+='<div class="tree-none">未找到匹配的NVR或监测点</div>';
+      $('tree').innerHTML=html;
+      document.querySelectorAll('[data-all]').forEach(el=>el.onclick=selectAll);
+      document.querySelectorAll('[data-toggle]').forEach(el=>el.onclick=()=>{const id=el.dataset.toggle;if(collapsed.has(id))collapsed.delete(id);else collapsed.add(id);renderTree()});
+      document.querySelectorAll('[data-nvr]').forEach(el=>el.onclick=()=>selectNvr(el.dataset.nvr));
+      document.querySelectorAll('[data-point]').forEach(el=>el.onclick=()=>selectPoint(el.dataset.point));
+      const all=plantPoints();
+      $('cntAll').textContent=all.length;
+      $('cntOnline').textContent=all.filter(p=>p.status==='在线').length;
+      $('cntOffline').textContent=all.filter(p=>p.status==='离线').length;
+      const active=$('tree').querySelector('.tree-leaf.active');
+      if(active)active.scrollIntoView({block:'nearest'});
+    }
+    function selectAll(){selectedNvr='';selectedPoint='';page=1;renderTree();renderGrid()}
+    function selectNvr(id){selectedNvr=id;selectedPoint='';page=1;renderTree();renderGrid()}
+    function selectPoint(id){const p=points.find(x=>x.id===id&&x.plant===currentPlant);if(!p)return;selectedNvr=p.nvrId;selectedPoint=id;page=1;renderTree();renderGrid()}
+
+    function tileHtml(p){
+      const offline=p.status!=='在线';
+      const name=esc(p.name),area=esc(p.area),nvr=esc(nvrName(p.nvrId));
+      if(offline){
+        return `<article class="tile offline" data-tile="${esc(p.id)}" tabindex="0" role="button" aria-label="${name}，离线，无法播放">
+          <div class="offline-body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h12v10H3zM15 10l6-3v10l-6-3"/><path d="M3 3l18 18"/></svg><strong>设备离线</strong><span>最后在线 ${esc(p.updated)}</span></div>
+          <div class="tile-top"><span class="tile-name">${name}</span><span class="tile-status off"><span class="dot off"></span>离线</span></div>
+          <div class="tile-bottom"><span>${nvr} · ${area}</span><span>通道 ${esc(p.channel)}</span></div>
+        </article>`;
+      }
+      return `<article class="tile" data-tile="${esc(p.id)}" tabindex="0" role="button" aria-label="${name}，在线，点击查看实时视频">
+        <svg class="scene" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#${sceneFor(p.area)}"></use></svg>
+        <span class="scan" aria-hidden="true"></span>
+        <div class="tile-top"><span class="live"><i></i>LIVE</span><span class="tile-name">${name}</span><span class="tile-status"><span class="dot"></span>在线</span></div>
+        <div class="tile-bottom"><span>${nvr} · ${area}</span><time class="tile-clock">${nowText()}</time></div>
+      </article>`;
+    }
+    function renderGrid(){
+      const data=wallPoints(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      $('grid').className='video-grid split-'+splitMode;
+      if(!visible.length){
+        $('grid').innerHTML=`<div class="wall-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h12v10H3zM15 10l6-3v10l-6-3"/><path d="M4 20h16"/></svg><strong>暂无可播放画面</strong><span>当前筛选范围没有在线监测点</span></div>`;
+      }else{
+        const slots=visible.map(tileHtml);
+        for(let i=visible.length;i<size;i++)slots.push('<div class="tile empty-slot" aria-hidden="true"><span>未分配画面</span></div>');
+        $('grid').innerHTML=slots.join('');
+        document.querySelectorAll('[data-tile]').forEach(el=>{
+          const p=points.find(x=>x.id===el.dataset.tile&&x.plant===currentPlant);
+          if(!p)return;
+          el.onclick=()=>openPoint(p);
+          el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPoint(p)}};
+        });
+      }
+      const scope=scopedPoints();
+      $('onlineCount').textContent=scope.filter(p=>p.status==='在线').length;
+      $('offlineCount').textContent=scope.filter(p=>p.status==='离线').length;
+      $('totalCount').textContent=scope.length;
+      const point=selectedPoint?points.find(p=>p.id===selectedPoint&&p.plant===currentPlant):null;
+      const nvr=selectedNvr?nvrById(selectedNvr):null;
+      $('wallTitle').textContent=point?point.name:nvr?nvr.name:'全部监测点';
+      $('pageInfo').textContent=`共 ${data.length} 路 · 第 ${page} / ${pages} 页`;
+      $('pager').innerHTML='';
+      const prev=document.createElement('button');prev.type='button';prev.className='pg-btn';prev.textContent='上一页';prev.disabled=page===1;prev.onclick=()=>{page--;renderGrid()};
+      const next=document.createElement('button');next.type='button';next.className='pg-btn';next.textContent='下一页';next.disabled=page===pages;next.onclick=()=>{page++;renderGrid()};
+      $('pager').append(prev,next);
+    }
+    function openPoint(p){
+      if(p.status!=='在线'){toast('该监测点当前离线，无法播放。');return}
+      $('bigName').textContent=p.name;
+      $('bigMeta').textContent=`${nvrName(p.nvrId)} · ${p.area} · NVR通道 ${p.channel} · ${p.id}`;
+      $('bigFoot').textContent=`${p.name} · ${nvrName(p.nvrId)} · ${p.area}`;
+      $('bigStream').textContent=$('stream').value;
+      $('bigUse').setAttribute('href','#'+sceneFor(p.area));
+      $('bigClock').textContent=nowText();
+      $('overlay').hidden=false;
+      $('closeOverlay').focus();
+    }
+    function closeOverlay(){$('overlay').hidden=true}
+    function refresh(){renderTree();renderGrid();toast('画面已刷新')}
+
+    document.querySelectorAll('.status-tab').forEach(el=>el.onclick=()=>{
+      statusFilter=el.dataset.status;page=1;
+      document.querySelectorAll('.status-tab').forEach(x=>x.classList.toggle('active',x===el));
+      renderGrid();
+    });
+    $('treeSearch').oninput=e=>{treeQuery=e.target.value.trim();page=1;renderTree();renderGrid()};
+    $('split').onchange=e=>{splitMode=+e.target.value;size=splitMode;page=1;renderGrid()};
+    $('stream').onchange=e=>{if(!$('overlay').hidden)$('bigStream').textContent=e.target.value};
+    $('refresh').onclick=refresh;
+    $('closeOverlay').onclick=closeOverlay;
+    $('overlay').onclick=e=>{if(e.target===$('overlay'))closeOverlay()};
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('overlay').hidden)closeOverlay()});
+    setInterval(()=>{
+      const t=nowText();
+      document.querySelectorAll('.tile-clock').forEach(el=>el.textContent=t);
+      if(!$('overlay').hidden)$('bigClock').textContent=t;
+    },1000);
+
+    window.addEventListener('message',event=>{
+      const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
+      if(!plant||typeof plant!=='string'||plant===currentPlant)return;
+      currentPlant=plant;selectedNvr='';selectedPoint='';treeQuery='';statusFilter='';page=1;
+      $('treeSearch').value='';
+      document.querySelectorAll('.status-tab').forEach(x=>x.classList.toggle('active',x.dataset.status===''));
+      collapsed.clear();closeOverlay();renderTree();renderGrid();
+    });
+
+    renderTree();renderGrid();
+  </script>
+</body>
+</html>

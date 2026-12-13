@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>测点管理</title>
+  <!-- 2026-12-11：依据用户本次需求及字段截图生成测点管理原型；当前无对应页面蓝图，按 rules/prototype.md 第1节轻量模式制作草稿。
+       2026-12-12：按用户本次要求新增“所属网关”——新增/编辑表单在所属工厂后增加所属网关下拉选择（必填）；列表去掉参数标识、在参数名称后展示所属网关；查询条件增加所属网关输入框；详情同步展示所属网关。
+       2026-12-12：查询区压缩字段留白并保证操作按钮完整显示；列表横向滚动时操作列固定右侧（执行 rules/prototype.md 第7.2节）。
+       2026-12-12：按用户确认工艺单元取消层级，左侧工艺单元树改为平铺单元列表，工艺单元下拉与列表、详情按单元名称展示，不再拼接上级路径。
+       2026-12-12：按用户本次要求，新增/编辑表单在“参数分析”后增加“数据总览”下拉（是/否，默认否），详情同步展示；列表与查询条件不变。
+       2026-12-12修订：数据总览字段用于工艺流程“数据总览”页签取数——仅“数据总览=是”的测点在该页按工艺单元分组展示；演示测点据此补齐并标记是/否（加药间、污泥脱水机房样例标记“否”），统计口径（瞬时值/时段值）仍待确认。
+       页面布局：左侧工艺单元列表，右侧查询条件与测点列表；支持增删改查及导入、导出入口。
+       业务字段：参数名、单位、工艺单元、展示顺序、参数标识、参数名称、所属工厂、所属网关、创建人、创建时间、参数分析、备注；列表展示参数名、单位、工艺单元、参数名称、所属网关、备注。
+       口径说明：截图中“工艺段”按用户本次“工艺单元下拉选择”的说明，以工艺单元下拉实现；列表按展示顺序升序。
+       演示假设（待确认）：按当前工厂维护；工艺单元列表沿用工艺单元原型的厂内单元样例；单位、参数分析选项为演示字典；
+       所属网关下拉及测点-网关关联沿用网关管理原型的厂内网关样例，实际取值应以网关管理主数据为准；
+       参数标识在厂内唯一；导入、导出仅作界面入口；样例参数、标识及时间均为虚构演示数据，不代表现场测点配置。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5}
+    .actions{display:flex;gap:10px}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink)}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .btn.danger{color:var(--err)}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .body{flex:1;min-height:0;display:grid;grid-template-columns:248px minmax(0,1fr);gap:16px}
+    .tree-panel{display:flex;flex-direction:column;min-height:0}
+    .tree-head{padding:15px 18px;border-bottom:1px solid var(--line-soft);font-size:14px;font-weight:600;flex:none}
+    .tree-body{flex:1;min-height:0;overflow:auto;padding:8px;scrollbar-width:thin}
+    .tree-all{display:block;width:100%;padding:8px 10px;border:0;border-radius:4px;background:none;text-align:left;color:var(--ink)}
+    .tree-all:hover{background:var(--bg-soft)}
+    .tree-all.active{background:var(--info-bg);color:var(--teal);font-weight:600;box-shadow:inset 3px 0 var(--teal)}
+    .tree-row{display:flex;align-items:center;border-radius:4px;min-height:32px}
+    .tree-row:hover{background:var(--bg-soft)}
+    .tree-row.active{background:var(--info-bg);box-shadow:inset 3px 0 var(--teal)}
+    .tree-row.active .tree-select{color:var(--teal);font-weight:600}
+    .tree-select{flex:1;min-width:0;border:0;background:none;padding:6px 4px;text-align:left;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tree-select:hover{color:var(--teal)}
+    .content-col{display:flex;flex-direction:column;gap:16px;min-height:0}
+    .query{display:grid;grid-template-columns:minmax(0,240px) minmax(0,240px) minmax(124px,1fr);align-items:center;gap:16px;padding:20px 24px;flex:none}
+    .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
+    .query-ops{grid-column:3/-1;display:flex;justify-content:flex-end;gap:8px}
+    .query-ops .btn{white-space:nowrap;flex:none}
+    .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:2;background:var(--bg-soft);font-weight:600;color:var(--gray)}
+    tbody tr:hover{background:#f8fbfc}
+    .check{position:sticky;left:0;z-index:3;width:44px;min-width:44px;text-align:center;background:var(--panel-bg)}
+    th.check{z-index:4;background:var(--bg-soft)}
+    /* 2026-12-12：按用户要求移除操作列左侧分隔线，保留操作列固定右侧 */
+    .ops{position:sticky;right:0;z-index:3;min-width:104px;background:var(--panel-bg)}
+    th.ops{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.ops{background:#f8fbfc}
+    .link{padding:3px 0;border:0;background:none;color:var(--teal);cursor:pointer}
+    .row-ops{display:flex;gap:12px}
+    .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
+    .pager .total{margin-right:auto;color:var(--gray)}
+    .pager select{width:100px}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .tabs{margin:0 0 20px;border-bottom:1px solid var(--line-soft)}
+    .tab{display:inline-block;padding:10px 16px;color:var(--teal);border-bottom:2px solid var(--teal)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
+    .field .value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .control{height:28px}
+    .wide{grid-column:1/-1}
+    .required{color:var(--err);margin-right:3px}
+    .readonly{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+    .readonly:hover,.readonly:focus{border:0;outline:none;box-shadow:none}
+    .error{min-height:20px;margin:12px 0 0;color:var(--err)}
+    .toast{position:fixed;left:50%;top:50%;z-index:10;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink)}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.body{grid-template-columns:210px minmax(0,1fr)}.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query-ops{grid-column:1/-1;justify-content:flex-end}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:800px){.body{grid-template-columns:1fr;grid-template-rows:170px minmax(0,1fr)}.tree-panel{min-height:0}.tree-body{padding:6px}.query{grid-template-columns:1fr}.query-ops{justify-content:flex-start}}
+    @media(max-width:640px){.page{padding:12px}.grid{grid-template-columns:1fr}.page-head{gap:12px;align-items:flex-start}.actions{flex-wrap:wrap;justify-content:flex-end}}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    /* 备注按字段顺序填满本行剩余列。 */
+    .grid>.remark-tail{grid-column:span 3}.grid>.remark-tail:nth-child(3n+2){grid-column:span 2}.grid>.remark-tail:nth-child(3n){grid-column:span 1}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid>.remark-tail{grid-column:span 2}.grid>.remark-tail:nth-child(2n){grid-column:span 1}}
+    @media(max-width:640px){.grid{grid-template-columns:1fr}.grid>.remark-tail,.grid>.remark-tail:nth-child(2n){grid-column:1/-1}}
+    .btn,.btn.primary{font-weight:400!important}
+    .form .field{min-height:42px}
+    .form .field .control{height:30px}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head"><h1 id="title">测点管理</h1><div class="actions" id="actions"></div></header>
+    <div class="body" id="body">
+      <aside class="panel tree-panel">
+        <div class="tree-head">工艺单元</div>
+        <div class="tree-body" id="unitTree"></div>
+      </aside>
+      <div class="content-col">
+        <section class="panel query" id="query">
+          <label>参数名<input class="control" id="q-name" placeholder="请输入"></label>
+          <label>所属网关<input class="control" id="q-gateway" placeholder="请输入"></label>
+          <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
+        </section>
+        <section class="panel list" id="list"><div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer class="pager" id="pager"></footer></section>
+      </div>
+    </div>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+  <script>
+    'use strict';
+    // 2026-12-11：依据用户本次字段与增删改查要求生成；左侧单元树、按厂维护、参数标识唯一及样例数据为原型演示假设，待业务确认。
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+    const PLANT_CODES={'江陵污水厂':'JL','安溪污水厂':'AX','稀金污水厂':'XJ','青浦污水厂':'QP','沙河污水厂':'SH'};
+    const PLANTS=Object.keys(PLANT_CODES);
+    let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
+    if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
+
+    // 所属网关选项沿用网关管理原型的厂内网关样例；实际应取当前工厂的网关主数据（待确认）。
+    const GATEWAYS_BY_PLANT={
+      '江陵污水厂':[['GW-JL-001','进水泵房网关'],['GW-JL-002','生化池区网关'],['GW-JL-003','深度处理区网关'],['GW-JL-004','污泥脱水机房网关'],['GW-JL-005','加药间网关'],['GW-JL-006','出水在线监测网关'],['GW-JL-007','中控室汇聚网关']],
+      '安溪污水厂':[['GW-AX-001','进水泵房网关'],['GW-AX-002','生化池区网关'],['GW-AX-003','中控室汇聚网关']],
+      '稀金污水厂':[['GW-XJ-001','进水泵房网关'],['GW-XJ-002','污泥脱水机房网关'],['GW-XJ-003','中控室汇聚网关']],
+      '青浦污水厂':[['GW-QP-001','进水泵房网关'],['GW-QP-002','加药间网关'],['GW-QP-003','出水在线监测网关']],
+      '沙河污水厂':[['GW-SH-001','进水泵房网关'],['GW-SH-002','中控室汇聚网关']]
+    };
+    const gatewayOptions=plant=>GATEWAYS_BY_PLANT[plant]||[];
+    const gatewayName=(plant,id)=>(gatewayOptions(plant).find(g=>g[0]===id)||[])[1]||'';
+
+    // 工艺单元沿用工艺单元原型的厂内样例，仅用于演示测点归属；2026-12-12起为平铺单元。
+    const UNIT_TEMPLATE=[
+      {key:'01',name:'粗格栅及提升泵房'},
+      {key:'02',name:'细格栅及曝气沉砂池'},
+      {key:'03',name:'厌氧池'},
+      {key:'04',name:'缺氧池'},
+      {key:'05',name:'好氧池'},
+      {key:'06',name:'二沉池'},
+      {key:'07',name:'高效沉淀池'},
+      {key:'08',name:'反硝化滤池'},
+      {key:'09',name:'消毒接触池'},
+      {key:'10',name:'污泥浓缩池'},
+      {key:'11',name:'污泥脱水机房'},
+      {key:'12',name:'鼓风机房'},
+      {key:'13',name:'加药间'},
+      {key:'14',name:'中控室'}
+    ];
+    function unitsForPlant(){
+      const prefix=PLANT_CODES[currentPlant];
+      return UNIT_TEMPLATE.map(u=>({id:`GY-${prefix}-${u.key}`,name:u.name}));
+    }
+    function unitName(code){const unit=unitsForPlant().find(u=>u.id===code);return unit?unit.name:(code||'—')}
+
+    const UNITS=['mg/L','m³/h','m³/d','L/h','mV','m','NTU','pH','℃','%','kPa','无量纲'];
+    // 参数样例为虚构演示数据，不代表现场已接入或已启用的测点；overview 为“数据总览”配置，工艺流程数据总览仅展示“是”的测点。
+    const PARAM_TEMPLATE=[
+      {paramName:'进水COD',unitKey:'01',unit:'mg/L',order:1,name:'进水COD',analysis:'是',overview:'是',created:'2026-12-09 10:20:00',remark:''},
+      {paramName:'进水瞬时流量',unitKey:'01',unit:'m³/h',order:2,name:'进水流量',analysis:'是',overview:'是',created:'2026-12-09 09:40:00',remark:''},
+      {paramName:'厌氧池ORP',unitKey:'03',unit:'mV',order:3,name:'厌氧池ORP',analysis:'是',overview:'是',created:'2026-12-09 09:10:00',remark:''},
+      {paramName:'缺氧池硝态氮',unitKey:'04',unit:'mg/L',order:4,name:'缺氧池硝态氮',analysis:'是',overview:'是',created:'2026-12-09 08:50:00',remark:''},
+      {paramName:'好氧池溶解氧',unitKey:'05',unit:'mg/L',order:5,name:'好氧池DO',analysis:'是',overview:'是',created:'2026-12-08 16:10:00',remark:'曝气控制反馈测点。'},
+      {paramName:'好氧池污泥浓度',unitKey:'05',unit:'mg/L',order:6,name:'好氧池MLSS',analysis:'是',overview:'是',created:'2026-12-08 14:30:00',remark:''},
+      {paramName:'二沉池出水SS',unitKey:'06',unit:'mg/L',order:7,name:'二沉池出水SS',analysis:'是',overview:'是',created:'2026-12-08 11:05:00',remark:''},
+      {paramName:'高效沉淀池出水总磷',unitKey:'07',unit:'mg/L',order:8,name:'高效沉淀池出水TP',analysis:'是',overview:'是',created:'2026-12-07 17:20:00',remark:''},
+      {paramName:'反硝化滤池出水总氮',unitKey:'08',unit:'mg/L',order:9,name:'反硝化滤池出水TN',analysis:'是',overview:'是',created:'2026-12-07 15:40:00',remark:''},
+      {paramName:'出水COD',unitKey:'09',unit:'mg/L',order:10,name:'出水COD',analysis:'是',overview:'是',created:'2026-12-07 11:15:00',remark:''},
+      {paramName:'出水氨氮',unitKey:'09',unit:'mg/L',order:11,name:'出水氨氮',analysis:'是',overview:'是',created:'2026-12-07 10:05:00',remark:''},
+      {paramName:'浓缩池泥位',unitKey:'10',unit:'m',order:12,name:'浓缩池泥位',analysis:'是',overview:'是',created:'2026-12-06 16:30:00',remark:''},
+      {paramName:'鼓风机供气量',unitKey:'12',unit:'m³/h',order:13,name:'鼓风机供气量',analysis:'是',overview:'是',created:'2026-12-06 14:10:00',remark:''},
+      {paramName:'PAC投加流量',unitKey:'13',unit:'L/h',order:14,name:'PAC投加流量',analysis:'否',overview:'否',created:'2026-12-06 15:45:00',remark:''},
+      {paramName:'泥饼含水率',unitKey:'11',unit:'%',order:15,name:'泥饼含水率',analysis:'否',overview:'否',created:'2026-12-05 09:25:00',remark:''}
+    ];
+    let rows=[];
+    // 测点所属网关按工艺单元对应网关位置的演示规则生成，仅用于展示关联关系。
+    const GW_UNIT_INDEX={'01':0,'03':1,'04':1,'05':1,'06':1,'07':2,'08':2,'09':2,'10':3,'11':3,'12':1,'13':4};
+    Object.entries(PLANT_CODES).forEach(([plant,prefix],plantIndex)=>{
+      const gateways=gatewayOptions(plant);
+      PARAM_TEMPLATE.forEach((t,i)=>{
+        const gw=gateways[Math.min(GW_UNIT_INDEX[t.unitKey]||0,gateways.length-1)]||['',''];
+        rows.push({
+          id:`726946889896${plantIndex}${String(i+1).padStart(2,'0')}`,paramName:t.paramName,unit:`GY-${prefix}-${t.unitKey}`,
+          order:t.order,name:t.name,analysis:t.analysis,overview:t.overview||'否',unitLabel:t.unit,plant,gatewayId:gw[0],gatewayName:gw[1],creator:'德清威德',created:t.created,remark:t.remark||''
+        });
+      });
+    });
+
+    let query={paramName:'',gateway:''},page=1,size=5,selected=new Set(),selectedUnit='',draft=null;
+
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function unitScope(){
+      return selectedUnit?new Set([selectedUnit]):null;
+    }
+    function filtered(){
+      const scope=unitScope();
+      return rows.filter(r=>r.plant===currentPlant)
+        .filter(r=>!scope||scope.has(r.unit))
+        .filter(r=>!query.paramName||r.paramName.includes(query.paramName))
+        .filter(r=>!query.gateway||(r.gatewayName||'').includes(query.gateway)||(r.gatewayId||'').toLowerCase().includes(query.gateway.toLowerCase()))
+        .sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
+    }
+
+    function renderTree(){
+      const units=unitsForPlant();
+      let html=`<button class="tree-all${selectedUnit?'':' active'}" type="button" data-all="1">全部工艺单元</button>`;
+      html+=units.map(u=>`<div class="tree-row${selectedUnit===u.id?' active':''}" style="padding-left:6px"><button class="tree-select" type="button" data-unit="${esc(u.id)}" title="${esc(u.name)}">${esc(u.name)}</button></div>`).join('');
+      $('unitTree').innerHTML=html;
+      document.querySelectorAll('[data-all]').forEach(el=>el.onclick=()=>selectUnit(''));
+      document.querySelectorAll('[data-unit]').forEach(el=>el.onclick=()=>selectUnit(el.dataset.unit));
+    }
+    function selectUnit(id){selectedUnit=id;page=1;selected.clear();renderTree();renderList()}
+
+    function showList(){
+      draft=null;$('title').textContent='测点管理';$('body').hidden=false;$('form').hidden=true;
+      renderTree();renderList();
+    }
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      // 2026-12-11：导入、导出仅作界面展示，不实现功能；仅在列表视图显示。
+      setActions([button('导入',()=>{}),button('导出',()=>{}),button('批量删除',()=>remove([...selected]),'danger',!selected.size),button('新增',()=>edit(null),'primary')]);
+      $('thead').innerHTML='<tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th>参数名</th><th>单位</th><th>工艺单元</th><th>参数名称</th><th>所属网关</th><th>备注</th><th class="ops">操作</th></tr>';
+      $('tbody').innerHTML=visible.map(r=>`<tr><td class="check"><input type="checkbox" data-check="${esc(r.id)}" ${selected.has(r.id)?'checked':''} aria-label="选择${esc(r.paramName)}"></td><td><button class="link" data-view="${esc(r.id)}">${esc(r.paramName)}</button></td><td>${esc(r.unitLabel)}</td><td>${esc(unitName(r.unit))}</td><td>${esc(r.name)||'—'}</td><td>${esc(r.gatewayName)||'—'}</td><td>${esc(r.remark)||'—'}</td><td class="ops"><div class="row-ops"><button class="link" data-edit="${esc(r.id)}">编辑</button><button class="link" data-delete="${esc(r.id)}">删除</button></div></td></tr>`).join('')||'<tr><td colspan="8" style="height:160px;text-align:center;color:var(--gray)">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.id));
+      $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.id):selected.delete(r.id));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>view(rows.find(r=>r.id===el.dataset.view&&r.plant===currentPlant)));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>edit(rows.find(r=>r.id===el.dataset.edit&&r.plant===currentPlant)));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>remove([el.dataset.delete]));
+      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+    }
+    function remove(ids){
+      if(!ids.length)return;
+      rows=rows.filter(r=>!(r.plant===currentPlant&&ids.includes(r.id)));
+      ids.forEach(id=>selected.delete(id));
+      renderList();
+    }
+
+    function field(label,content,options={}){
+      const cls=label==='备注'?'remark-tail':options.wide?'wide':'';
+      return `<div class="field ${cls}"><label>${options.required?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`;
+    }
+    function input(key,value='',readOnly=false){
+      return `<input class="control ${readOnly?'readonly':''}" id="f-${key}" value="${esc(value)}" ${readOnly?'readonly':''}>`;
+    }
+    function unitSelect(selected){
+      const options=unitsForPlant().map(u=>`<option value="${esc(u.id)}" ${u.id===selected?'selected':''}>${esc(u.name)}</option>`).join('');
+      return `<select class="control" id="f-unit"><option value="" ${selected?'':'selected'}>请选择</option>${options}</select>`;
+    }
+    function gatewaySelect(selected){
+      const options=gatewayOptions(currentPlant).map(([id,name])=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(name)}（${esc(id)}）</option>`).join('');
+      return `<select class="control" id="f-gateway"><option value="" ${selected?'':'selected'}>请选择</option>${options}</select>`;
+    }
+    function unitOptions(selected){
+      return `<option value="" ${selected?'':'selected'}>请选择</option>`+UNITS.map(u=>`<option ${u===selected?'selected':''}>${u}</option>`).join('');
+    }
+    function analysisOptions(selected){
+      return `<option value="" ${selected?'':'selected'}>请选择</option>`+['是','否'].map(v=>`<option ${v===selected?'selected':''}>${v}</option>`).join('');
+    }
+    // 2026-12-12：数据总览仅“是/否”两项，默认“否”。
+    function overviewOptions(selected){
+      const value=selected||'否';
+      return ['是','否'].map(v=>`<option ${v===value?'selected':''}>${v}</option>`).join('');
+    }
+    function nextOrder(){return Math.max(0,...rows.filter(r=>r.plant===currentPlant).map(r=>r.order))+1}
+    function stage(title,actions){$('title').textContent=title;$('body').hidden=true;$('form').hidden=false;setActions(actions)}
+
+    function edit(row){
+      draft=row?{...row,originalId:row.id}:{id:'',paramName:'',unit:'',order:nextOrder(),name:'',analysis:'是',overview:'否',unitLabel:'',plant:currentPlant,gatewayId:'',gatewayName:'',creator:currentUser,created:'',remark:'',originalId:null};
+      stage(row?'编辑测点':'新增测点',[button('返回列表',showList),button('保存',save,'primary')]);
+      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('参数名',input('paramName',draft.paramName),{required:true})}
+        ${field('单位',`<select class="control" id="f-unitLabel">${unitOptions(draft.unitLabel)}</select>`)}
+        ${field('工艺单元',unitSelect(draft.unit),{required:true})}
+        ${field('展示顺序',`<input class="control" type="number" min="1" step="1" id="f-order" value="${esc(draft.order)}">`)}
+        ${field('参数标识',input('id',draft.id),{required:true})}
+        ${field('参数名称',input('name',draft.name))}
+        ${field('所属工厂',input('plant',draft.plant,true))}
+        ${field('所属网关',gatewaySelect(draft.gatewayId),{required:true})}
+        ${field('创建人',input('creator',draft.creator,true))}
+        ${field('创建时间',input('created',draft.created,true))}
+        ${field('参数分析',`<select class="control" id="f-analysis">${analysisOptions(draft.analysis)}</select>`)}
+        ${field('数据总览',`<select class="control" id="f-overview">${overviewOptions(draft.overview)}</select>`)}
+        ${field('备注',input('remark',draft.remark))}
+      </div><p class="error" id="error" role="alert"></p>`;
+    }
+    function save(){
+      const paramName=$('f-paramName').value.trim(),id=$('f-id').value.trim(),unit=$('f-unit').value,gatewayId=$('f-gateway').value,error=$('error');
+      if(!paramName){error.textContent='请输入参数名。';return}
+      if(!unit){error.textContent='请选择工艺单元。';return}
+      if(!id){error.textContent='请输入参数标识。';return}
+      if(!gatewayId){error.textContent='请选择所属网关。';return}
+      if(rows.some(r=>r.plant===currentPlant&&r.id===id&&r.id!==draft.originalId)){error.textContent='参数标识已存在。';return}
+      const order=Math.max(1,parseInt($('f-order').value,10)||1);
+      const {originalId,...record}=draft;
+      record.id=id;record.paramName=paramName;record.unit=unit;record.order=order;record.unitLabel=$('f-unitLabel').value;
+      record.gatewayId=gatewayId;record.gatewayName=gatewayName(currentPlant,gatewayId);
+      record.name=$('f-name').value.trim();record.analysis=$('f-analysis').value;record.overview=$('f-overview').value;record.remark=$('f-remark').value.trim();
+      record.plant=currentPlant;record.creator=record.creator||currentUser;record.created=record.created||now();
+      const index=rows.findIndex(r=>r.plant===currentPlant&&r.id===originalId);
+      if(index>=0)rows[index]=record;else rows.push(record);
+      selected.clear();page=1;showList();toast('保存成功');
+    }
+    function view(row){
+      stage('测点详情',[button('返回列表',showList)]);
+      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('参数名',esc(row.paramName))}
+        ${field('单位',esc(row.unitLabel||'—'))}
+        ${field('工艺单元',esc(unitName(row.unit)))}
+        ${field('展示顺序',esc(row.order))}
+        ${field('参数标识',esc(row.id))}
+        ${field('参数名称',esc(row.name||'—'))}
+        ${field('所属工厂',esc(row.plant))}
+        ${field('所属网关',esc(row.gatewayName||'—'))}
+        ${field('创建人',esc(row.creator))}
+        ${field('创建时间',esc(row.created))}
+        ${field('参数分析',esc(row.analysis||'—'))}
+        ${field('数据总览',esc(row.overview||'否'))}
+        ${field('备注',esc(row.remark||'—'))}
+      </div>`;
+    }
+
+    $('search').onclick=()=>{query={paramName:$('q-name').value.trim(),gateway:$('q-gateway').value.trim()};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{document.querySelectorAll('#query input').forEach(x=>x.value='');query={paramName:'',gateway:''};page=1;selected.clear();renderList()};
+
+    /* 2026-12-11：接收菜单页顶部水厂切换，工艺单元列表、测点列表与所属工厂同步当前水厂。 */
+    window.addEventListener('message',event=>{
+      const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
+      if(!plant||typeof plant!=='string'||plant===currentPlant)return;
+      const wasForm=!$('form').hidden;
+      currentPlant=plant;selectedUnit='';selected.clear();query={paramName:'',gateway:''};$('q-name').value='';$('q-gateway').value='';
+      showList();
+      if(wasForm)toast('已切换工厂，未保存内容已取消');
+    });
+
+    showList();
+  </script>
+</body>
+</html>

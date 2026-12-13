@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>审计日志</title>
+  <!-- 2026-12-11：依据用户本次需求生成审计日志原型；当前无对应页面蓝图，按 rules/prototype.md 第1节轻量模式制作草稿。
+       2026-12-12：按用户要求，操作类型“修改”统一改为“编辑”。
+       页面记录系统操作信息，提供查询、列表、详情与导出入口；日志为只读数据，不提供新增、编辑、删除。
+       查询条件为操作人、操作类型、操作时间范围；列表字段为日志编号、操作时间、操作人、操作模块、操作类型、操作对象、操作结果、IP地址。
+       详情字段为日志编号、操作时间、操作人、登录账号、所属工厂、操作模块、操作类型、操作对象、操作结果、IP地址、操作内容。
+       演示假设（待确认）：按当前工厂过滤；日志编号厂内唯一；操作类型为新增、编辑、删除、导入、导出；
+       导出仅作界面入口，不实现功能；样例人员、账号、IP、对象及操作内容均为虚构演示数据，不代表真实操作记录。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5}
+    .actions{display:flex;gap:10px}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink)}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;padding:20px 24px;flex:none}
+    .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
+    .query label.span2{grid-column:span 2}
+    .range{display:flex;align-items:center;gap:6px;min-width:0}
+    .range .control{flex:1;min-width:0}
+    .range span{color:var(--gray);flex:none}
+    .query-ops{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
+    .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:2;background:var(--bg-soft);font-weight:600;color:var(--gray)}
+    tbody tr:hover{background:#f8fbfc}
+    .link{padding:3px 0;border:0;background:none;color:var(--teal);cursor:pointer}
+    .status{display:inline-block;padding:3px 8px;border-radius:3px;background:var(--ok-bg);color:var(--ok)}
+    .status.fail{background:var(--err-bg);color:var(--err)}
+    .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
+    .pager .total{margin-right:auto;color:var(--gray)}
+    .pager select{width:100px}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .tabs{margin:0 0 20px;border-bottom:1px solid var(--line-soft)}
+    .tab{display:inline-block;padding:10px 16px;color:var(--teal);border-bottom:2px solid var(--teal)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
+    .field .value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .wide{grid-column:1/-1}
+    .span2{grid-column:span 2}
+    .detail-text{white-space:normal;line-height:1.7}
+    .toast{position:fixed;left:50%;top:50%;z-index:10;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink)}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query label.span2{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.span2{grid-column:span 2}}
+    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query label.span2{grid-column:1/-1}.grid{grid-template-columns:1fr}.span2,.wide{grid-column:1/-1}.query-ops{justify-content:flex-start}.page-head{gap:12px;align-items:flex-start}.actions{flex-wrap:wrap;justify-content:flex-end}}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    .btn,.btn.primary{font-weight:400!important}
+    .form .field{min-height:42px}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head"><h1 id="title">审计日志</h1><div class="actions" id="actions"></div></header>
+    <section class="panel query" id="query">
+      <label>操作人<input class="control" id="q-operator" placeholder="请输入"></label>
+      <label>操作类型<select class="control" id="q-type"><option value="">全部</option><option>新增</option><option>编辑</option><option>删除</option><option>导入</option><option>导出</option></select></label>
+      <label class="span2">操作时间<span class="range"><input class="control" type="date" id="q-from" aria-label="操作开始日期"><span>至</span><input class="control" type="date" id="q-to" aria-label="操作结束日期"></span></label>
+      <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
+    </section>
+    <section class="panel list" id="list"><div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer class="pager" id="pager"></footer></section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+  <script>
+    'use strict';
+    // 2026-12-11：审计日志为只读记录；按厂过滤、查询条件及样例数据为原型演示假设，待业务确认。
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT_CODES={'江陵污水厂':'JL','安溪污水厂':'AX','稀金污水厂':'XJ','青浦污水厂':'QP','沙河污水厂':'SH'};
+    const PLANTS=Object.keys(PLANT_CODES);
+    let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
+    if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
+
+    // 操作记录为虚构演示数据，不表示真实人员执行过相关操作。
+    const AUDIT_TEMPLATE=[
+      {time:'2026-12-11 09:20:11',operator:'张伟',account:'zhangwei',module:'基础管理',type:'新增',object:'工艺单元：GY-{c}-05',result:'成功',ip:'10.20.{p}.24',content:'新增工艺单元“好氧池”。'},
+      {time:'2026-12-11 08:45:39',operator:'李岩',account:'liyan',module:'基础管理',type:'编辑',object:'测点：726946889896001',result:'成功',ip:'10.20.{p}.18',content:'编辑测点“进水COD”的单位与展示顺序。'},
+      {time:'2026-12-10 17:32:05',operator:'王强',account:'wangqiang',module:'物资与固废',type:'删除',object:'物料分组：LSFZ',result:'成功',ip:'10.20.{p}.27',content:'删除物料分组“临时分组”，无关联物料。'},
+      {time:'2026-12-10 15:18:47',operator:'陈洁',account:'chenjie',module:'物资与固废',type:'导出',object:'库存总账',result:'成功',ip:'10.20.{p}.31',content:'导出 2026-12-01 至 2026-12-10 库存总账。'},
+      {time:'2026-12-10 10:06:22',operator:'赵磊',account:'zhaolei',module:'生产管理',type:'新增',object:'告警规则：GJ-018',result:'成功',ip:'10.20.{p}.42',content:'新增告警规则“出水COD异常提醒”。'},
+      {time:'2026-12-09 16:55:03',operator:'刘敏',account:'liumin',module:'基础管理',type:'编辑',object:'角色：运行班组',result:'失败',ip:'10.20.{p}.36',content:'编辑角色数据权限失败：角色正在被使用。'},
+      {time:'2026-12-09 11:40:56',operator:'孙浩',account:'sunhao',module:'设备管理',type:'导出',object:'设备台账',result:'成功',ip:'10.20.{p}.24',content:'导出设备台账（{plant}）。'},
+      {time:'2026-12-09 09:05:31',operator:'周婷',account:'zhouting',module:'基础管理',type:'删除',object:'测点：726946889896099',result:'成功',ip:'10.20.{p}.15',content:'删除临时测点记录。'}
+    ];
+    let rows=[];
+    Object.entries(PLANT_CODES).forEach(([plant,prefix],plantIndex)=>{
+      AUDIT_TEMPLATE.forEach((t,i)=>rows.push({
+        id:`AU-${prefix}-${String(i+1).padStart(4,'0')}`,time:t.time,operator:t.operator,account:t.account,module:t.module,
+        type:t.type,object:t.object.replace('{c}',prefix),result:t.result,ip:t.ip.replace('{p}',String(11+plantIndex)),
+        content:t.content.replace('{plant}',plant),plant
+      }));
+    });
+
+    let query={operator:'',type:'',from:'',to:''},page=1,size=5,draft=null;
+
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function statusTag(status){return `<span class="status ${status==='失败'?'fail':''}">${esc(status)}</span>`}
+    function filtered(){
+      return rows.filter(r=>r.plant===currentPlant)
+        .filter(r=>(!query.operator||r.operator.includes(query.operator))
+          &&(!query.type||r.type===query.type)
+          &&(!query.from||r.time.slice(0,10)>=query.from)
+          &&(!query.to||r.time.slice(0,10)<=query.to))
+        .sort((a,b)=>b.time.localeCompare(a.time));
+    }
+
+    function showList(){draft=null;$('title').textContent='审计日志';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;renderList()}
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      // 2026-12-11：导出仅作界面展示，不实现功能；不显示点击反馈。
+      setActions([button('导出',()=>{})]);
+      $('thead').innerHTML='<tr><th>日志编号</th><th>操作时间</th><th>操作人</th><th>操作模块</th><th>操作类型</th><th>操作对象</th><th>操作结果</th><th>IP地址</th></tr>';
+      $('tbody').innerHTML=visible.map(r=>`<tr><td><button class="link" data-view="${esc(r.id)}">${esc(r.id)}</button></td><td>${esc(r.time)}</td><td>${esc(r.operator)}</td><td>${esc(r.module)}</td><td>${esc(r.type)}</td><td>${esc(r.object)}</td><td>${statusTag(r.result)}</td><td>${esc(r.ip)}</td></tr>`).join('')||'<tr><td colspan="8" style="height:160px;text-align:center;color:var(--gray)">暂无数据</td></tr>';
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>view(rows.find(r=>r.id===el.dataset.view&&r.plant===currentPlant)));
+      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+    }
+
+    function field(label,content,options={}){
+      const cls=options.span2?'span2':options.wide?'wide':'';
+      return `<div class="field ${cls}"><label>${label}</label><div class="value">${content}</div></div>`;
+    }
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions)}
+    function view(row){
+      stage('审计日志详情',[button('返回列表',showList)]);
+      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('日志编号',esc(row.id))}
+        ${field('操作时间',esc(row.time))}
+        ${field('操作人',esc(row.operator))}
+        ${field('登录账号',esc(row.account))}
+        ${field('所属工厂',esc(row.plant))}
+        ${field('操作模块',esc(row.module))}
+        ${field('操作类型',esc(row.type))}
+        ${field('操作对象',esc(row.object))}
+        ${field('操作结果',statusTag(row.result))}
+        ${field('IP地址',esc(row.ip))}
+        ${field('操作内容',`<span class="detail-text">${esc(row.content)}</span>`,{span2:true})}
+      </div>`;
+    }
+
+    $('search').onclick=()=>{query={operator:$('q-operator').value.trim(),type:$('q-type').value,from:$('q-from').value,to:$('q-to').value};page=1;renderList()};
+    $('reset').onclick=()=>{document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');query={operator:'',type:'',from:'',to:''};page=1;renderList()};
+
+    /* 2026-12-11：接收菜单页顶部水厂切换，审计日志按当前水厂展示。 */
+    window.addEventListener('message',event=>{
+      const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
+      if(!plant||typeof plant!=='string'||plant===currentPlant)return;
+      const wasForm=!$('form').hidden;
+      currentPlant=plant;query={operator:'',type:'',from:'',to:''};
+      document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');
+      showList();
+      if(wasForm)toast('已切换工厂，已返回审计日志列表');
+    });
+
+    showList();
+  </script>
+</body>
+</html>

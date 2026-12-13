@@ -131,7 +131,7 @@ html, body { margin: 0; padding: 0; }
 .vc-btn:hover { border-color: var(--teal-web); color: var(--teal-web); }
 .vc-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .vc-btn--primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg);
-  border-color: transparent; font-weight: 700; box-shadow: 0 2px 8px rgba(178, 106, 0, .25); }
+  border-color: transparent; font-weight: 400; box-shadow: 0 2px 8px rgba(178, 106, 0, .25); }
 .vc-btn--primary:hover { filter: brightness(1.08); color: var(--btn-primary-fg); }
 .vc-btn--danger { background: var(--btn-danger-bg); border-color: transparent; color: var(--btn-danger-fg); }
 .vc-btn--danger:hover { filter: brightness(1.06); color: var(--btn-danger-fg); }
@@ -869,7 +869,13 @@ html.org-is-list,html.org-is-list body{height:100%;overflow:hidden}
 /* 2026-11-12：查询与列表分别独立成块；分页可选择页容量 */
 .org-is-list #list-view.org-list-layout{padding:0;background:transparent;border:0;gap:16px}
 .org-query-panel{flex:none;margin:0;padding:20px 24px}
-.org-query-panel .org-search{margin:0}
+.org-query-panel .org-search{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px}
+.org-query-panel .org-search label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;min-width:0;white-space:nowrap;color:var(--gray);font-size:13px}
+.org-query-panel .org-search input,.org-query-panel .org-search select{width:100%;min-width:0;height:32px;padding:5px 8px;font-size:13px;line-height:20px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg)}
+.org-query-panel .org-query-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;grid-column:-2/-1}
+.org-query-panel .org-query-actions .vc-btn{height:34px;min-height:34px;padding:0 14px;font-size:13px}
+@media(max-width:1000px){.org-query-panel .org-search{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.org-query-panel .org-search{grid-template-columns:1fr}.org-query-panel .org-query-actions{justify-content:flex-start}}
 .org-results-panel{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:20px 24px}
 .org-pager>.vc-select{width:102px;min-width:102px;height:34px}
 @media(max-height:700px){.org-query-panel,.org-results-panel{padding:14px 18px}.org-is-list #list-view.org-list-layout{gap:12px}}
@@ -899,74 +905,37 @@ html.org-is-list,html.org-is-list body{height:100%;overflow:hidden}
 [data-scene="water-operations"] .org-toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;max-width:min(560px,calc(100vw - 48px));width:max-content;margin:0;padding:16px 24px;background:var(--panel-bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop);line-height:1.7;overflow-wrap:anywhere;pointer-events:none}
 [data-scene="water-operations"] .org-toast:empty{display:none}
 
-/* 三列表单与边框详情，沿用现有令牌与vc页签 */
+/* 2026-11-25：新增、编辑、详情统一为三列标签—值边框网格（用户红线截图口径）。
+   结构：.org-form-grid > .org-cell{标签 .org-cell__label + 值 .org-cell__value}；
+   详情 .org-details > .org-kv{标签 .org-kv__label + 值 .org-kv__value}。旧 .org-field 结构已弃用。 */
 [data-scene="water-operations"] .org-form{max-width:none}
-[data-scene="water-operations"] .org-form .vc-form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-[data-scene="water-operations"] .org-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:20px 0 0;border-top:1px solid var(--line);border-left:1px solid var(--line)}
-[data-scene="water-operations"] .org-kv{display:grid;grid-template-columns:140px minmax(0,1fr);padding:0;gap:0;border:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-height:48px}
-[data-scene="water-operations"] .org-kv dt{background:var(--bg-soft);padding:14px 16px;color:var(--gray);border-right:1px solid var(--line);display:flex;align-items:center}
-[data-scene="water-operations"] .org-kv dd{padding:14px 16px;align-content:center;background:var(--panel-bg)}
-[data-scene="water-operations"] .org-detail-tabs{border-bottom:1px solid var(--line);margin-bottom:20px}
-[data-scene="water-operations"] .vc-tabs__item--active{color:var(--teal);border-bottom-color:var(--teal)}
-[data-scene="water-operations"] .org-detail-tabs .vc-tabs__item{font-size:14px}
-@media(max-width:1000px){[data-scene="water-operations"] .org-form .vc-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-scene="water-operations"] .org-kv{grid-template-columns:110px minmax(0,1fr)}}
-@media(max-width:640px){[data-scene="water-operations"] .org-form .vc-form-grid,[data-scene="water-operations"] .org-details{grid-template-columns:1fr}}
-
-/* 2026-11-12：详情默认每行三组标签和值 */
-[data-scene="water-operations"] .org-details{grid-template-columns:repeat(3,minmax(0,1fr))}
-[data-scene="water-operations"] .org-kv{grid-template-columns:110px minmax(0,1fr)}
-@media(max-width:1000px){[data-scene="water-operations"] .org-details{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){[data-scene="water-operations"] .org-details{grid-template-columns:1fr}}
-
-/* 2026-11-12：新增编辑与详情统一标签—值边框网格 */
-[data-scene="water-operations"] .org-form .vc-form-grid{gap:0;border-top:1px solid var(--line);border-left:1px solid var(--line)}
-[data-scene="water-operations"] .org-form .org-field{display:grid;grid-template-columns:110px minmax(0,1fr);gap:0;min-height:64px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel-bg)}
-[data-scene="water-operations"] .org-form .org-field>span{display:flex;align-items:center;padding:14px 16px;background:var(--bg-soft);color:var(--gray);border-right:1px solid var(--line)}
-[data-scene="water-operations"] .org-form .org-field>.vc-input,[data-scene="water-operations"] .org-form .org-field>.vc-select,[data-scene="water-operations"] .org-form .org-field>.vc-textarea{width:calc(100% - 24px);min-width:0;margin:12px;align-self:center}
-[data-scene="water-operations"] .org-form .org-field>.vc-textarea{min-height:84px}
-
-/* 表单与详情统一尺寸：列宽、标签、单元格行高、字号、页签 */
-[data-scene="water-operations"] .org-form,[data-scene="water-operations"] .org-detail{padding:24px;max-width:none}
-[data-scene="water-operations"] .org-form .vc-form-grid,[data-scene="water-operations"] .org-details{margin:20px 0 0;gap:0;grid-auto-rows:minmax(60px,auto)}
-[data-scene="water-operations"] .org-form .org-field,[data-scene="water-operations"] .org-kv{grid-template-columns:110px minmax(0,1fr);min-height:60px;font-size:14px}
-[data-scene="water-operations"] .org-form .org-field>span,[data-scene="water-operations"] .org-kv dt{padding:12px 16px;font-size:14px;font-weight:400;line-height:1.6}
-[data-scene="water-operations"] .org-kv dd{padding:12px;font-size:14px;line-height:1.6}
-[data-scene="water-operations"] .org-form .org-field>.vc-input,[data-scene="water-operations"] .org-form .org-field>.vc-select{margin:12px;height:36px;font-size:14px}
-[data-scene="water-operations"] .org-form-tabs,[data-scene="water-operations"] .org-detail-tabs{margin:0;border-bottom:1px solid var(--line);padding:0}
-[data-scene="water-operations"] .org-form-tabs .vc-tabs__item,[data-scene="water-operations"] .org-detail-tabs .vc-tabs__item{font-size:14px;line-height:1.6;padding:10px 16px}
-
-/* 2026-11-12：参照用户字段网格截图，统一行高与字号 */
-[data-scene="water-operations"] .org-form .org-field,[data-scene="water-operations"] .org-kv{min-height:60px;font-size:16px}
-[data-scene="water-operations"] .org-form .org-field>span,[data-scene="water-operations"] .org-kv dt,[data-scene="water-operations"] .org-kv dd{font-size:16px;line-height:1.5;padding:12px 16px}
-[data-scene="water-operations"] .org-form .org-field>.vc-input,[data-scene="water-operations"] .org-form .org-field>.vc-select,[data-scene="water-operations"] .org-form .org-field>.vc-textarea{font-size:16px;line-height:1.5}
-
-/* 2026-11-12：用户纠正为紧凑尺寸，覆盖此前60px／16px方案 */
-[data-scene="water-operations"] .org-form .vc-form-grid,[data-scene="water-operations"] .org-details{grid-auto-rows:minmax(48px,auto)}
-[data-scene="water-operations"] .org-form .org-field,[data-scene="water-operations"] .org-kv{min-height:48px;font-size:14px}
-[data-scene="water-operations"] .org-form .org-field>span,[data-scene="water-operations"] .org-kv dt,[data-scene="water-operations"] .org-kv dd{font-size:14px;line-height:1.5;padding:8px 12px}
-[data-scene="water-operations"] .org-form .org-field>.vc-input,[data-scene="water-operations"] .org-form .org-field>.vc-select,[data-scene="water-operations"] .org-form .org-field>.vc-textarea{font-size:14px;line-height:1.5;width:calc(100% - 16px);margin:8px}
-[data-scene="water-operations"] .org-form .org-field>.vc-input,[data-scene="water-operations"] .org-form .org-field>.vc-select{height:32px}
-[data-scene="water-operations"] .org-form .org-field>.vc-textarea{min-height:64px}
-
-/* 2026-11-12：字段网格再次统一收紧 */
-[data-scene="water-operations"] .org-form .vc-form-grid,[data-scene="water-operations"] .org-details{grid-auto-rows:minmax(40px,auto)}
-[data-scene="water-operations"] .org-form .org-field,[data-scene="water-operations"] .org-kv{min-height:40px;font-size:13px}
-[data-scene="water-operations"] .org-form .org-field>span,[data-scene="water-operations"] .org-kv dt,[data-scene="water-operations"] .org-kv dd{font-size:13px;line-height:1.5;padding:6px 10px}
-[data-scene="water-operations"] .org-form .org-field>.vc-input,[data-scene="water-operations"] .org-form .org-field>.vc-select,[data-scene="water-operations"] .org-form .org-field>.vc-textarea{font-size:13px;line-height:1.5;width:calc(100% - 12px);margin:6px}
-[data-scene="water-operations"] .org-form .org-field>.vc-input,[data-scene="water-operations"] .org-form .org-field>.vc-select{height:28px}
-[data-scene="water-operations"] .org-form .org-field>.vc-textarea{min-height:52px}
-
-
-
-/* 2026-11-12：保留原布局，仅细化表单与详情视觉状态 */
-[data-scene="water-operations"] .org-form .org-field>span,[data-scene="water-operations"] .org-kv dt{color:var(--gray);font-weight:400}
+[data-scene="water-operations"] .org-form .org-form-grid,[data-scene="water-operations"] .org-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(40px,auto);margin:20px 0 0;gap:0;border:1px solid var(--line);font-size:13px}
+[data-scene="water-operations"] .org-cell,[data-scene="water-operations"] .org-kv{display:grid;grid-template-columns:110px minmax(0,1fr);grid-template-rows:minmax(40px,auto);align-items:stretch;min-width:0;min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+[data-scene="water-operations"] .org-form-grid>.org-cell:nth-child(3n),[data-scene="water-operations"] .org-details>.org-kv:nth-child(3n){border-right:0}
+[data-scene="water-operations"] .org-cell__label,[data-scene="water-operations"] .org-kv__label{display:flex;align-items:center;gap:2px;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-weight:400;line-height:1.5;border-right:1px solid var(--line);overflow-wrap:anywhere}
+[data-scene="water-operations"] .org-cell__value,[data-scene="water-operations"] .org-kv__value{display:flex;align-items:center;align-self:stretch;min-width:0;padding:6px 10px;background:var(--panel-bg);color:var(--ink);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+[data-scene="water-operations"] .org-cell__value>.vc-input,[data-scene="water-operations"] .org-cell__value>.vc-select{width:100%;min-width:0;height:28px;margin:0;padding:0 8px;font-size:13px;line-height:26px;border-color:var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);transition:border-color .18s,box-shadow .18s}
+[data-scene="water-operations"] .org-cell__value>.vc-textarea{width:100%;min-width:0;min-height:52px;margin:0;padding:4px 8px;font-size:13px;line-height:1.5;border-color:var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+[data-scene="water-operations"] .org-cell__value>.vc-input:hover,[data-scene="water-operations"] .org-cell__value>.vc-select:hover,[data-scene="water-operations"] .org-cell__value>.vc-textarea:hover{border-color:var(--steel)}
+[data-scene="water-operations"] .org-cell__value>.vc-input:focus,[data-scene="water-operations"] .org-cell__value>.vc-select:focus,[data-scene="water-operations"] .org-cell__value>.vc-textarea:focus{border-color:var(--teal);box-shadow:0 0 0 2px var(--info-bg);outline:none}
+[data-scene="water-operations"] .org-cell__value>.vc-input:read-only,[data-scene="water-operations"] .org-cell__value>.vc-select:disabled{background:var(--bg-soft);color:var(--gray);opacity:1;border-color:var(--line-soft)}
+[data-scene="water-operations"] .org-cell__value>.vc-input:read-only{cursor:default}
 .org-required{color:var(--err);font-size:12px;font-weight:400;margin-left:4px}
-[data-scene="water-operations"] .org-form .org-field>.vc-input,[data-scene="water-operations"] .org-form .org-field>.vc-select,[data-scene="water-operations"] .org-form .org-field>.vc-textarea{border-color:var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);transition:border-color .18s,box-shadow .18s}
-[data-scene="water-operations"] .org-form .org-field>.vc-input:hover,[data-scene="water-operations"] .org-form .org-field>.vc-select:hover,[data-scene="water-operations"] .org-form .org-field>.vc-textarea:hover{border-color:var(--steel)}
-[data-scene="water-operations"] .org-form .org-field>.vc-input:focus,[data-scene="water-operations"] .org-form .org-field>.vc-select:focus,[data-scene="water-operations"] .org-form .org-field>.vc-textarea:focus{border-color:var(--teal);box-shadow:0 0 0 2px var(--info-bg);outline:none}
-[data-scene="water-operations"] .org-form .org-field>.vc-input:read-only,[data-scene="water-operations"] .org-form .org-field>.vc-select:disabled{background:var(--bg-soft);color:var(--gray);opacity:1;border-color:var(--line-soft)}
-[data-scene="water-operations"] .org-form .org-field>.vc-input:read-only{cursor:default}
-[data-scene="water-operations"] .org-kv dd{color:var(--ink)}
-[data-scene="water-operations"] .org-form .org-remark-tail{grid-column:span 2}
-@media(max-width:1000px){[data-scene="water-operations"] .org-form .org-remark-tail{grid-column:span 1}}
+[data-scene="water-operations"] .org-form-tabs,[data-scene="water-operations"] .org-detail-tabs{margin:0;border-bottom:1px solid var(--line);padding:0}
+[data-scene="water-operations"] .org-detail-tabs{margin-bottom:20px}
+[data-scene="water-operations"] .org-form-tabs .vc-tabs__item,[data-scene="water-operations"] .org-detail-tabs .vc-tabs__item{font-size:14px;line-height:1.6;padding:10px 16px}
+[data-scene="water-operations"] .vc-tabs__item--active{color:var(--teal);border-bottom-color:var(--teal)}
+@media(max-width:1000px){[data-scene="water-operations"] .org-form .org-form-grid,[data-scene="water-operations"] .org-details{grid-template-columns:repeat(2,minmax(0,1fr))}[data-scene="water-operations"] .org-form-grid>.org-cell:nth-child(3n),[data-scene="water-operations"] .org-details>.org-kv:nth-child(3n){border-right:1px solid var(--line)}[data-scene="water-operations"] .org-form-grid>.org-cell:nth-child(2n),[data-scene="water-operations"] .org-details>.org-kv:nth-child(2n){border-right:0}}
+@media(max-width:640px){[data-scene="water-operations"] .org-form .org-form-grid,[data-scene="water-operations"] .org-details{grid-template-columns:1fr}[data-scene="water-operations"] .org-form-grid>.org-cell,[data-scene="water-operations"] .org-details>.org-kv{border-right:0}}
+/* 2026-11-25：业务操作按钮统一常规字重，不影响导航与页签。 */
+.vc-btn,.vc-btn--primary,.vc-btn--secondary,.btn,.btn.primary{font-weight:400!important}
+/* 2026-11-25：按用户确认的参考截图细化新增、编辑表单。 */
+[data-scene="water-operations"] .org-form .org-form-grid{grid-auto-rows:minmax(42px,auto)}
+[data-scene="water-operations"] .org-form .org-cell{min-height:42px;grid-template-rows:minmax(42px,auto);border-right:1px solid var(--line)!important}
+[data-scene="water-operations"] .org-form .org-cell__label{padding:6px 10px;background:var(--bg-soft)}
+[data-scene="water-operations"] .org-form .org-cell__value{padding:6px 10px}
+[data-scene="water-operations"] .org-form .org-cell__value>.vc-input,[data-scene="water-operations"] .org-form .org-cell__value>.vc-select{height:30px;line-height:28px}
+[data-scene="water-operations"] .org-form .org-cell--tail{grid-column:span 2}
+[data-scene="water-operations"] .org-form .org-required{margin:0 3px 0 0}
+@media(max-width:1000px){[data-scene="water-operations"] .org-form .org-cell--tail{grid-column:span 1}}
 @media(prefers-reduced-motion:reduce){[data-scene="water-operations"] .org-form input,[data-scene="water-operations"] .org-form select,[data-scene="water-operations"] .org-form textarea{transition:none}}
