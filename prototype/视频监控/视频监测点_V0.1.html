@@ -5,14 +5,21 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>视频监测点</title>
   <!-- 2026-12-12：依据用户本次要求，将“视频监控／设备注册中心”更名为“视频监测点”，并生成页面原型。
-       用户要求：视频监测点支持树状结构，暂时只支持国标设备，只支持 NVR 存储器接入污水厂厂区视频监控。
-       页面布局：左侧为 NVR 与视频通道组成的监测点树，右侧为查询条件与监测点列表；支持新增、编辑、详情、删除及批量删除。
-       接入口径：NVR 通过 GB/T 28181 国标协议接入；平台远程调阅 NVR 实时与历史视频，不接收、不存储视频。
-       录入口径（2026-12-12用户确认）：国标编码、所属NVR为必须项；通道号由NVR通道目录同步，不作为录入项；
-       码流类型作为实时视频的播放取流选项，不在监测点台账维护；存储方式固定为NVR本地存储，仅作只读展示；
-       原“设备类型”（枪机/球机等）与国标接入无关，改为选填“设备厂商”（海康威视、大华、宇视、其他）。
-       演示假设（待确认）：NVR 及其通道为虚构台账，国标编码、IP、设备厂商、在线状态与时间均为演示数据；新增监测点默认离线，待平台接入后更新；
-       NVR 下存在监测点时不可删除；同一 NVR 下通道号由系统同步且不重复；监测点国标编码在厂内唯一；预览跳转实时视频页并按选中监测点过滤。 -->
+       2026-12-15用户要求：“左侧列表删除掉。列表直接新增支持上下级新增，列表也支持上下级展示。”
+       已移除左侧树，列表改为树形表格：上级监测点可展开／收起，行内提供“新增下级”。
+       2026-12-15用户要求：“1、支持新增监测点 2、去除新增NVR 3、详情字段信息包括：上级（下拉选择）、监测点名称、国标设备、接入密码、所属工厂、创建人、创建时间、备注”
+       已按此收敛：本页只维护视频监测点，去除“新增NVR”和NVR独立维护弹窗；监测点以“上级”构成任意层级树，
+       新增、编辑、详情均使用上述8个字段。
+       2026-12-15用户要求（截图红框）：去除查询区“上级”“在线状态”，去除列表“在线状态”列和行内“预览”；
+       样例数据不使用NVR，顶级按设施命名。已按此调整。
+       2026-12-15用户要求：样例数据不把水厂与设施拼成一个名称，设施名称单独书写，水厂由顶部工厂选择器体现。
+       2026-12-15用户要求：国标设备、接入密码改为非必填；未配置国标设备的监测点在实时视频、历史视频中仅作为树的节点显示，点击不响应。
+       2026-12-15用户确认：父级（非叶子）监测点同样支持勾选，勾选父级联动勾选／取消全部下级，父级呈现半选态；
+       批量删除按勾选集合执行，父级删除时连同下级一并删除；表头全选覆盖当前页全部层级。
+       演示假设（待确认）：国标设备为 GB/T 28181 设备编码（20位数字，厂内唯一）；接入密码为设备接入口令；
+       顶级节点为设施节点（名称为设施名，如“鼓风机房”），其下为视频监测点；行内单条删除仍有下级时阻止并提示，批量删除按勾选集合连同下级删除；
+       树表分页按顶级节点计算，页脚同时显示监测点总数与顶级数；父级勾选联动下级，批量删除可含父级；
+       演示编码、密码、创建人均为虚构数据。 -->
   <link rel="stylesheet" href="../../assets/components/tokens.css">
   <link rel="stylesheet" href="../../assets/components/components.css">
   <style>
@@ -28,68 +35,34 @@
     .btn:disabled{opacity:.48;cursor:not-allowed}
     .btn.danger{color:var(--err)}
     .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
-    .body{flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px}
-    .tree-panel{display:flex;flex-direction:column;min-height:0}
-    .tree-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line-soft);flex:none}
-    .tree-title{display:flex;align-items:center;gap:6px;min-width:0;font-size:14px;font-weight:600;white-space:nowrap}
-    .scope-tag{height:18px;padding:0 5px;border:1px solid var(--line);border-radius:3px;background:var(--bg-soft);color:var(--gray);font-size:10px;font-weight:400;line-height:16px}
-    .tree-add{padding:2px 0;border:0;background:none;color:var(--teal);font-size:12px;font-weight:400;white-space:nowrap}
-    .tree-add:hover{text-decoration:underline}
-    .tree-filter{padding:10px 12px 4px;flex:none}
-    .tree-filter input{width:100%;height:30px;padding:5px 9px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
-    .tree-filter input::placeholder{color:var(--gray-l)}
-    .tree-body{flex:1;min-height:0;overflow:auto;padding:6px 8px 10px;scrollbar-width:thin}
-    .tree-all{display:flex;align-items:center;width:100%;min-height:32px;padding:7px 9px;border:0;border-radius:4px;background:none;color:var(--ink);text-align:left}
-    .tree-all:hover{background:var(--bg-soft)}
-    .tree-all.active{background:var(--info-bg);color:var(--teal);font-weight:600;box-shadow:inset 3px 0 var(--teal)}
-    .tree-all .tree-count{margin-left:auto;color:var(--gray-l);font-size:11px;font-weight:400}
-    .nvr-group{margin-top:2px}
-    .tree-row{display:flex;align-items:center;gap:5px;min-height:32px;border-radius:4px;padding-right:4px}
-    .tree-row:hover{background:var(--bg-soft)}
-    .tree-row.active{background:var(--info-bg);box-shadow:inset 3px 0 var(--teal)}
-    .tree-row.active .tree-select{color:var(--teal);font-weight:600}
-    .caret{width:18px;height:26px;flex:none;border:0;background:none;color:var(--gray-l);font-size:12px;line-height:1;padding:0}
-    .caret:hover{color:var(--teal)}
-    .dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--ok)}
-    .dot.off{background:var(--gray-l)}
-    .tree-select{flex:1;min-width:0;border:0;background:none;padding:5px 0;text-align:left;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .tree-select:hover{color:var(--teal)}
-    .tree-status{flex:none;font-size:11px;white-space:nowrap}
-    .tree-status.ok{color:var(--ok)}
-    .tree-status.off{color:var(--gray-l)}
-    .tree-edit{width:20px;height:24px;flex:none;border:0;border-radius:3px;background:none;color:var(--gray-l);font-size:12px;line-height:1;padding:0;opacity:.65}
-    .tree-edit:hover{background:var(--bg-deep);color:var(--teal);opacity:1}
-    .tree-children{padding-left:24px}
-    .tree-leaf{display:flex;align-items:center;gap:6px;width:100%;min-height:30px;padding:5px 6px;border:0;border-radius:4px;background:none;color:var(--gray);text-align:left}
-    .tree-leaf:hover{background:var(--bg-soft);color:var(--ink)}
-    .tree-leaf.active{background:var(--info-bg);color:var(--teal);font-weight:600;box-shadow:inset 3px 0 var(--teal)}
-    .leaf-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .tree-empty{padding:7px 8px;color:var(--gray-l);font-size:12px}
-    .tree-none{padding:28px 12px;color:var(--gray-l);text-align:center;line-height:1.7}
-    .content-col{display:flex;flex-direction:column;gap:16px;min-height:0}
+    .body{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px}
     .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:14px 16px;padding:20px 24px;flex:none}
     .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
-    .query-ops{grid-column:2/-1;display:flex;justify-content:flex-end;gap:8px}
+    .query-ops{grid-column:3/-1;display:flex;justify-content:flex-end;gap:8px}
     .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
     .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
-    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
-    table{width:100%;min-width:1040px;border-collapse:collapse;white-space:nowrap}
+    .table-wrap{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
     th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
     th{position:sticky;top:0;z-index:2;background:var(--bg-soft);font-weight:600;color:var(--gray)}
     tbody tr:hover{background:var(--table-row-hover)}
     .check{position:sticky;left:0;z-index:3;width:44px;min-width:44px;text-align:center;background:var(--panel-bg)}
     th.check{z-index:4;background:var(--bg-soft)}
-    .ops{position:sticky;right:0;z-index:3;min-width:150px;background:var(--panel-bg)}
+    .ops{position:sticky;right:0;z-index:3;min-width:180px;background:var(--panel-bg)}
     th.ops{z-index:4;background:var(--bg-soft)}
     tbody tr:hover td.ops{background:var(--table-sticky-hover)}
+    .name-col{min-width:180px}
+    .row-name{display:flex;align-items:center;gap:6px;min-width:0}
+    .node-name{white-space:nowrap}
+    .parent-row .node-name{font-weight:600}
+    .caret{width:18px;height:24px;flex:none;padding:0;border:0;background:none;color:var(--gray-l);font-size:12px;line-height:1}
+    .caret:hover{color:var(--teal)}
+    .caret-space{width:18px;height:24px;flex:none}
+    .muted{color:var(--gray-l)}
     .link{padding:3px 0;border:0;background:none;color:var(--teal);cursor:pointer}
     .link:hover{text-decoration:underline}
     .code{font-family:var(--font-num);font-size:12px}
     .row-ops{display:flex;gap:12px}
-    .status{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-    .status .dot{width:6px;height:6px}
-    .status.ok{color:var(--ok)}
-    .status.off{color:var(--gray-l)}
     .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
     .pager .total{margin-right:auto;color:var(--gray)}
     .pager select{width:100px}
@@ -107,55 +80,27 @@
     .error{min-height:20px;margin:12px 0 0;color:var(--err)}
     .error:empty{display:none}
     .toast{position:fixed;left:50%;top:50%;z-index:80;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink)}
-    .modal-mask{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--mask)}
-    .modal{width:min(660px,calc(100vw - 32px));max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
-    .modal-head{display:flex;align-items:center;justify-content:space-between;padding:15px 22px;border-bottom:1px solid var(--line-soft)}
-    .modal-head h2{margin:0;font-size:16px}
-    .modal-close{border:0;background:none;color:var(--gray);font-size:20px;line-height:1;padding:4px 6px}
-    .modal-close:hover{color:var(--teal)}
-    .modal-body{padding:20px 22px;overflow:auto}
-    .modal-grid{display:flex;flex-direction:column;gap:14px}
-    .modal-field{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray)}
-    .modal-field .control{height:32px}
-    .modal-foot{display:flex;align-items:center;gap:8px;padding:14px 22px;border-top:1px solid var(--line-soft)}
-    .modal-foot .spacer{flex:1}
     [hidden]{display:none!important}
     .grid>.remark-tail{grid-column:span 3}.grid>.remark-tail:nth-child(3n+2){grid-column:span 2}.grid>.remark-tail:nth-child(3n){grid-column:span 1}
-    @media(max-width:1180px){.body{grid-template-columns:270px minmax(0,1fr)}.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query-ops{grid-column:1/-1}}
-    @media(max-width:1000px){.body{grid-template-columns:250px minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid>.remark-tail{grid-column:span 2}.grid>.remark-tail:nth-child(2n){grid-column:span 1}}
-    @media(max-width:800px){.body{grid-template-columns:1fr;grid-template-rows:220px minmax(0,1fr)}.tree-filter{padding-top:8px}.query{grid-template-columns:1fr}.query-ops{grid-column:1/-1;justify-content:flex-start}}
-    @media(max-width:640px){.page{padding:12px}.grid{grid-template-columns:1fr}.grid>.remark-tail,.grid>.remark-tail:nth-child(2n){grid-column:1/-1}.page-head{gap:12px;align-items:flex-start}.modal-field{grid-template-columns:1fr}}
+    @media(max-width:1180px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query-ops{grid-column:1/-1}}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid>.remark-tail{grid-column:span 2}.grid>.remark-tail:nth-child(2n){grid-column:span 1}}
+    @media(max-width:800px){.query{grid-template-columns:1fr}.query-ops{grid-column:1/-1;justify-content:flex-start}}
+    @media(max-width:640px){.page{padding:12px}.grid{grid-template-columns:1fr}.grid>.remark-tail,.grid>.remark-tail:nth-child(2n){grid-column:1/-1}.page-head{gap:12px;align-items:flex-start}}
   </style>
 </head>
 <body>
   <main class="page" data-scene="water-operations">
     <header class="page-head"><h1 id="title">视频监测点</h1><div class="actions" id="actions"></div></header>
     <div class="body" id="body">
-      <aside class="panel tree-panel">
-        <div class="tree-head"><div class="tree-title">NVR与监测点<span class="scope-tag">国标</span><span class="scope-tag">NVR</span></div><button class="tree-add" id="addNvr" type="button">新增NVR</button></div>
-        <div class="tree-filter"><input id="treeSearch" placeholder="请输入" aria-label="搜索NVR或监测点"></div>
-        <div class="tree-body" id="tree"></div>
-      </aside>
-      <div class="content-col">
-        <section class="panel query" id="query">
-          <label>监测点编码或名称<input class="control" id="q-kw" placeholder="请输入"></label>
-          <label>所属NVR<input class="control" id="q-nvr" placeholder="请输入"></label>
-          <label>监控区域<select class="control" id="q-area"><option value="">全部</option></select></label>
-          <label>在线状态<select class="control" id="q-status"><option value="">全部</option><option>在线</option><option>离线</option></select></label>
-          <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
-        </section>
-        <section class="panel list" id="list"><div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer class="pager" id="pager"></footer></section>
-      </div>
+      <section class="panel query" id="query">
+        <label>监测点名称<input class="control" id="q-name" placeholder="请输入"></label>
+        <label>国标设备<input class="control" id="q-gb" placeholder="请输入"></label>
+        <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
+      </section>
+      <section class="panel list" id="list"><div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer class="pager" id="pager"></footer></section>
     </div>
     <section class="panel form" id="form" hidden></section>
   </main>
-  <div class="modal-mask" id="nvrModal" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nvrTitle">
-      <div class="modal-head"><h2 id="nvrTitle">新增NVR</h2><button class="modal-close" id="nvrClose" type="button" aria-label="关闭">×</button></div>
-      <div class="modal-body"><div class="modal-grid" id="nvrFields"></div><p class="error" id="nvrError" role="alert"></p></div>
-      <div class="modal-foot"><button class="btn danger" id="nvrDelete" type="button" hidden>删除NVR</button><span class="spacer"></span><button class="btn" id="nvrCancel" type="button">取消</button><button class="btn primary" id="nvrSave" type="button">保存</button></div>
-    </div>
-  </div>
   <div class="toast" id="toast" hidden></div>
   <script>
     'use strict';
@@ -167,215 +112,182 @@
     const PLANTS=Object.keys(PLANT_CODES);
     let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
     if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
-    const AREAS=['预处理区','生化处理区','深度处理区','污泥处理区','加药区','辅助生产区','厂区周界'];
-    const VENDORS=['海康威视','大华','宇视','其他'];
+    const DEMO_PASSWORD='Gb@28181';
 
-    // 演示台账：仅 NVR 存储设备及其国标视频通道；名称与状态为虚构数据，不代表现场实际配置。
-    const NVR_TEMPLATE={
+    // 演示台账：顶级为设施，下级为设施内视频监测点；水厂由顶部工厂选择器体现，名称、编码、密码与时间均为虚构数据。
+    const TREE_TEMPLATE={
       '江陵污水厂':[
-        ['中控室存储NVR','中控室','在线',[
-          ['进水提升泵房全景','预处理区','在线'],
-          ['粗格栅渠道','预处理区','在线'],
-          ['细格栅及曝气沉砂池','预处理区','离线'],
-          ['进水在线监测间','预处理区','在线']]],
-        ['生化池区NVR','生化处理区配电间','在线',[
-          ['厌氧池东侧','生化处理区','在线'],
-          ['缺氧池搅拌区','生化处理区','在线'],
-          ['好氧池曝气廊道','生化处理区','在线'],
-          ['二沉池刮泥机','生化处理区','在线']]],
-        ['深度处理区NVR','高效沉淀池配电间','在线',[
-          ['高效沉淀池','深度处理区','在线'],
-          ['反硝化滤池','深度处理区','离线'],
-          ['消毒接触池','深度处理区','在线'],
-          ['出水计量渠','深度处理区','在线']]],
-        ['污泥脱水机房NVR','污泥脱水机房','离线',[
-          ['污泥浓缩池','污泥处理区','离线'],
-          ['脱水机房进料端','污泥处理区','离线'],
-          ['泥饼外运区','污泥处理区','离线']]],
-        ['厂区周界NVR','门卫室','在线',[
-          ['东门及厂区道路','厂区周界','在线'],
-          ['西侧围墙','厂区周界','在线'],
-          ['加药间门口','加药区','在线']]]
+        ['鼓风机房',['鼓风机房全景','1#鼓风机','2#鼓风机','3#鼓风机']],
+        ['进水提升泵房',['进水提升泵房全景','粗格栅渠道','细格栅及曝气沉砂池','进水在线监测间']],
+        ['生化池',['厌氧池东侧','缺氧池搅拌区','好氧池曝气廊道','二沉池刮泥机']],
+        ['深度处理区',['高效沉淀池','反硝化滤池','消毒接触池','出水计量渠']],
+        ['污泥脱水机房',['污泥浓缩池','脱水机房进料端','泥饼外运区']],
+        ['厂区周界',['东门及厂区道路','西侧围墙','加药间门口',{name:'北侧围墙',unset:true}]],
+        ['加药间',[{name:'加药间全景',unset:true},{name:'加药间储罐区',unset:true}]]
       ],
       '安溪污水厂':[
-        ['中控室存储NVR','中控室','在线',[
-          ['进水提升泵房全景','预处理区','在线'],
-          ['细格栅及曝气沉砂池','预处理区','在线'],
-          ['出水计量渠','深度处理区','在线']]],
-        ['生化池区NVR','生化处理区配电间','在线',[
-          ['好氧池曝气廊道','生化处理区','在线'],
-          ['二沉池刮泥机','生化处理区','离线'],
-          ['污泥浓缩池','污泥处理区','在线']]],
-        ['厂区周界NVR','门卫室','在线',[
-          ['东门及厂区道路','厂区周界','在线'],
-          ['加药间门口','加药区','在线']]]
+        ['进水提升泵房',['进水提升泵房全景','细格栅及曝气沉砂池','出水计量渠']],
+        ['生化池',['好氧池曝气廊道','二沉池刮泥机','污泥浓缩池']],
+        ['厂区周界',['东门及厂区道路','加药间门口']]
       ],
       '稀金污水厂':[
-        ['中控室存储NVR','中控室','在线',[
-          ['进水提升泵房全景','预处理区','在线'],
-          ['粗格栅渠道','预处理区','在线'],
-          ['出水计量渠','深度处理区','在线']]],
-        ['生化池区NVR','生化处理区配电间','在线',[
-          ['厌氧池东侧','生化处理区','在线'],
-          ['好氧池曝气廊道','生化处理区','在线'],
-          ['二沉池刮泥机','生化处理区','在线']]],
-        ['污泥脱水机房NVR','污泥脱水机房','离线',[
-          ['脱水机房进料端','污泥处理区','离线'],
-          ['泥饼外运区','污泥处理区','离线']]]
+        ['进水提升泵房',['进水提升泵房全景','粗格栅渠道','出水计量渠']],
+        ['生化池',['厌氧池东侧','好氧池曝气廊道','二沉池刮泥机']],
+        ['污泥脱水机房',['脱水机房进料端','泥饼外运区']]
       ],
       '青浦污水厂':[
-        ['中控室存储NVR','中控室','在线',[
-          ['进水提升泵房全景','预处理区','在线'],
-          ['细格栅及曝气沉砂池','预处理区','在线'],
-          ['消毒接触池','深度处理区','在线']]],
-        ['深度处理区NVR','高效沉淀池配电间','在线',[
-          ['高效沉淀池','深度处理区','在线'],
-          ['反硝化滤池','深度处理区','离线'],
-          ['出水计量渠','深度处理区','在线']]],
-        ['厂区周界NVR','门卫室','在线',[
-          ['东门及厂区道路','厂区周界','在线'],
-          ['西侧围墙','厂区周界','在线']]]
+        ['进水提升泵房',['进水提升泵房全景','细格栅及曝气沉砂池','消毒接触池']],
+        ['深度处理区',['高效沉淀池','反硝化滤池','出水计量渠']],
+        ['厂区周界',['东门及厂区道路','西侧围墙']]
       ],
       '沙河污水厂':[
-        ['中控室存储NVR','中控室','在线',[
-          ['进水提升泵房全景','预处理区','在线'],
-          ['出水计量渠','深度处理区','在线']]],
-        ['生化池区NVR','生化处理区配电间','在线',[
-          ['好氧池曝气廊道','生化处理区','在线'],
-          ['二沉池刮泥机','生化处理区','在线']]],
-        ['厂区周界NVR','门卫室','在线',[
-          ['东门及厂区道路','厂区周界','在线'],
-          ['加药间门口','加药区','离线']]]
+        ['进水提升泵房',['进水提升泵房全景','出水计量渠']],
+        ['生化池',['好氧池曝气廊道','二沉池刮泥机']],
+        ['厂区周界',['东门及厂区道路','加药间门口']]
       ]
     };
-    const gbNvr=(p,i)=>`3402000000${p}1110000${String(i+1).padStart(2,'0')}`;
+    const gbRoot=(p,i)=>`3402000000${p}1110000${String(i+1).padStart(2,'0')}`;
     const gbPoint=(p,seq)=>`3402000000${p}1320000${String(seq).padStart(2,'0')}`;
     function createdTime(seq){return `2026-11-${String(12+(seq%10)).padStart(2,'0')} 10:${String((seq*3)%60).padStart(2,'0')}:00`}
-    function updatedTime(seq,status){
-      if(status==='离线')return `2026-12-12 09:${String((seq*3)%60).padStart(2,'0')}:12`;
-      return `2026-12-12 ${String(15-Math.floor((seq-1)/8)).padStart(2,'0')}:${String((seq*7)%60).padStart(2,'0')}:${String((seq*13)%60).padStart(2,'0')}`;
-    }
-    let nvrs=[],points=[];
+    let records=[];
     function buildData(){
-      nvrs=[];points=[];
+      records=[];
       Object.entries(PLANT_CODES).forEach(([plant,prefix],pi)=>{
         const p=pi+1;let seq=0;
-        (NVR_TEMPLATE[plant]||[]).forEach((t,ni)=>{
-          const [name,location,status,channels]=t;
-          const nvrId=`NVR-${prefix}-${String(ni+1).padStart(3,'0')}`;
-          nvrs.push({id:nvrId,gb:gbNvr(p,ni),name,location,status,ip:`10.20.${p}.${10+ni}`,port:'5060',protocol:'GB/T 28181',plant,creator:'系统管理员',created:'2026-11-10 09:30:00',remark:''});
-          channels.forEach((c,ci)=>{
+        (TREE_TEMPLATE[plant]||[]).forEach((t,ni)=>{
+          const [facility,channels]=t;
+          seq++;
+          const rootId=`VP-${prefix}-${String(seq).padStart(3,'0')}`;
+          records.push({id:rootId,parentId:'',name:facility,gb:gbRoot(p,ni),password:DEMO_PASSWORD,plant,creator:'系统管理员',created:`2026-11-10 09:${String(40-ni).padStart(2,'0')}:00`,remark:''});
+          channels.forEach(ch=>{
+            const name=typeof ch==='string'?ch:ch.name;
+            const unset=typeof ch==='object'&&ch.unset;
             seq++;
-            const pointStatus=status==='离线'?'离线':c[2];
-            points.push({id:gbPoint(p,seq),name:c[0],nvrId,area:c[1],channel:ci+1,vendor:seq%3===0?'大华':'海康威视',protocol:'GB/T 28181',storage:'NVR本地存储',status:pointStatus,plant,creator:'系统管理员',created:createdTime(seq),updated:updatedTime(seq,pointStatus),remark:''});
+            records.push({id:`VP-${prefix}-${String(seq).padStart(3,'0')}`,parentId:rootId,name,gb:unset?'':gbPoint(p,seq),password:DEMO_PASSWORD,plant,creator:'系统管理员',created:createdTime(seq),remark:''});
           });
         });
       });
     }
     buildData();
 
-    let selectedNvr='',selectedPoint='',treeQuery='';
-    let query={kw:'',nvr:'',area:'',status:''},page=1,size=5;
-    let selected=new Set(),draft=null,nvrDraft=null;
+    let query={name:'',gb:''},page=1,size=5;
+    let selected=new Set(),draft=null;
     const collapsed=new Set();
 
-    const nvrById=id=>nvrs.find(n=>n.id===id&&n.plant===currentPlant);
-    const nvrName=id=>{const n=nvrById(id);return n?n.name:'—'};
-    const plantNvrs=()=>nvrs.filter(n=>n.plant===currentPlant);
-    const plantPoints=()=>points.filter(p=>p.plant===currentPlant);
+    const recById=id=>records.find(r=>r.id===id&&r.plant===currentPlant);
+    const plantRecords=()=>records.filter(r=>r.plant===currentPlant);
+    const childRecords=id=>plantRecords().filter(r=>r.parentId===id);
+    const byCreated=(a,b)=>b.created.localeCompare(a.created)||String(a.gb).localeCompare(String(b.gb));
 
     function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
     function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
     function setActions(items){$('actions').replaceChildren(...items)}
 
-    function filtered(){
-      const kw=query.kw.toLowerCase(),tk=treeQuery.toLowerCase();
-      return plantPoints()
-        .filter(p=>!selectedPoint||p.id===selectedPoint)
-        .filter(p=>!selectedNvr||p.nvrId===selectedNvr)
-        .filter(p=>!tk||p.name.toLowerCase().includes(tk)||p.id.includes(treeQuery)||nvrName(p.nvrId).toLowerCase().includes(tk))
-        .filter(p=>!kw||p.id.includes(query.kw)||p.name.toLowerCase().includes(kw))
-        .filter(p=>!query.nvr||nvrName(p.nvrId).includes(query.nvr)||p.nvrId.toLowerCase().includes(query.nvr.toLowerCase()))
-        .filter(p=>!query.area||p.area===query.area)
-        .filter(p=>!query.status||p.status===query.status)
-        .sort((a,b)=>b.updated.localeCompare(a.updated)||a.id.localeCompare(b.id));
+    function textMatch(r){
+      const nameQ=query.name.toLowerCase(),gbQ=query.gb.trim();
+      if(nameQ&&!r.name.toLowerCase().includes(nameQ))return false;
+      if(gbQ&&!String(r.gb).includes(gbQ))return false;
+      return true;
     }
-
-    function renderTree(){
-      const kws=treeQuery.toLowerCase();
-      const nvrList=plantNvrs().filter(n=>{
-        if(!kws)return true;
-        const pts=plantPoints().filter(p=>p.nvrId===n.id);
-        return n.name.toLowerCase().includes(kws)||n.id.toLowerCase().includes(kws)||String(n.gb).includes(treeQuery)||pts.some(p=>p.name.toLowerCase().includes(kws)||p.id.includes(treeQuery));
-      });
-      let html=`<button class="tree-all${!selectedNvr&&!selectedPoint?' active':''}" type="button" data-all="1">全部监测点<span class="tree-count">${plantPoints().length}</span></button>`;
-      html+=nvrList.map(n=>{
-        const pts=plantPoints().filter(p=>p.nvrId===n.id).filter(p=>!kws||n.name.toLowerCase().includes(kws)||n.id.toLowerCase().includes(kws)||String(n.gb).includes(treeQuery)||p.name.toLowerCase().includes(kws)||p.id.includes(treeQuery));
-        const open=kws?true:!collapsed.has(n.id);
-        return `<div class="nvr-group">
-          <div class="tree-row${selectedNvr===n.id&&!selectedPoint?' active':''}">
-            <button class="caret" type="button" data-toggle="${esc(n.id)}" aria-label="${open?'收起':'展开'}" aria-expanded="${open}">${open?'▾':'▸'}</button>
-            <span class="dot${n.status==='在线'?'':' off'}" aria-hidden="true"></span>
-            <button class="tree-select" type="button" data-nvr="${esc(n.id)}" title="${esc(n.name)}">${esc(n.name)}</button>
-            <span class="tree-status ${n.status==='在线'?'ok':'off'}">${n.status}</span>
-            <button class="tree-edit" type="button" data-edit-nvr="${esc(n.id)}" title="编辑NVR" aria-label="编辑${esc(n.name)}">✎</button>
-          </div>
-          <div class="tree-children"${open?'':' hidden'}>${pts.map(p=>`<button class="tree-leaf${selectedPoint===p.id?' active':''}" type="button" data-point="${esc(p.id)}"><span class="dot${p.status==='在线'?'':' off'}" aria-hidden="true"></span><span class="leaf-name" title="${esc(p.name)}">${esc(p.name)}</span><span class="tree-status ${p.status==='在线'?'ok':'off'}">${p.status}</span></button>`).join('')||'<div class="tree-empty">暂无监测点</div>'}</div>
-        </div>`;
-      }).join('');
-      if(!nvrList.length)html+='<div class="tree-none">未找到匹配的NVR或监测点</div>';
-      $('tree').innerHTML=html;
-      document.querySelectorAll('[data-all]').forEach(el=>el.onclick=selectAll);
-      document.querySelectorAll('[data-toggle]').forEach(el=>el.onclick=()=>{const id=el.dataset.toggle;if(collapsed.has(id))collapsed.delete(id);else collapsed.add(id);renderTree()});
-      document.querySelectorAll('[data-nvr]').forEach(el=>el.onclick=()=>selectNvr(el.dataset.nvr));
-      document.querySelectorAll('[data-point]').forEach(el=>el.onclick=()=>selectPoint(el.dataset.point));
-      document.querySelectorAll('[data-edit-nvr]').forEach(el=>el.onclick=event=>{event.stopPropagation();openNvr(nvrById(el.dataset.editNvr))});
+    function collectAll(r){
+      return {node:r,kids:childRecords(r.id).map(collectAll).sort((a,b)=>byCreated(a.node,b.node))};
     }
-    function selectAll(){selectedNvr='';selectedPoint='';page=1;selected.clear();renderTree();renderList()}
-    function selectNvr(id){selectedNvr=id;selectedPoint='';page=1;selected.clear();renderTree();renderList()}
-    function selectPoint(id){const p=points.find(x=>x.id===id&&x.plant===currentPlant);if(!p)return;selectedNvr=p.nvrId;selectedPoint=id;page=1;selected.clear();renderTree();renderList()}
+    function buildNode(r){
+      if(textMatch(r))return collectAll(r);
+      const kids=childRecords(r.id).map(buildNode).filter(Boolean).sort((a,b)=>byCreated(a.node,b.node));
+      return kids.length?{node:r,kids}:null;
+    }
+    function visibleRoots(){
+      return plantRecords().filter(r=>!r.parentId).map(buildNode).filter(Boolean).sort((a,b)=>byCreated(a.node,b.node));
+    }
+    function descendants(id){
+      const out=new Set();
+      if(!id)return out;
+      (function walk(x){childRecords(x).forEach(r=>{if(!out.has(r.id)){out.add(r.id);walk(r.id)}})}) (id);
+      return out;
+    }
+    function nextRecordId(){
+      const prefix=PLANT_CODES[currentPlant];let n=1;
+      while(records.some(r=>r.id===`VP-${prefix}-${String(n).padStart(3,'0')}`))n++;
+      return `VP-${prefix}-${String(n).padStart(3,'0')}`;
+    }
+    function countNode(n){return 1+n.kids.reduce((sum,k)=>sum+countNode(k),0)}
 
-    function showList(){draft=null;$('title').textContent='视频监测点';$('body').hidden=false;$('form').hidden=true;renderTree();renderList()}
+    function showList(){draft=null;$('title').textContent='视频监测点';$('body').hidden=false;$('form').hidden=true;renderList()}
+
+    function rowHtml(node,depth,open){
+      const r=node.node,hasReal=childRecords(r.id).length>0;
+      const parent=r.parentId?recById(r.parentId):null;
+      const caret=node.kids.length?`<button class="caret" type="button" data-toggle="${esc(r.id)}" aria-label="${open?'收起':'展开'}" aria-expanded="${open}">${open?'▾':'▸'}</button>`:'<span class="caret-space" aria-hidden="true"></span>';
+      const partial=hasReal&&!selected.has(r.id)&&[...descendants(r.id)].some(id=>selected.has(id));
+      const check=`<input type="checkbox" data-check="${esc(r.id)}"${partial?' data-partial="1"':''} ${selected.has(r.id)?'checked':''} aria-label="选择${esc(r.name)}">`;
+      return `<tr class="tree-row${hasReal?' parent-row':''}">
+        <td class="check">${check}</td>
+        <td class="name-col"><div class="row-name" style="padding-left:${depth*20}px">${caret}<span class="node-name" title="${esc(r.name)}">${esc(r.name)}</span></div></td>
+        <td>${r.gb?`<button class="link code" type="button" data-view="${esc(r.id)}">${esc(r.gb)}</button>`:'<span class="muted">—</span>'}</td>
+        <td>${parent?esc(parent.name):'<span class="muted">—</span>'}</td>
+        <td>${esc(r.created)}</td>
+        <td class="ops"><div class="row-ops"><button class="link" type="button" data-add-child="${esc(r.id)}">新增下级</button><button class="link" type="button" data-edit="${esc(r.id)}">编辑</button><button class="link" type="button" data-delete="${esc(r.id)}">删除</button></div></td>
+      </tr>`;
+    }
+    function collectRows(node,depth,rows,ids){
+      const open=!collapsed.has(node.node.id);
+      rows.push(rowHtml(node,depth,open));
+      ids.push(node.node.id);
+      if(!open)return;
+      node.kids.forEach(k=>collectRows(k,depth+1,rows,ids));
+    }
+    function syncSelection(){
+      function walk(id){
+        const kids=childRecords(id);
+        kids.forEach(k=>walk(k.id));
+        if(kids.length){kids.every(k=>selected.has(k.id))?selected.add(id):selected.delete(id)}
+      }
+      childRecords('').forEach(r=>walk(r.id));
+    }
     function renderList(){
-      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      const roots=visibleRoots(),total=roots.reduce((sum,n)=>sum+countNode(n),0);
+      const pages=Math.max(1,Math.ceil(roots.length/size));
       page=Math.min(page,pages);
-      const visible=data.slice((page-1)*size,page*size);
+      const pageRoots=roots.slice((page-1)*size,page*size);
       setActions([button('批量删除',()=>remove([...selected]),'danger',!selected.size),button('新增监测点',()=>editRow(null),'primary')]);
-      $('thead').innerHTML='<tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th>监测点名称</th><th>国标编码</th><th>所属NVR</th><th>监控区域</th><th>设备厂商</th><th>在线状态</th><th>更新时间</th><th class="ops">操作</th></tr>';
-      $('tbody').innerHTML=visible.map(p=>`<tr>
-        <td class="check"><input type="checkbox" data-check="${esc(p.id)}" ${selected.has(p.id)?'checked':''} aria-label="选择${esc(p.name)}"></td>
-        <td>${esc(p.name)}</td>
-        <td><button class="link code" type="button" data-view="${esc(p.id)}">${esc(p.id)}</button></td>
-        <td>${esc(nvrName(p.nvrId))}</td>
-        <td>${esc(p.area)}</td>
-        <td>${esc(p.vendor||'—')}</td>
-        <td><span class="status ${p.status==='在线'?'ok':'off'}"><span class="dot${p.status==='在线'?'':' off'}"></span>${p.status}</span></td>
-        <td>${esc(p.updated)}</td>
-        <td class="ops"><div class="row-ops"><button class="link" type="button" data-preview="${esc(p.id)}">预览</button><button class="link" type="button" data-edit="${esc(p.id)}">编辑</button><button class="link" type="button" data-delete="${esc(p.id)}">删除</button></div></td>
-      </tr>`).join('')||'<tr><td colspan="9" style="height:160px;text-align:center;color:var(--gray-l)">暂无数据</td></tr>';
-      $('all').checked=visible.length>0&&visible.every(p=>selected.has(p.id));
-      $('all').onchange=e=>{visible.forEach(p=>e.target.checked?selected.add(p.id):selected.delete(p.id));renderList()};
-      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
-      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>viewRow(points.find(p=>p.id===el.dataset.view&&p.plant===currentPlant)));
-      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>editRow(points.find(p=>p.id===el.dataset.edit&&p.plant===currentPlant)));
-      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>remove([el.dataset.delete]));
-      document.querySelectorAll('[data-preview]').forEach(el=>el.onclick=()=>preview(points.find(p=>p.id===el.dataset.preview&&p.plant===currentPlant)));
-      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('thead').innerHTML='<tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th class="name-col">监测点名称</th><th>国标设备</th><th>上级</th><th>创建时间</th><th class="ops">操作</th></tr>';
+      const rows=[],pageIds=[];
+      pageRoots.forEach(root=>collectRows(root,0,rows,pageIds));
+      $('tbody').innerHTML=rows.join('')||'<tr><td colspan="6" style="height:160px;text-align:center;color:var(--gray-l)">暂无数据</td></tr>';
+      const all=$('all');
+      all.checked=pageIds.length>0&&pageIds.every(id=>selected.has(id));
+      all.indeterminate=!all.checked&&pageIds.some(id=>selected.has(id));
+      all.disabled=pageIds.length===0;
+      all.onchange=e=>{const on=e.target.checked,ids=new Set(pageIds);pageIds.forEach(id=>descendants(id).forEach(x=>ids.add(x)));ids.forEach(id=>on?selected.add(id):selected.delete(id));syncSelection();renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>{
+        if(el.dataset.partial)el.indeterminate=true;
+        el.onchange=()=>{const on=el.checked,ids=[el.dataset.check,...descendants(el.dataset.check)];ids.forEach(id=>on?selected.add(id):selected.delete(id));syncSelection();renderList()};
+      });
+      document.querySelectorAll('[data-toggle]').forEach(el=>el.onclick=()=>{const id=el.dataset.toggle;collapsed.has(id)?collapsed.delete(id):collapsed.add(id);renderList()});
+      document.querySelectorAll('[data-add-child]').forEach(el=>el.onclick=()=>editRow(null,el.dataset.addChild));
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>viewRow(recById(el.dataset.view)));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>editRow(recById(el.dataset.edit)));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>removeRecord(el.dataset.delete));
+      $('pager').innerHTML=`<span class="total">共 ${total} 个监测点（${roots.length} 个顶级）</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
       $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
       $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
     }
     function remove(ids){
       if(!ids.length)return;
-      points=points.filter(p=>!(p.plant===currentPlant&&ids.includes(p.id)));
-      ids.forEach(id=>selected.delete(id));
-      if(ids.includes(selectedPoint))selectedPoint='';
-      if(selectedNvr&&!plantPoints().some(p=>p.nvrId===selectedNvr))selectedNvr='';
-      renderTree();renderList();
+      const gone=new Set();
+      ids.forEach(id=>{gone.add(id);descendants(id).forEach(x=>gone.add(x))});
+      records=records.filter(r=>!(r.plant===currentPlant&&gone.has(r.id)));
+      gone.forEach(id=>{selected.delete(id);collapsed.delete(id)});
+      renderList();
     }
-    function preview(p){
-      if(!p)return;
-      if(p.status!=='在线'){toast('该监测点当前离线，无法预览。');return}
-      window.open(`实时视频_V0.1.html?plant=${encodeURIComponent(currentPlant)}&point=${encodeURIComponent(p.id)}`,'_blank');
+    function removeRecord(id){
+      const r=recById(id);
+      if(!r)return;
+      const count=childRecords(id).length;
+      if(count){toast(`该监测点下存在 ${count} 个下级监测点，无法删除。`);return}
+      records=records.filter(x=>!(x.plant===currentPlant&&x.id===id));
+      selected.delete(id);collapsed.delete(id);renderList();
     }
 
     function field(label,content,options={}){
@@ -385,151 +297,74 @@
     function input(id,value='',readOnly=false){
       return `<input class="control${readOnly?' readonly':''}" id="${id}" value="${esc(value)}" ${readOnly?'readonly':''}>`;
     }
-    function nvrOptions(selected){
-      return `<option value="">请选择</option>`+plantNvrs().map(n=>`<option value="${esc(n.id)}" ${n.id===selected?'selected':''}>${esc(n.name)}（${esc(n.id)}）</option>`).join('');
+    function passwordInput(id,value=''){
+      return `<input class="control" id="${id}" type="password" value="${esc(value)}" autocomplete="new-password">`;
     }
-    function areaOptions(selected){
-      return `<option value="">请选择</option>`+AREAS.map(v=>`<option ${v===selected?'selected':''}>${v}</option>`).join('');
-    }
-    function vendorOptions(selected){
-      const value=selected||'海康威视';
-      return VENDORS.map(v=>`<option ${v===value?'selected':''}>${v}</option>`).join('');
-    }
-    function nextChannel(nvrId){
-      const used=plantPoints().filter(p=>p.nvrId===nvrId).map(p=>p.channel);
-      return Math.max(0,...used)+1;
+    function parentOptions(selectedId,selfId){
+      const blocked=selfId?descendants(selfId):new Set();
+      const list=[];
+      (function walk(pid,depth){
+        childRecords(pid).filter(r=>r.id!==selfId&&!blocked.has(r.id)).sort(byCreated).forEach(r=>{list.push({r,depth});walk(r.id,depth+1)});
+      })('',0);
+      return `<option value="">无（顶级）</option>`+list.map(({r,depth})=>`<option value="${esc(r.id)}" ${r.id===selectedId?'selected':''}>${'　'.repeat(depth)}${esc(r.name)}</option>`).join('');
     }
     function stage(title,actions){$('title').textContent=title;$('body').hidden=true;$('form').hidden=false;setActions(actions)}
 
-    function editRow(p){
-      const defaultNvr=selectedNvr||plantNvrs()[0]?.id||'';
-      draft=p?{...p,originalId:p.id}:{id:'',name:'',nvrId:defaultNvr,area:'',channel:defaultNvr?nextChannel(defaultNvr):1,vendor:'海康威视',protocol:'GB/T 28181',storage:'NVR本地存储',status:'离线',plant:currentPlant,creator:currentUser,created:'',updated:'',remark:'',originalId:null};
-      stage(p?'编辑视频监测点':'新增视频监测点',[button('返回列表',showList),button('保存',saveRow,'primary')]);
+    function editRow(r,parentId){
+      draft=r?{...r}:{id:'',parentId:parentId||'',name:'',gb:'',password:'',plant:currentPlant,creator:currentUser,created:'',remark:''};
+      stage(r?'编辑视频监测点':'新增视频监测点',[button('返回列表',showList),button('保存',saveRow,'primary')]);
       $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('上级',`<select class="control" id="f-parent">${parentOptions(draft.parentId,draft.id)}</select>`)}
         ${field('监测点名称',input('f-name',draft.name),{required:true})}
-        ${field('国标编码',input('f-id',draft.id),{required:true})}
-        ${field('所属NVR',`<select class="control" id="f-nvr">${nvrOptions(draft.nvrId)}</select>`,{required:true})}
+        ${field('国标设备',input('f-gb',draft.gb))}
+        ${field('接入密码',passwordInput('f-password',draft.password))}
         ${field('所属工厂',input('f-plant',draft.plant,true))}
-        ${field('监控区域',`<select class="control" id="f-area">${areaOptions(draft.area)}</select>`,{required:true})}
-        ${field('设备厂商',`<select class="control" id="f-vendor">${vendorOptions(draft.vendor)}</select>`)}
         ${field('创建人',input('f-creator',draft.creator,true))}
         ${field('创建时间',input('f-created',draft.created,true))}
         ${field('备注',input('f-remark',draft.remark))}
       </div><p class="error" id="error" role="alert"></p>`;
     }
     function saveRow(){
-      const name=$('f-name').value.trim(),id=$('f-id').value.trim(),nvrId=$('f-nvr').value,area=$('f-area').value;
-      const error=$('error');
+      const name=$('f-name').value.trim(),gb=$('f-gb').value.trim(),password=$('f-password').value;
+      const parentId=$('f-parent').value,error=$('error');
       if(!name){error.textContent='请输入监测点名称。';return}
-      if(!/^\d{20}$/.test(id)){error.textContent='请输入20位数字国标编码。';return}
-      if(points.some(p=>p.plant===currentPlant&&p.id===id&&p.id!==draft.originalId)){error.textContent='国标编码已存在。';return}
-      if(!nvrId){error.textContent='请选择所属NVR。';return}
-      if(!area){error.textContent='请选择监控区域。';return}
-      const isEdit=Boolean(draft.originalId);
-      const channel=isEdit&&draft.nvrId===nvrId?draft.channel:nextChannel(nvrId);
-      const {originalId,...record}=draft;
-      record.id=id;record.name=name;record.nvrId=nvrId;record.area=area;record.channel=channel;
-      record.vendor=$('f-vendor').value;record.status=draft.status||'离线';
-      record.protocol='GB/T 28181';record.storage='NVR本地存储';record.remark=$('f-remark').value.trim();
-      record.plant=currentPlant;record.creator=record.creator||currentUser;record.created=record.created||now();record.updated=now();
-      const index=points.findIndex(p=>p.plant===currentPlant&&p.id===originalId);
-      if(index>=0)points[index]=record;else points.push(record);
-      treeQuery='';$('treeSearch').value='';
-      selectedNvr=nvrId;selectedPoint='';selected.clear();page=1;showList();toast('保存成功');
+      if(gb&&!/^\d{20}$/.test(gb)){error.textContent='国标设备须为20位数字编码。';return}
+      if(gb&&records.some(r=>r.plant===currentPlant&&r.gb===gb&&r.id!==draft.id)){error.textContent='国标设备已存在。';return}
+      if(parentId&&(parentId===draft.id||descendants(draft.id).has(parentId))){error.textContent='上级监测点不能选择自身或下级。';return}
+      const isEdit=Boolean(draft.id);
+      const record={...draft,id:draft.id||nextRecordId(),parentId,name,gb,password,remark:$('f-remark').value.trim(),plant:currentPlant,creator:draft.creator||currentUser,created:draft.created||now()};
+      const index=records.findIndex(r=>r.plant===currentPlant&&r.id===draft.id);
+      if(index>=0)records[index]=record;else records.push(record);
+      if(record.parentId){collapsed.delete(record.parentId);selected.delete(record.parentId)}
+      if(!isEdit&&!record.parentId)page=1;
+      showList();
     }
-    function viewRow(p){
-      if(!p)return;
-      const n=nvrById(p.nvrId);
+    function viewRow(r){
+      if(!r)return;
+      const parent=r.parentId?recById(r.parentId):null;
       stage('视频监测点详情',[button('返回列表',showList)]);
       $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
-        ${field('监测点名称',esc(p.name))}
-        ${field('国标编码',`<span class="code">${esc(p.id)}</span>`)}
-        ${field('所属NVR',esc(n?n.name:'—'))}
-        ${field('所属工厂',esc(p.plant))}
-        ${field('NVR状态',n?`<span class="status ${n.status==='在线'?'ok':'off'}"><span class="dot${n.status==='在线'?'':' off'}"></span>${n.status}</span>`:'—')}
-        ${field('监控区域',esc(p.area))}
-        ${field('设备厂商',esc(p.vendor||'—'))}
-        ${field('接入协议',esc(p.protocol||'GB/T 28181'))}
-        ${field('存储方式',esc(p.storage||'NVR本地存储')+'（平台不存储视频）')}
-        ${field('在线状态',`<span class="status ${p.status==='在线'?'ok':'off'}"><span class="dot${p.status==='在线'?'':' off'}"></span>${p.status}</span>`)}
-        ${field('更新时间',esc(p.updated||'—'))}
-        ${field('创建人',esc(p.creator))}
-        ${field('创建时间',esc(p.created))}
-        ${field('备注',esc(p.remark||'—'))}
+        ${field('上级',parent?esc(parent.name):'—')}
+        ${field('监测点名称',esc(r.name))}
+        ${field('国标设备',r.gb?`<span class="code">${esc(r.gb)}</span>`:'—')}
+        ${field('接入密码',esc(r.password||'—'))}
+        ${field('所属工厂',esc(r.plant))}
+        ${field('创建人',esc(r.creator))}
+        ${field('创建时间',esc(r.created))}
+        ${field('备注',esc(r.remark||'—'))}
       </div>`;
     }
 
-    function openNvr(n){
-      nvrDraft=n?{...n}:{id:'',gb:'',name:'',location:'',status:'离线',ip:'',port:'5060',protocol:'GB/T 28181',plant:currentPlant,creator:currentUser,created:'',remark:''};
-      $('nvrTitle').textContent=n?'编辑NVR':'新增NVR';
-      const count=n?plantPoints().filter(p=>p.nvrId===n.id).length:0;
-      $('nvrFields').innerHTML=`
-        <label class="modal-field"><span>NVR名称<span class="required">*</span></span><input class="control" id="m-name" value="${esc(nvrDraft.name)}"></label>
-        <label class="modal-field"><span>国标编码<span class="required">*</span></span><input class="control" id="m-gb" value="${esc(nvrDraft.gb)}" placeholder="请输入"></label>
-        <label class="modal-field"><span>安装位置<span class="required">*</span></span><input class="control" id="m-location" value="${esc(nvrDraft.location)}" placeholder="请输入"></label>
-        <label class="modal-field"><span>所属工厂</span><input class="control readonly" id="m-plant" value="${esc(nvrDraft.plant)}" readonly></label>
-        <label class="modal-field"><span>设备IP<span class="required">*</span></span><input class="control" id="m-ip" value="${esc(nvrDraft.ip)}" placeholder="请输入"></label>
-        <label class="modal-field"><span>端口<span class="required">*</span></span><input class="control" id="m-port" value="${esc(nvrDraft.port)}"></label>
-        <label class="modal-field"><span>接入协议</span><input class="control readonly" id="m-protocol" value="GB/T 28181" readonly></label>
-        <label class="modal-field"><span>存储方式</span><input class="control readonly" id="m-storage" value="NVR本地存储" readonly></label>
-        <label class="modal-field"><span>通道数</span><input class="control readonly" id="m-count" value="${count}" readonly></label>
-        <label class="modal-field"><span>在线状态</span><input class="control readonly" id="m-status" value="${esc(nvrDraft.status)}" readonly></label>
-        <label class="modal-field"><span>创建人</span><input class="control readonly" id="m-creator" value="${esc(nvrDraft.creator)}" readonly></label>
-        <label class="modal-field"><span>创建时间</span><input class="control readonly" id="m-created" value="${esc(nvrDraft.created||'—')}" readonly></label>
-        <label class="modal-field"><span>备注</span><input class="control" id="m-remark" value="${esc(nvrDraft.remark)}"></label>`;
-      $('nvrError').textContent='';
-      $('nvrDelete').hidden=!n;
-      $('nvrModal').hidden=false;
-      setTimeout(()=>$('m-name').focus(),0);
-    }
-    function closeNvr(){$('nvrModal').hidden=true;nvrDraft=null}
-    function nextNvrId(){
-      const prefix=PLANT_CODES[currentPlant];let n=1;
-      while(nvrs.some(x=>x.id===`NVR-${prefix}-${String(n).padStart(3,'0')}`))n++;
-      return `NVR-${prefix}-${String(n).padStart(3,'0')}`;
-    }
-    function saveNvr(){
-      const name=$('m-name').value.trim(),gb=$('m-gb').value.trim(),location=$('m-location').value.trim();
-      const ip=$('m-ip').value.trim(),port=$('m-port').value.trim(),error=$('nvrError');
-      if(!name){error.textContent='请输入NVR名称。';return}
-      if(!/^\d{20}$/.test(gb)){error.textContent='请输入20位数字国标编码。';return}
-      if(nvrs.some(n=>n.plant===currentPlant&&n.gb===gb&&n.id!==nvrDraft.id)){error.textContent='国标编码已存在。';return}
-      if(!location){error.textContent='请输入安装位置。';return}
-      if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){error.textContent='请输入有效的设备IP。';return}
-      if(!/^\d{1,5}$/.test(port)||+port<1||+port>65535){error.textContent='请输入1-65535之间的端口。';return}
-      const record={...nvrDraft,id:nvrDraft.id||nextNvrId(),name,gb,location,ip,port,protocol:'GB/T 28181',plant:currentPlant,creator:nvrDraft.creator||currentUser,created:nvrDraft.created||now(),remark:$('m-remark').value.trim()};
-      if(nvrDraft.id){const index=nvrs.findIndex(n=>n.plant===currentPlant&&n.id===nvrDraft.id);if(index>=0)nvrs[index]=record}else nvrs.push(record);
-      treeQuery='';$('treeSearch').value='';
-      selectedNvr=record.id;selectedPoint='';selected.clear();page=1;closeNvr();renderTree();renderList();toast('保存成功');
-    }
-    function deleteNvr(){
-      const count=plantPoints().filter(p=>p.nvrId===nvrDraft.id).length;
-      if(count){toast(`该NVR下存在 ${count} 个监测点，无法删除。`);return}
-      nvrs=nvrs.filter(n=>!(n.plant===currentPlant&&n.id===nvrDraft.id));
-      if(selectedNvr===nvrDraft.id)selectedNvr='';
-      closeNvr();renderTree();renderList();
-    }
-
-    $('search').onclick=()=>{query={kw:$('q-kw').value.trim(),nvr:$('q-nvr').value.trim(),area:$('q-area').value,status:$('q-status').value};page=1;selected.clear();renderList()};
-    $('reset').onclick=()=>{document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');query={kw:'',nvr:'',area:'',status:''};page=1;selected.clear();renderList()};
-    $('treeSearch').oninput=e=>{treeQuery=e.target.value.trim();page=1;renderTree();renderList()};
-    $('addNvr').onclick=()=>openNvr(null);
-    $('nvrClose').onclick=closeNvr;
-    $('nvrCancel').onclick=closeNvr;
-    $('nvrSave').onclick=saveNvr;
-    $('nvrDelete').onclick=deleteNvr;
-    $('nvrModal').onclick=e=>{if(e.target===$('nvrModal'))closeNvr()};
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('nvrModal').hidden)closeNvr()});
-
-    $('q-area').innerHTML='<option value="">全部</option>'+AREAS.map(a=>`<option>${a}</option>`).join('');
+    $('search').onclick=()=>{query={name:$('q-name').value.trim(),gb:$('q-gb').value.trim()};page=1;selected.clear();collapsed.clear();renderList()};
+    $('reset').onclick=()=>{document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');query={name:'',gb:''};page=1;selected.clear();collapsed.clear();renderList()};
 
     window.addEventListener('message',event=>{
       const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
       if(!plant||typeof plant!=='string'||plant===currentPlant)return;
       const wasForm=!$('form').hidden;
-      currentPlant=plant;selectedNvr='';selectedPoint='';treeQuery='';$('treeSearch').value='';
-      query={kw:'',nvr:'',area:'',status:''};$('q-kw').value='';$('q-nvr').value='';$('q-area').value='';$('q-status').value='';
-      selected.clear();collapsed.clear();page=1;closeNvr();showList();
+      currentPlant=plant;
+      query={name:'',gb:''};$('q-name').value='';$('q-gb').value='';
+      selected.clear();collapsed.clear();page=1;showList();
       if(wasForm)toast('已切换工厂，未保存内容已取消');
     });
 

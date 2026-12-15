@@ -3,11 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-store">
   <title>实时告警</title>
   <!-- 2026-12-12：依据用户提供的“告警中心”功能行截图及告警规则原型生成实时告警原型；当前无对应页面蓝图，按 rules/prototype.md 第1节轻量模式制作草稿。
-       用户要求：告警分类分级与列表查询；确认/认领/派发告警；关联监测趋势和设备信息；转为事件或工单并跟踪处理状态。
-       页面口径：实时告警仅展示未完成处置的告警（待确认／待处置／处理中）；确认前须核对告警时间、点位与严重程度；关闭告警须在详情中填写处理结果并确认，避免仅在列表中关闭提醒。
-       演示假设（待确认）：状态流转、派发对象、事件与工单编号规则、趋势数据、设备信息及样例告警均为虚构演示数据；告警规则引用告警规则原型的演示规则；页面不触发真实告警、不连接生产系统。
+       用户要求：告警分类分级与列表查询；关联监测趋势和设备信息；转为事件或工单并跟踪处理状态。
+       2026-12-14用户确认：移除认领、派发操作；转运营事件／工单已覆盖转交班组或主管的需求，接收对象随事件／工单确定。
+       2026-12-14用户要求：列表字段为告警编号（冻结，编号规则 GJ + 年月日 YYMMDD + 3位流水号）、告警时间、告警规则、工艺单元、监测参数、告警类型、告警级别、处理状态、关联单据；查询条件为告警时间、告警规则、告警类型、告警级别、处理状态、关联单据（输入）；点击告警编号进入详情页，不使用抽屉。
+       2026-12-14用户要求：详情页不需要“关联设备”“处置信息”，详情字段按列表字段对齐，仅保留告警信息与趋势。
+       2026-12-14用户要求：详情“关联单据”后增加处理人／班组、处理完成时间、触发条件、处理结果；列表不展示这4个字段；触发条件与处理结果各占整行。
+       2026-12-14用户要求：详情的“处理人”改为“处理人／班组”；告警规则前增加“规则编码”；去除处置记录；告警规则涉及多个监测参数时，趋势按参数分别展示。
+       2026-12-14用户要求：详情不展示所属水厂、趋势区间与采样说明；趋势默认展示告警区间前后各10分钟数据。
+       2026-12-14：趋势图标识恢复时间节点（绿色虚线与恢复时点，图例同步说明）。
+       2026-12-14用户要求：实时告警列表增加导出，按当前查询结果导出列表字段。
+       2026-12-14用户要求：告警时间默认不设值，默认展示未消除（未处置完成）的告警。
+       2026-12-14用户要求：进入实时告警即显示“导出”按钮。
+       2026-12-14用户要求：处理状态仅有“待处理”“处理中”；去除确认告警功能。
+       2026-12-14用户要求：详情操作仅保留“消除告警”“跟踪处理”；消除告警弹窗填写处理结果，记录恢复时间并同步处理状态、处理人／班组、处理完成时间；跟踪处理弹窗可转运营事件或工单，条件恢复正常时系统自动消除告警并记录恢复时间。
+       2026-12-14用户要求：消除告警弹窗输入处理结果；跟踪处理“接收对象”改为“处理人／班组”；两个弹窗不再展示告警信息；消除告警与跟踪处理互斥，选择任一后不再显示操作按钮。
+       2026-12-14用户要求：详情告警级别后增加“处理方式”（人为消除／自动消除／跟踪事件／跟踪工单）；消除告警记为人为消除并同步处理状态、处理人／班组、处理完成时间、处理结果；跟踪处理记录处理状态、关联单据、处理人／班组，并与历史告警同步。
+       2026-12-14用户要求：历史告警可存在“处理中”状态（告警已恢复、单据仍在处理）；实时告警仅展示未恢复（未消除）的告警。
+       2026-12-14：趋势范围改为触发前10分钟至恢复后10分钟（不足10分钟按实际数据），长跨度横轴显示日期。
+       2026-12-14用户要求：处理状态统一更名为待处理、处理中、已处理；实时告警处理状态仅待处理、处理中。
+       2026-12-14：处理中的告警必须关联事件或工单，样例已补齐关联单据。
+       2026-12-14用户要求：实时告警去除“消除告警”；详情告警级别后增加最新告警时间、告警次数。
+       2026-12-14用户要求：处理人／班组显示具体人员姓名，按接收班组映射演示人员。
+       2026-12-15用户要求：字段“处理人／班组”改为“处理人”。
+       2026-12-15用户要求：跟踪处理弹窗处理人选项改为具体人员姓名。
+       2026-12-15用户要求：查询条件“告警名称”改为“告警规则”。
+       2026-12-14用户要求：实时告警增加两条样例数据（一条待处理、一条处理中并关联事件）。
+       2026-12-14用户要求：实时告警补充三条待处理样例数据。
+       2026-12-14用户要求：列表与详情的“关联事件”“关联工单”合并为“关联单据”，显示事件／工单编号；查询条件“关联单据”为文本输入，按事件或工单编号模糊匹配。
+       2026-12-14用户要求：字段“关联处置”改名为“关联单据”，实时告警、历史告警同步。
+       2026-12-14用户要求：补充关联工单的样例数据（江陵污水厂 GJ261212032、034、035 分别关联 GD-JL-20261212-003/004/005）。
+       2026-12-14用户要求：增加实时告警样例（江陵污水厂 2026-12-14 共 8 条，其中 6 条待处理、2 条处理中分别关联工单与事件）。
+       页面口径：实时告警展示尚未恢复的告警；告警仅可通过跟踪处理转事件／工单，条件恢复后由系统自动消除并转入历史告警。
+       演示假设（待确认）：状态流转、事件与工单编号规则、趋势数据、设备信息及样例告警均为虚构演示数据；告警规则引用告警规则原型的演示规则；页面不触发真实告警、不连接生产系统。
        告警恢复沿用告警规则原型口径：条件不再满足后自动恢复；恢复状态仅作展示，不作为处置完成依据。 -->
   <link rel="stylesheet" href="../../assets/components/tokens.css">
   <link rel="stylesheet" href="../../assets/components/components.css">
@@ -16,9 +46,7 @@
     .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
     .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
     .page-head h1{margin:0;font-size:20px;line-height:1.5}
-    .head-meta{display:flex;align-items:center;gap:12px;min-width:0}
-    .updated{color:var(--gray-l);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
-    .actions{display:flex;gap:10px;flex:none}
+    .actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none;flex-wrap:wrap}
     .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-weight:400;white-space:nowrap}
     .btn:hover{border-color:var(--teal);color:var(--teal)}
     .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
@@ -33,16 +61,16 @@
     .range{display:flex;align-items:center;gap:6px;min-width:0}
     .range input{flex:1 1 0;width:0;min-width:0}
     .range span{color:var(--gray-l);flex:none}
-    .query-ops{display:flex;justify-content:flex-end;gap:8px;min-width:0}
+    .query-ops{display:flex;justify-content:flex-end;gap:8px;min-width:0;grid-column:1/-1}
     .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
     .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px;scrollbar-width:thin}
     table{width:100%;border-collapse:collapse;white-space:nowrap}
     th,td{height:44px;padding:8px 10px;text-align:left;border-bottom:1px solid var(--line-soft)}
     th{position:sticky;top:0;z-index:4;background:var(--bg-soft);color:var(--gray);font-weight:600}
     tbody tr:hover{background:var(--table-row-hover)}
-    td.ops,th.ops{position:sticky;right:0;z-index:3;background:var(--panel-bg)}
-    th.ops{z-index:5;background:var(--bg-soft)}
-    tbody tr:hover td.ops{background:var(--table-sticky-hover)}
+    th:first-child,td:first-child{position:sticky;left:0;z-index:3;background:var(--panel-bg)}
+    th:first-child{z-index:6;background:var(--bg-soft)}
+    tbody tr:hover td:first-child{background:var(--table-sticky-hover)}
     .tag{display:inline-block;padding:3px 8px;border-radius:3px;line-height:1.5;white-space:nowrap}
     .tag.type{background:var(--bg-soft);color:var(--navy-2)}
     .tag.soft{background:var(--bg-soft);color:var(--gray)}
@@ -65,52 +93,25 @@
     .pager .total{margin-right:auto}
     .pager select{width:100px;height:30px;padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--gray);font-size:12px}
     .pager .btn{height:30px;padding:0 10px;font-size:12px}
-    .drawer-mask{position:fixed;inset:0;z-index:40;display:flex;justify-content:flex-end;background:var(--mask)}
-    .drawer{width:min(1120px,calc(100vw - 32px));height:100%;min-width:0;display:flex;flex-direction:column;background:var(--bg-page);box-shadow:var(--sh-pop)}
-    .drawer-head{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:16px 20px;border-bottom:1px solid var(--line-soft);background:var(--panel-bg)}
-    .dh-main{min-width:0}
-    .dh-line{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-    .dh-line h2{margin:0;font-size:18px;line-height:1.5}
-    .dh-code{color:var(--gray);font-size:12px;font-family:var(--font-num)}
-    .dh-tags{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
     .icon-btn{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:4px;background:none;color:var(--gray);font-size:22px;line-height:1;flex:none}
     .icon-btn:hover{background:var(--bg-soft);color:var(--teal)}
-    .drawer-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:16px 20px 20px;scrollbar-width:thin}
+    .detail-view{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:16px;padding-bottom:4px;scrollbar-width:thin}
     .d-panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px;padding:16px 18px}
     .panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
     .panel-head h3{margin:0;font-size:15px;line-height:1.5}
-    .panel-note{color:var(--gray-l);font-size:12px;text-align:right;line-height:1.6}
     .d-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
     .d-field{display:grid;grid-template-columns:104px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
     .d-field label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
     .d-field .value{display:flex;align-items:center;flex-wrap:wrap;min-width:0;padding:6px 10px;background:var(--panel-bg);overflow-wrap:anywhere}
     .d-field.wide{grid-column:1/-1}
-    .d-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-    .kv{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-bottom:1px dashed var(--line-soft);line-height:1.6}
-    .kv:last-child{border-bottom:0}
-    .kv span{color:var(--gray-l)}
-    .kv strong,.kv div{font-weight:400;min-width:0;overflow-wrap:anywhere}
     .chart-box svg{display:block;width:100%;height:auto}
     .chart-legend{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:10px;color:var(--gray);font-size:12px}
     .chart-legend i{display:inline-block;width:20px;height:0;margin-right:6px;vertical-align:middle}
     .chart-legend .line i{border-top:2px solid var(--teal-web)}
     .chart-legend .dash i{border-top:2px dashed var(--err)}
     .chart-legend .mark i{width:9px;height:9px;border-radius:50%;background:var(--err);border:0}
+    .chart-legend .recover i{width:9px;height:9px;border-radius:50%;background:var(--ok);border:0}
     .chart-legend .band i{height:9px;border-radius:2px;background:var(--teal-l)}
-    .timeline{list-style:none;margin:0;padding:0}
-    .timeline li{position:relative;padding:0 0 18px 26px}
-    .timeline li:before{content:"";position:absolute;left:6px;top:7px;bottom:-5px;width:1px;background:var(--line)}
-    .timeline li:last-child{padding-bottom:0}
-    .timeline li:last-child:before{display:none}
-    .tl-dot{position:absolute;left:0;top:4px;width:13px;height:13px;border-radius:50%;border:2px solid var(--steel);background:var(--panel-bg)}
-    .timeline li.current .tl-dot{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-l)}
-    .tl-title{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}
-    .tl-title strong{font-size:13px;font-weight:600}
-    .tl-title time{color:var(--gray-l);font-size:12px;font-variant-numeric:tabular-nums}
-    .timeline p{margin:5px 0 0;color:var(--gray);line-height:1.7;overflow-wrap:anywhere}
-    .drawer-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 20px;border-top:1px solid var(--line-soft);background:var(--panel-bg)}
-    .foot-note{max-width:460px;color:var(--gray);font-size:12px;line-height:1.6}
-    .foot-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
     .modal-mask{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:var(--mask);padding:16px}
     .modal{width:min(650px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
     .modal-head{display:flex;align-items:center;justify-content:space-between;padding:15px 20px;border-bottom:1px solid var(--line-soft)}
@@ -131,32 +132,28 @@
     .required{color:var(--err);margin-right:3px}
     .error{min-height:20px;margin:10px 0 0;color:var(--err);line-height:1.6}
     .error:empty{display:none}
-    .toast{position:fixed;left:50%;top:50%;z-index:90;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink);text-align:center;line-height:1.6}
     [hidden]{display:none!important}
-    @media(max-width:1100px){.drawer{width:100vw}.d-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query label.span2{grid-column:1/-1}.query-ops{grid-column:1/-1;justify-content:flex-end}.d-cols{grid-template-columns:1fr}}
-    @media(max-width:760px){.page{padding:14px}.page-head{align-items:flex-start}.head-meta{align-items:flex-end;flex-direction:column;gap:4px}.drawer-body{padding:12px}.drawer-head{padding:12px 14px}.drawer-foot{padding:10px 14px;flex-direction:column;align-items:stretch}.foot-note{max-width:none}.foot-actions{justify-content:flex-end}.d-grid{grid-template-columns:1fr}.d-field.wide{grid-column:auto}.mini-grid{grid-template-columns:1fr}}
-    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query label.span2{grid-column:auto}.query-ops{grid-column:auto;justify-content:flex-start}.page-head{flex-direction:column;gap:10px}.actions{flex-wrap:wrap}.pager{gap:8px}.pager .total{flex-basis:100%}.m-field{grid-template-columns:1fr}.m-field>span{padding-top:0}.modal-mask{padding:0}.modal{width:100%;max-height:100vh;border-radius:0}.mini-grid{grid-template-columns:1fr}.d-cols{gap:12px}}
+    @media(max-width:1100px){.d-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query label.span2{grid-column:1/-1}}
+    @media(max-width:760px){.page{padding:14px}.page-head{align-items:flex-start}.d-grid{grid-template-columns:1fr}.mini-grid{grid-template-columns:1fr}}
+    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query label.span2{grid-column:auto}.query-ops{grid-column:auto;justify-content:flex-start}.page-head{flex-direction:column;gap:10px}.pager{gap:8px}.pager .total{flex-basis:100%}.m-field{grid-template-columns:1fr}.m-field>span{padding-top:0}.modal-mask{padding:0}.modal{width:100%;max-height:100vh;border-radius:0}.mini-grid{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
   <main class="page" data-scene="water-operations">
     <header class="page-head">
-      <div class="head-meta">
-        <h1>实时告警</h1>
-        <span class="updated">数据更新于 <time id="updated"></time></span>
-      </div>
-      <div class="actions"><button class="btn" id="refresh" type="button">刷新</button></div>
+      <h1 id="title">实时告警</h1>
+      <div class="actions" id="actions"></div>
     </header>
     <section class="panel query" id="query">
       <label class="span2">告警时间
-        <span class="range"><input class="control" type="datetime-local" step="1" id="q-start" value="2026-12-12T00:00:00" aria-label="告警开始时间"><span>至</span><input class="control" type="datetime-local" step="1" id="q-end" value="2026-12-12T23:59:59" aria-label="告警结束时间"></span>
+        <span class="range"><input class="control" type="datetime-local" step="1" id="q-start" aria-label="告警开始时间"><span>至</span><input class="control" type="datetime-local" step="1" id="q-end" aria-label="告警结束时间"></span>
       </label>
+      <label>告警规则<input class="control" id="q-name" placeholder="请输入"></label>
       <label>告警类型<select class="control" id="q-type"><option value="">全部</option><option>设备</option><option>工艺</option><option>水质</option><option>仪表与数据</option><option>安全环保</option><option>能耗物耗</option></select></label>
       <label>告警级别<select class="control" id="q-level"><option value="">全部</option><option>低</option><option>中</option><option>高</option><option>紧急</option></select></label>
-      <label>处理状态<select class="control" id="q-status"><option value="">全部</option><option>待确认</option><option>待处置</option><option>处理中</option></select></label>
-      <label>恢复状态<select class="control" id="q-recovery"><option value="">全部</option><option>未恢复</option><option>已恢复</option></select></label>
-      <label>告警对象<input class="control" id="q-kw" placeholder="请输入"></label>
+      <label>处理状态<select class="control" id="q-status"><option value="">全部</option><option>待处理</option><option>处理中</option></select></label>
+      <label>关联单据<input class="control" id="q-linked" placeholder="请输入"></label>
       <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
     </section>
     <section class="panel list" id="list">
@@ -168,24 +165,8 @@
       </div>
       <footer class="pager" id="pager"></footer>
     </section>
+    <section class="detail-view" id="detail" hidden></section>
   </main>
-
-  <div class="drawer-mask" id="drawerMask" hidden>
-    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
-      <header class="drawer-head">
-        <div class="dh-main">
-          <div class="dh-line"><h2 id="drawerTitle">告警详情</h2><span class="dh-code" id="drawerCode"></span></div>
-          <div class="dh-tags" id="drawerTags"></div>
-        </div>
-        <button class="icon-btn" id="drawerClose" type="button" aria-label="关闭告警详情" title="关闭">×</button>
-      </header>
-      <div class="drawer-body" id="drawerBody"></div>
-      <footer class="drawer-foot">
-        <div class="foot-note" id="footNote"></div>
-        <div class="foot-actions" id="drawerActions"></div>
-      </footer>
-    </aside>
-  </div>
 
   <div class="modal-mask" id="modalMask" hidden>
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -195,7 +176,6 @@
     </section>
   </div>
 
-  <div class="toast" id="toast" hidden></div>
   <script>
     'use strict';
     const $=id=>document.getElementById(id);
@@ -204,47 +184,40 @@
     const pad=(n,w=2)=>String(n).padStart(w,'0');
     function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
     const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'值班员'}catch(e){return '值班员'}})();
+    const ACTION_KEY='waterplant.alarmActions';
+    if(sessionStorage.getItem(ACTION_KEY+':v')!=='2'){sessionStorage.removeItem(ACTION_KEY);sessionStorage.setItem(ACTION_KEY+':v','2')}
+    const LEGACY_STATUS={'待处置':'待处理','处置中':'处理中','已处置':'已处理'};
+    function normalizeStatus(s){return LEGACY_STATUS[s]||s}
+    function readActions(){try{const v=JSON.parse(sessionStorage.getItem(ACTION_KEY)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+    function saveAction(a){try{const list=readActions(),i=list.findIndex(x=>x.id===a.id&&x.plant===a.plant);const rec=Object.assign({},a);if(i>=0)list[i]=rec;else list.push(rec);sessionStorage.setItem(ACTION_KEY,JSON.stringify(list))}catch(e){}}
+    function applyActions(){const list=readActions();alarms.forEach(a=>{const rec=list.find(x=>x.id===a.id&&x.plant===a.plant);if(rec){if(rec.status)rec.status=normalizeStatus(rec.status);if(rec.eventNo||rec.workOrderNo)rec.handler=ownerName(rec.assignee,rec.handler);Object.assign(a,rec)}})}
     const PLANTS=['江陵污水厂','安溪污水厂','稀金污水厂','青浦污水厂','沙河污水厂'];
     const PLANT_CODE={'江陵污水厂':'JL','安溪污水厂':'AX','稀金污水厂':'XJ','青浦污水厂':'QP','沙河污水厂':'SH'};
+    const OWNER_PERSON={'运行一班':'王建军','运行二班':'陈志强','运行三班':'李海峰','工艺主管':'周晓峰','污泥班组':'赵丽娟'};
+    function ownerName(team,handler){if(handler&&!OWNER_PERSON[handler]&&handler!==team)return handler;return OWNER_PERSON[team]||OWNER_PERSON[handler]||handler||team||''}
     let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
     if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
     const TYPE_OPTIONS=['设备','工艺','水质','仪表与数据','安全环保','能耗物耗'];
     const LEVEL_OPTIONS=['低','中','高','紧急'];
-    const STATUS_OPTIONS=['待确认','待处置','处理中'];
-    let query={start:'2026-12-12T00:00:00',end:'2026-12-12T23:59:59',type:'',level:'',status:'',recovery:'',kw:''};
-    let page=1,size=5,openId=null,lastFocus=null;
+    const STATUS_OPTIONS=['待处理','处理中'];
+    let query={start:'',end:'',name:'',type:'',level:'',status:'',linked:''};
+    let page=1,size=5;
 
     function ts(v){if(!v)return null;const d=new Date(String(v).replace(' ','T'));return isNaN(d.getTime())?null:d.getTime()}
     function fmtHM(v){const d=new Date(v);return pad(d.getHours())+':'+pad(d.getMinutes())}
     function typeTag(type){return `<span class="tag type">${esc(type)}</span>`}
     function levelTag(level){const n={'低':1,'中':2,'高':3,'紧急':4}[level]||2;return `<span class="tag lv-${n}">${esc(level)}</span>`}
-    function statusTag(status){const cls={'待确认':'wait','待处置':'todo','处理中':'doing','已处置':'done'}[status]||'todo';return `<span class="status ${cls}">${esc(status)}</span>`}
-    function recoveryTag(recovery){return `<span class="rev ${recovery==='未恢复'?'no':'yes'}">${esc(recovery)}</span>`}
-    function relatedTags(a){
-      const tags=[];
-      if(a.eventNo)tags.push(`<span class="tag soft">事件 ${esc(a.eventNo)}</span>`);
-      if(a.workOrderNo)tags.push(`<span class="tag soft">工单 ${esc(a.workOrderNo)}</span>`);
-      return tags.length?tags.join(' '):'—';
+    function statusTag(status){const cls={'待处理':'todo','处理中':'doing','已处理':'done'}[status]||'todo';return `<span class="status ${cls}">${esc(status)}</span>`}
+    function linkedText(a){return esc(linkedPlain(a))}
+    function linkedPlain(a){
+      const parts=[];
+      if(a.eventNo)parts.push('事件 '+a.eventNo);
+      if(a.workOrderNo)parts.push('工单 '+a.workOrderNo);
+      return parts.length?parts.join('；'):'—';
     }
-    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
     function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
     function alarmById(id){return alarms.find(a=>a.id===id&&a.plant===currentPlant)}
-    const DEVICE_TPL={
-      '进水COD':{name:'进水在线COD分析仪',code:'YB-{p}-011',type:'水质在线仪表',location:'粗格栅及提升泵房进水渠'},
-      '进水瞬时流量':{name:'进水电磁流量计',code:'YB-{p}-012',type:'流量仪表',location:'粗格栅及提升泵房进水渠'},
-      '好氧池溶解氧':{name:'好氧池在线溶解氧仪',code:'YB-{p}-021',type:'水质在线仪表',location:'好氧池曝气区'},
-      '好氧池污泥浓度':{name:'好氧池在线污泥浓度计',code:'YB-{p}-022',type:'水质在线仪表',location:'好氧池回流区'},
-      '出水COD':{name:'出水在线监测仪',code:'YB-{p}-031',type:'水质在线仪表',location:'消毒接触池出水渠'},
-      '出水氨氮':{name:'出水在线监测仪',code:'YB-{p}-031',type:'水质在线仪表',location:'消毒接触池出水渠'},
-      'PAC投加流量':{name:'PAC加药泵',code:'SB-{p}-041',type:'加药设备',location:'加药间1#加药区'},
-      '泥饼含水率':{name:'1#板框压滤机',code:'SB-{p}-051',type:'脱水设备',location:'污泥脱水机房'}
-    };
-    function deviceFor(a){
-      const key=Object.keys(DEVICE_TPL).find(k=>a.param.includes(k));
-      const t=key?DEVICE_TPL[key]:{name:'在线监测设备',code:'YB-{p}-000',type:'在线仪表',location:a.unit};
-      return Object.assign({},t,{code:t.code.replace('{p}',PLANT_CODE[a.plant]||'P'),state:'运行',lastCheck:'2026-12-12 08:00'});
-    }
-    // 规则口径引用告警规则原型中的演示规则；条件文本、趋势方向、窗口及阈值仅用于本页演示。
+            // 规则口径引用告警规则原型中的演示规则；条件文本、趋势方向、窗口及阈值仅用于本页演示。
     const RULES={
       'GZ-JL-001':{name:'出水COD超标告警',type:'水质',level:'高',trigger:'阈值类',unit:'消毒接触池',param:'出水COD',cond:'出水COD 高于 50 mg/L，持续 10 分钟',dir:'high',threshold:50,measure:'mg/L',base:37,peak:56,decimals:1,noise:2.2,window:10,windowLabel:'持续 10 分钟'},
       'GZ-JL-002':{name:'出水氨氮超标告警',type:'水质',level:'高',trigger:'阈值类',unit:'消毒接触池',param:'出水氨氮',cond:'出水氨氮 高于 5 mg/L，持续 10 分钟',dir:'high',threshold:5,measure:'mg/L',base:3.2,peak:6.2,decimals:1,noise:.25,window:10,windowLabel:'持续 10 分钟'},
@@ -268,6 +241,18 @@
       'GZ-SH-001':{name:'进水COD突升预警',type:'水质',level:'中',trigger:'趋势类',unit:'粗格栅及提升泵房',param:'进水COD',cond:'进水COD 持续上升，30 分钟升幅 ≥ 80 mg/L',dir:'high',measure:'mg/L',base:410,peak:510,decimals:0,noise:8,window:30,windowLabel:'趋势窗口 30 分钟'}
     };
     function ruleOf(a){return RULES[a.ruleId]}
+    // 多参数趋势的演示数据口径：各参数独立单位与量程，仅用于本页演示。
+    const PARAM_SPEC={
+      '进水COD':{measure:'mg/L',base:460,peak:640,decimals:0,noise:12},
+      '进水瞬时流量':{measure:'m³/h',base:980,peak:1300,decimals:0,noise:26},
+      '好氧池溶解氧':{measure:'mg/L',base:3,peak:.92,decimals:2,noise:.07},
+      '好氧池污泥浓度':{measure:'mg/L',base:3800,peak:4600,decimals:0,noise:60},
+      '出水COD':{measure:'mg/L',base:38,peak:55,decimals:1,noise:1.8},
+      '出水氨氮':{measure:'mg/L',base:3.2,peak:6.2,decimals:1,noise:.25},
+      'PAC投加流量':{measure:'L/h',base:26,peak:12.4,decimals:1,noise:1.1},
+      '泥饼含水率':{measure:'%',base:76,peak:84,decimals:1,noise:1.1}
+    };
+    // 告警编号规则：GJ + 年月日(YYMMDD) + 3位流水号，如 GJ261214001。
     // 样例告警为虚构演示数据，编码、时间、触发值、处理人和处理过程不代表现场真实告警。
     const alarms=[];
     function makeAlarm(o){
@@ -275,147 +260,164 @@
       return {
         id:o.id,plant:o.plant,ruleId:o.ruleId,ruleName:r.name,type:o.type||r.type,level:o.level||r.level,
         trigger:r.trigger,unit:o.unit||r.unit,param:o.param||r.param,value:o.value,time:o.time,
-        recovery:o.recovery||'未恢复',status:o.status||'待确认',assignee:o.assignee||'',
+        recovery:o.recovery||'未恢复',status:o.status||'待处理',assignee:o.assignee||'',
         confirmedAt:o.confirmedAt||'',confirmedBy:o.confirmedBy||'',confirmRemark:o.confirmRemark||'',
-        assignedAt:o.assignedAt||'',assignRemark:o.assignRemark||'',
         recoveredAt:o.recoveredAt||'',eventNo:o.eventNo||'',eventAt:o.eventAt||'',eventTitle:o.eventTitle||'',
         workOrderNo:o.workOrderNo||'',workOrderAt:o.workOrderAt||'',workOrderTitle:o.workOrderTitle||'',
-        peak:o.peak??r.peak,base:o.base??r.base,result:o.result||'',closedAt:o.closedAt||'',handler:o.handler||''
+        peak:o.peak??r.peak,base:o.base??r.base,result:o.result||'',closedAt:o.closedAt||'',handler:(o.eventNo||o.workOrderNo)?ownerName(o.assignee,o.handler):(o.handler||''),
+        method:o.method||(o.eventNo?'跟踪事件':o.workOrderNo?'跟踪工单':''),
+        repeatCount:o.repeatCount||1,lastTriggerAt:o.lastTriggerAt||o.time
       };
     }
     function add(o){alarms.push(makeAlarm(o))}
 
-    add({id:'GJ-JL-20261212-0001',plant:'江陵污水厂',ruleId:'GZ-JL-006',time:'2026-12-12 01:42:06',value:'好氧池溶解氧 0.92 mg/L（任一满足）',peak:.92,recovery:'已恢复',recoveredAt:'2026-12-12 01:47:30',status:'待处置',confirmedAt:'2026-12-12 01:50:12',confirmedBy:'值班员',confirmRemark:'已核对告警信息。'});
-    add({id:'GJ-JL-20261212-0002',plant:'江陵污水厂',ruleId:'GZ-JL-004',time:'2026-12-12 02:18:44',value:'20分钟降幅 1.2 mg/L',peak:1.3,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 02:26:08',confirmedBy:'值班员',assignee:'运行二班',assignedAt:'2026-12-12 02:31:20',assignRemark:'夜班巡检处置。'});
-    add({id:'GJ-JL-20261212-0003',plant:'江陵污水厂',ruleId:'GZ-JL-002',time:'2026-12-12 03:35:12',value:'6.1 mg/L',peak:6.1,recovery:'已恢复',recoveredAt:'2026-12-12 03:41:40',status:'待确认'});
-    add({id:'GJ-JL-20261212-0004',plant:'江陵污水厂',ruleId:'GZ-JL-005',time:'2026-12-12 04:12:55',value:'COD 628 mg/L；流量 1,246 m³/h',peak:628,recovery:'已恢复',recoveredAt:'2026-12-12 04:28:10',status:'处理中',confirmedAt:'2026-12-12 04:20:05',confirmedBy:'值班员',assignee:'工艺主管',assignedAt:'2026-12-12 04:25:30',assignRemark:'转工艺主管组织处置。',eventNo:'YSJ-JL-20261212-001',eventAt:'2026-12-12 04:31:16'});
-    add({id:'GJ-JL-20261212-0005',plant:'江陵污水厂',ruleId:'GZ-JL-001',time:'2026-12-12 05:48:27',value:'52.4 mg/L',peak:52.4,recovery:'已恢复',recoveredAt:'2026-12-12 06:05:22',status:'处理中',confirmedAt:'2026-12-12 05:55:40',confirmedBy:'值班员',assignee:'运行一班',assignedAt:'2026-12-12 06:00:12',assignRemark:'安排出水在线复核。',workOrderNo:'GD-JL-20261212-001',workOrderAt:'2026-12-12 06:10:08'});
-    add({id:'GJ-JL-20261212-0006',plant:'江陵污水厂',ruleId:'GZ-JL-013',time:'2026-12-12 06:21:09',value:'出水COD 47.2 mg/L（任一满足）',peak:47.2,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 06:30:44',confirmedBy:'值班员',assignee:'运行二班',assignedAt:'2026-12-12 06:36:18',assignRemark:'加密监测出水指标。',eventNo:'YSJ-JL-20261212-002',eventAt:'2026-12-12 06:42:30'});
-    add({id:'GJ-JL-20261212-0007',plant:'江陵污水厂',ruleId:'GZ-JL-009',time:'2026-12-12 06:55:36',value:'83.6%',peak:83.6,recovery:'未恢复',status:'待处置',confirmedAt:'2026-12-12 07:02:12',confirmedBy:'值班员',confirmRemark:'已核对告警信息。'});
-    add({id:'GJ-JL-20261212-0008',plant:'江陵污水厂',ruleId:'GZ-JL-006',time:'2026-12-12 07:22:18',value:'好氧池溶解氧 0.92 mg/L（任一满足）',peak:.92,recovery:'已恢复',recoveredAt:'2026-12-12 07:38:05',status:'处理中',confirmedAt:'2026-12-12 07:30:26',confirmedBy:'值班员',assignee:'工艺主管',assignedAt:'2026-12-12 07:35:44',assignRemark:'检查曝气分配。',workOrderNo:'GD-JL-20261212-002',workOrderAt:'2026-12-12 07:45:10'});
-    add({id:'GJ-JL-20261212-0009',plant:'江陵污水厂',ruleId:'GZ-JL-011',time:'2026-12-12 07:58:42',value:'COD 升幅 18 mg/L；氨氮升幅 1.8 mg/L',peak:54,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 08:05:16',confirmedBy:'值班员',assignee:'运行一班',assignedAt:'2026-12-12 08:10:02',assignRemark:'同步核查出水指标。',eventNo:'YSJ-JL-20261212-003',eventAt:'2026-12-12 08:18:55'});
-    add({id:'GJ-JL-20261212-0010',plant:'江陵污水厂',ruleId:'GZ-JL-004',time:'2026-12-12 08:47:15',value:'20分钟降幅 1.2 mg/L',peak:1.9,recovery:'未恢复',status:'待处置',confirmedAt:'2026-12-12 08:52:40',confirmedBy:'值班员'});
-    add({id:'GJ-JL-20261212-0011',plant:'江陵污水厂',ruleId:'GZ-JL-003',time:'2026-12-12 09:12:30',value:'30分钟升幅 86 mg/L',peak:496,recovery:'未恢复',status:'待处置',confirmedAt:'2026-12-12 09:20:05',confirmedBy:'值班员'});
-    add({id:'GJ-JL-20261212-0012',plant:'江陵污水厂',ruleId:'GZ-JL-002',time:'2026-12-12 09:36:48',value:'6.3 mg/L',peak:6.3,recovery:'已恢复',recoveredAt:'2026-12-12 09:47:16',status:'待处置',confirmedAt:'2026-12-12 09:41:30',confirmedBy:'值班员'});
-    add({id:'GJ-JL-20261212-0013',plant:'江陵污水厂',ruleId:'GZ-JL-008',time:'2026-12-12 10:42:05',value:'12.4 L/h',peak:12.4,recovery:'未恢复',status:'待确认'});
-    add({id:'GJ-JL-20261212-0014',plant:'江陵污水厂',ruleId:'GZ-JL-012',time:'2026-12-12 10:56:10',value:'0.86 mg/L',peak:.86,recovery:'未恢复',status:'待确认'});
-    add({id:'GJ-JL-20261212-0015',plant:'江陵污水厂',ruleId:'GZ-JL-001',time:'2026-12-12 11:18:22',value:'57.8 mg/L',peak:57.8,recovery:'未恢复',status:'待确认'});
-    add({id:'GJ-JL-20261212-0016',plant:'江陵污水厂',ruleId:'GZ-JL-005',time:'2026-12-12 11:26:40',value:'COD 641 mg/L；流量 1,302 m³/h',peak:641,recovery:'未恢复',status:'待确认'});
+    add({id:'GJ261212001',plant:'江陵污水厂',ruleId:'GZ-JL-006',time:'2026-12-12 01:42:06',value:'好氧池溶解氧 0.92 mg/L（任一满足）',peak:.92,recovery:'已恢复',recoveredAt:'2026-12-12 01:47:30',status:'待处理',confirmedAt:'2026-12-12 01:50:12',confirmedBy:'值班员',confirmRemark:'已核对告警信息。'});
+    add({id:'GJ261212002',plant:'江陵污水厂',ruleId:'GZ-JL-004',time:'2026-12-12 02:18:44',value:'20分钟降幅 1.2 mg/L',peak:1.3,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 02:26:08',confirmedBy:'值班员',assignee:'运行二班',eventNo:'YSJ-JL-20261212-004',eventAt:'2026-12-12 02:26:30',repeatCount:3,lastTriggerAt:'2026-12-12 02:45:20'});
+    add({id:'GJ261212003',plant:'江陵污水厂',ruleId:'GZ-JL-002',time:'2026-12-12 03:35:12',value:'6.1 mg/L',peak:6.1,recovery:'已恢复',recoveredAt:'2026-12-12 03:41:40',status:'待处理'});
+    add({id:'GJ261212004',plant:'江陵污水厂',ruleId:'GZ-JL-005',time:'2026-12-12 04:12:55',value:'COD 628 mg/L；流量 1,246 m³/h',peak:628,recovery:'已恢复',recoveredAt:'2026-12-12 04:28:10',status:'处理中',confirmedAt:'2026-12-12 04:20:05',confirmedBy:'值班员',assignee:'工艺主管',eventNo:'YSJ-JL-20261212-001',eventAt:'2026-12-12 04:31:16'});
+    add({id:'GJ261212005',plant:'江陵污水厂',ruleId:'GZ-JL-001',time:'2026-12-12 05:48:27',value:'52.4 mg/L',peak:52.4,recovery:'已恢复',recoveredAt:'2026-12-12 06:05:22',status:'处理中',confirmedAt:'2026-12-12 05:55:40',confirmedBy:'值班员',assignee:'运行一班',workOrderNo:'GD-JL-20261212-001',workOrderAt:'2026-12-12 06:10:08'});
+    add({id:'GJ261212006',plant:'江陵污水厂',ruleId:'GZ-JL-013',time:'2026-12-12 06:21:09',value:'出水COD 47.2 mg/L（任一满足）',peak:47.2,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 06:30:44',confirmedBy:'值班员',assignee:'运行二班',eventNo:'YSJ-JL-20261212-002',eventAt:'2026-12-12 06:42:30'});
+    add({id:'GJ261212007',plant:'江陵污水厂',ruleId:'GZ-JL-009',time:'2026-12-12 06:55:36',value:'83.6%',peak:83.6,recovery:'未恢复',status:'待处理',confirmedAt:'2026-12-12 07:02:12',confirmedBy:'值班员',confirmRemark:'已核对告警信息。'});
+    add({id:'GJ261212008',plant:'江陵污水厂',ruleId:'GZ-JL-006',time:'2026-12-12 07:22:18',value:'好氧池溶解氧 0.92 mg/L（任一满足）',peak:.92,recovery:'已恢复',recoveredAt:'2026-12-12 07:38:05',status:'处理中',confirmedAt:'2026-12-12 07:30:26',confirmedBy:'值班员',assignee:'工艺主管',workOrderNo:'GD-JL-20261212-002',workOrderAt:'2026-12-12 07:45:10'});
+    add({id:'GJ261212009',plant:'江陵污水厂',ruleId:'GZ-JL-011',time:'2026-12-12 07:58:42',value:'COD 升幅 18 mg/L；氨氮升幅 1.8 mg/L',peak:54,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 08:05:16',confirmedBy:'值班员',assignee:'运行一班',eventNo:'YSJ-JL-20261212-003',eventAt:'2026-12-12 08:18:55'});
+    add({id:'GJ261212010',plant:'江陵污水厂',ruleId:'GZ-JL-004',time:'2026-12-12 08:47:15',value:'20分钟降幅 1.2 mg/L',peak:1.9,recovery:'未恢复',status:'待处理',confirmedAt:'2026-12-12 08:52:40',confirmedBy:'值班员'});
+    add({id:'GJ261212011',plant:'江陵污水厂',ruleId:'GZ-JL-003',time:'2026-12-12 09:12:30',value:'30分钟升幅 86 mg/L',peak:496,recovery:'未恢复',status:'待处理',confirmedAt:'2026-12-12 09:20:05',confirmedBy:'值班员'});
+    add({id:'GJ261212012',plant:'江陵污水厂',ruleId:'GZ-JL-002',time:'2026-12-12 09:36:48',value:'6.3 mg/L',peak:6.3,recovery:'已恢复',recoveredAt:'2026-12-12 09:47:16',status:'待处理',confirmedAt:'2026-12-12 09:41:30',confirmedBy:'值班员'});
+    add({id:'GJ261212013',plant:'江陵污水厂',ruleId:'GZ-JL-008',time:'2026-12-12 10:42:05',value:'12.4 L/h',peak:12.4,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261212014',plant:'江陵污水厂',ruleId:'GZ-JL-012',time:'2026-12-12 10:56:10',value:'0.86 mg/L',peak:.86,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261212015',plant:'江陵污水厂',ruleId:'GZ-JL-001',time:'2026-12-12 11:18:22',value:'57.8 mg/L',peak:57.8,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261212016',plant:'江陵污水厂',ruleId:'GZ-JL-005',time:'2026-12-12 11:26:40',value:'COD 641 mg/L；流量 1,302 m³/h',peak:641,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261212032',plant:'江陵污水厂',ruleId:'GZ-JL-012',time:'2026-12-12 12:08:12',value:'0.78 mg/L',peak:.78,recovery:'未恢复',status:'处理中',assignee:'工艺主管',workOrderNo:'GD-JL-20261212-003',workOrderAt:'2026-12-12 12:18:40'});
+    add({id:'GJ261212033',plant:'江陵污水厂',ruleId:'GZ-JL-003',time:'2026-12-12 12:21:35',value:'30分钟升幅 92 mg/L',peak:502,recovery:'未恢复',status:'处理中',assignee:'工艺主管',eventNo:'YSJ-JL-20261212-005',eventAt:'2026-12-12 12:30:10'});
+    add({id:'GJ261212034',plant:'江陵污水厂',ruleId:'GZ-JL-008',time:'2026-12-12 12:40:18',value:'11.8 L/h',peak:11.8,recovery:'未恢复',status:'处理中',assignee:'运行二班',workOrderNo:'GD-JL-20261212-004',workOrderAt:'2026-12-12 12:52:06'});
+    add({id:'GJ261212035',plant:'江陵污水厂',ruleId:'GZ-JL-009',time:'2026-12-12 13:05:42',value:'84.1%',peak:84.1,recovery:'未恢复',status:'处理中',assignee:'污泥班组',workOrderNo:'GD-JL-20261212-005',workOrderAt:'2026-12-12 13:16:25'});
+    add({id:'GJ261212036',plant:'江陵污水厂',ruleId:'GZ-JL-002',time:'2026-12-12 13:32:26',value:'5.6 mg/L',peak:5.6,recovery:'未恢复',status:'待处理'});
 
-    add({id:'GJ-AX-20261212-0001',plant:'安溪污水厂',ruleId:'GZ-AX-001',time:'2026-12-12 01:30:12',value:'54.2 mg/L',peak:54.2,recovery:'已恢复',recoveredAt:'2026-12-12 01:42:20',status:'处理中',confirmedAt:'2026-12-12 01:40:06',confirmedBy:'值班员',assignee:'运行一班',assignedAt:'2026-12-12 01:45:30',assignRemark:'复核出水在线数据。',workOrderNo:'GD-AX-20261212-001',workOrderAt:'2026-12-12 02:00:11'});
-    add({id:'GJ-AX-20261212-0002',plant:'安溪污水厂',ruleId:'GZ-AX-002',time:'2026-12-12 05:10:08',value:'30分钟升幅 312 m³/h',peak:1132,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 05:20:40',confirmedBy:'值班员',assignee:'工艺主管',assignedAt:'2026-12-12 05:26:12',assignRemark:'核查进水流量变化。'});
-    add({id:'GJ-AX-20261212-0003',plant:'安溪污水厂',ruleId:'GZ-AX-001',time:'2026-12-12 08:42:31',value:'51.8 mg/L',peak:51.8,recovery:'未恢复',status:'待处置',confirmedAt:'2026-12-12 08:50:18',confirmedBy:'值班员'});
-    add({id:'GJ-AX-20261212-0004',plant:'安溪污水厂',ruleId:'GZ-AX-002',time:'2026-12-12 10:26:18',value:'30分钟升幅 268 m³/h',peak:1088,recovery:'未恢复',status:'待确认'});
+    add({id:'GJ261214001',plant:'江陵污水厂',ruleId:'GZ-JL-003',time:'2026-12-14 09:12:45',value:'30分钟升幅 88 mg/L',peak:508,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261214002',plant:'江陵污水厂',ruleId:'GZ-JL-012',time:'2026-12-14 09:38:10',value:'0.82 mg/L',peak:.82,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261214003',plant:'江陵污水厂',ruleId:'GZ-JL-008',time:'2026-12-14 10:05:26',value:'13.2 L/h',peak:13.2,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261214004',plant:'江陵污水厂',ruleId:'GZ-JL-009',time:'2026-12-14 10:41:55',value:'82.8%',peak:82.8,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261214005',plant:'江陵污水厂',ruleId:'GZ-JL-002',time:'2026-12-14 11:20:34',value:'5.9 mg/L',peak:5.9,recovery:'未恢复',status:'待处理',repeatCount:2,lastTriggerAt:'2026-12-14 11:36:18'});
+    add({id:'GJ261214006',plant:'江陵污水厂',ruleId:'GZ-JL-006',time:'2026-12-14 11:52:08',value:'好氧池溶解氧 0.94 mg/L（任一满足）',peak:.94,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261214007',plant:'江陵污水厂',ruleId:'GZ-JL-001',time:'2026-12-14 12:26:40',value:'53.6 mg/L',peak:53.6,recovery:'未恢复',status:'处理中',assignee:'运行一班',workOrderNo:'GD-JL-20261214-001',workOrderAt:'2026-12-14 12:38:12'});
+    add({id:'GJ261214008',plant:'江陵污水厂',ruleId:'GZ-JL-005',time:'2026-12-14 13:02:15',value:'COD 632 mg/L；流量 1,276 m³/h',peak:632,recovery:'未恢复',status:'处理中',assignee:'工艺主管',eventNo:'YSJ-JL-20261214-001',eventAt:'2026-12-14 13:10:22'});
 
-    add({id:'GJ-XJ-20261212-0001',plant:'稀金污水厂',ruleId:'GZ-XJ-002',time:'2026-12-12 02:05:44',value:'20分钟降幅 1.1 mg/L',peak:1.3,recovery:'已恢复',recoveredAt:'2026-12-12 02:22:06',status:'处理中',confirmedAt:'2026-12-12 02:12:33',confirmedBy:'值班员',assignee:'运行二班',assignedAt:'2026-12-12 02:18:09',assignRemark:'现场检查曝气情况。'});
-    add({id:'GJ-XJ-20261212-0002',plant:'稀金污水厂',ruleId:'GZ-XJ-001',time:'2026-12-12 06:18:09',value:'5.7 mg/L',peak:5.7,recovery:'未恢复',status:'待处置',confirmedAt:'2026-12-12 06:28:50',confirmedBy:'值班员'});
-    add({id:'GJ-XJ-20261212-0003',plant:'稀金污水厂',ruleId:'GZ-XJ-002',time:'2026-12-12 08:50:27',value:'20分钟降幅 1.2 mg/L',peak:1.2,recovery:'未恢复',status:'待确认'});
-    add({id:'GJ-XJ-20261212-0004',plant:'稀金污水厂',ruleId:'GZ-XJ-001',time:'2026-12-12 10:55:36',value:'6.4 mg/L',peak:6.4,recovery:'未恢复',status:'待确认'});
+    add({id:'GJ261212017',plant:'安溪污水厂',ruleId:'GZ-AX-001',time:'2026-12-12 01:30:12',value:'54.2 mg/L',peak:54.2,recovery:'已恢复',recoveredAt:'2026-12-12 01:42:20',status:'处理中',confirmedAt:'2026-12-12 01:40:06',confirmedBy:'值班员',assignee:'运行一班',workOrderNo:'GD-AX-20261212-001',workOrderAt:'2026-12-12 02:00:11'});
+    add({id:'GJ261212018',plant:'安溪污水厂',ruleId:'GZ-AX-002',time:'2026-12-12 05:10:08',value:'30分钟升幅 312 m³/h',peak:1132,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 05:20:40',confirmedBy:'值班员',assignee:'工艺主管',workOrderNo:'GD-AX-20261212-002',workOrderAt:'2026-12-12 05:20:15'});
+    add({id:'GJ261212019',plant:'安溪污水厂',ruleId:'GZ-AX-001',time:'2026-12-12 08:42:31',value:'51.8 mg/L',peak:51.8,recovery:'未恢复',status:'待处理',confirmedAt:'2026-12-12 08:50:18',confirmedBy:'值班员'});
+    add({id:'GJ261212020',plant:'安溪污水厂',ruleId:'GZ-AX-002',time:'2026-12-12 10:26:18',value:'30分钟升幅 268 m³/h',peak:1088,recovery:'未恢复',status:'待处理'});
 
-    add({id:'GJ-QP-20261212-0001',plant:'青浦污水厂',ruleId:'GZ-QP-001',time:'2026-12-12 03:26:11',value:'82.4%',peak:82.4,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 03:36:40',confirmedBy:'值班员',assignee:'污泥班组',assignedAt:'2026-12-12 03:42:15',assignRemark:'检查压滤机运行状态。'});
-    add({id:'GJ-QP-20261212-0002',plant:'青浦污水厂',ruleId:'GZ-QP-002',time:'2026-12-12 07:05:48',value:'COD 升幅 16 mg/L；氨氮升幅 1.6 mg/L',peak:55,recovery:'已恢复',recoveredAt:'2026-12-12 07:30:22',status:'待处置',confirmedAt:'2026-12-12 07:20:08',confirmedBy:'值班员'});
-    add({id:'GJ-QP-20261212-0003',plant:'青浦污水厂',ruleId:'GZ-QP-001',time:'2026-12-12 09:40:15',value:'81.2%',peak:81.2,recovery:'未恢复',status:'待确认'});
-    add({id:'GJ-QP-20261212-0004',plant:'青浦污水厂',ruleId:'GZ-QP-002',time:'2026-12-12 11:05:20',value:'COD 升幅 17 mg/L；氨氮升幅 1.7 mg/L',peak:56,recovery:'未恢复',status:'待确认'});
+    add({id:'GJ261212021',plant:'稀金污水厂',ruleId:'GZ-XJ-002',time:'2026-12-12 02:05:44',value:'20分钟降幅 1.1 mg/L',peak:1.3,recovery:'已恢复',recoveredAt:'2026-12-12 02:22:06',status:'处理中',confirmedAt:'2026-12-12 02:12:33',confirmedBy:'值班员',assignee:'运行二班',eventNo:'YSJ-XJ-20261212-001',eventAt:'2026-12-12 02:15:20'});
+    add({id:'GJ261212022',plant:'稀金污水厂',ruleId:'GZ-XJ-001',time:'2026-12-12 06:18:09',value:'5.7 mg/L',peak:5.7,recovery:'未恢复',status:'待处理',confirmedAt:'2026-12-12 06:28:50',confirmedBy:'值班员'});
+    add({id:'GJ261212023',plant:'稀金污水厂',ruleId:'GZ-XJ-002',time:'2026-12-12 08:50:27',value:'20分钟降幅 1.2 mg/L',peak:1.2,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261212024',plant:'稀金污水厂',ruleId:'GZ-XJ-001',time:'2026-12-12 10:55:36',value:'6.4 mg/L',peak:6.4,recovery:'未恢复',status:'待处理'});
 
-    add({id:'GJ-SH-20261212-0001',plant:'沙河污水厂',ruleId:'GZ-SH-001',time:'2026-12-12 04:55:33',value:'30分钟升幅 92 mg/L',peak:502,recovery:'已恢复',recoveredAt:'2026-12-12 05:20:48',status:'处理中',confirmedAt:'2026-12-12 05:05:12',confirmedBy:'值班员',assignee:'运行一班',assignedAt:'2026-12-12 05:10:40',assignRemark:'核查上游来水。'});
-    add({id:'GJ-SH-20261212-0002',plant:'沙河污水厂',ruleId:'GZ-SH-001',time:'2026-12-12 06:05:19',value:'30分钟升幅 84 mg/L',peak:494,recovery:'未恢复',status:'待处置',confirmedAt:'2026-12-12 06:15:05',confirmedBy:'值班员'});
-    add({id:'GJ-SH-20261212-0003',plant:'沙河污水厂',ruleId:'GZ-SH-001',time:'2026-12-12 10:10:42',value:'30分钟升幅 88 mg/L',peak:498,recovery:'未恢复',status:'待确认'});
+    add({id:'GJ261212025',plant:'青浦污水厂',ruleId:'GZ-QP-001',time:'2026-12-12 03:26:11',value:'82.4%',peak:82.4,recovery:'未恢复',status:'处理中',confirmedAt:'2026-12-12 03:36:40',confirmedBy:'值班员',assignee:'污泥班组',workOrderNo:'GD-QP-20261212-001',workOrderAt:'2026-12-12 03:35:10'});
+    add({id:'GJ261212026',plant:'青浦污水厂',ruleId:'GZ-QP-002',time:'2026-12-12 07:05:48',value:'COD 升幅 16 mg/L；氨氮升幅 1.6 mg/L',peak:55,recovery:'已恢复',recoveredAt:'2026-12-12 07:30:22',status:'待处理',confirmedAt:'2026-12-12 07:20:08',confirmedBy:'值班员'});
+    add({id:'GJ261212027',plant:'青浦污水厂',ruleId:'GZ-QP-001',time:'2026-12-12 09:40:15',value:'81.2%',peak:81.2,recovery:'未恢复',status:'待处理'});
+    add({id:'GJ261212028',plant:'青浦污水厂',ruleId:'GZ-QP-002',time:'2026-12-12 11:05:20',value:'COD 升幅 17 mg/L；氨氮升幅 1.7 mg/L',peak:56,recovery:'未恢复',status:'待处理'});
+
+    add({id:'GJ261212029',plant:'沙河污水厂',ruleId:'GZ-SH-001',time:'2026-12-12 04:55:33',value:'30分钟升幅 92 mg/L',peak:502,recovery:'已恢复',recoveredAt:'2026-12-12 05:20:48',status:'处理中',confirmedAt:'2026-12-12 05:05:12',confirmedBy:'值班员',assignee:'运行一班',eventNo:'YSJ-SH-20261212-001',eventAt:'2026-12-12 05:05:30'});
+    add({id:'GJ261212030',plant:'沙河污水厂',ruleId:'GZ-SH-001',time:'2026-12-12 06:05:19',value:'30分钟升幅 84 mg/L',peak:494,recovery:'未恢复',status:'待处理',confirmedAt:'2026-12-12 06:15:05',confirmedBy:'值班员'});
+    add({id:'GJ261212031',plant:'沙河污水厂',ruleId:'GZ-SH-001',time:'2026-12-12 10:10:42',value:'30分钟升幅 88 mg/L',peak:498,recovery:'未恢复',status:'待处理'});
     function filtered(){
-      const start=ts(query.start),end=ts(query.end),kw=query.kw.trim().toLowerCase();
-      return alarms.filter(a=>a.plant===currentPlant&&a.status!=='已处置')
+      const start=ts(query.start),end=ts(query.end),name=query.name.trim().toLowerCase(),linked=query.linked.trim().toLowerCase();
+      return alarms.filter(a=>a.plant===currentPlant&&a.recovery!=='已恢复')
         .filter(a=>{
           const t=ts(a.time);
           return t!=null&&(start==null||t>=start)&&(end==null||t<=end);
         })
+        .filter(a=>!name||a.ruleName.toLowerCase().includes(name))
         .filter(a=>!query.type||a.type===query.type)
         .filter(a=>!query.level||a.level===query.level)
         .filter(a=>!query.status||a.status===query.status)
-        .filter(a=>!query.recovery||a.recovery===query.recovery)
-        .filter(a=>!kw||[a.id,a.ruleName,a.unit,a.param,a.value].join(' ').toLowerCase().includes(kw))
+        .filter(a=>!linked||[a.eventNo,a.workOrderNo].join(' ').toLowerCase().includes(linked))
         .sort((a,b)=>b.time.localeCompare(a.time));
     }
     function renderList(){
       const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
       page=Math.min(page,pages);
       const visible=data.slice((page-1)*size,page*size);
-      $('thead').innerHTML='<tr><th>告警编号</th><th>告警时间</th><th>告警类型</th><th>告警级别</th><th>告警规则</th><th>工艺单元</th><th>监测参数</th><th>触发值</th><th>恢复状态</th><th>处理状态</th><th>处理人／班组</th><th>关联处置</th><th class="ops">操作</th></tr>';
-      $('tbody').innerHTML=visible.map(a=>{
-        const action=a.status==='待确认'?'去确认':a.status==='待处置'?'去处置':'跟踪';
-        return `<tr>
+      $('thead').innerHTML='<tr><th>告警编号</th><th>告警时间</th><th>告警规则</th><th>工艺单元</th><th>监测参数</th><th>告警类型</th><th>告警级别</th><th>处理状态</th><th>关联单据</th></tr>';
+      $('tbody').innerHTML=visible.map(a=>`<tr>
           <td><button class="link mono" data-view="${esc(a.id)}">${esc(a.id)}</button></td>
           <td class="mono">${esc(a.time)}</td>
-          <td>${typeTag(a.type)}</td>
-          <td>${levelTag(a.level)}</td>
           <td>${esc(a.ruleName)}</td>
           <td>${esc(a.unit)}</td>
           <td>${esc(a.param)}</td>
-          <td>${esc(a.value)}</td>
-          <td>${recoveryTag(a.recovery)}</td>
+          <td>${typeTag(a.type)}</td>
+          <td>${levelTag(a.level)}</td>
           <td>${statusTag(a.status)}</td>
-          <td>${esc(a.assignee||'—')}</td>
-          <td>${relatedTags(a)}</td>
-          <td class="ops"><button class="link" data-view="${esc(a.id)}">${action}</button></td>
-        </tr>`;
-      }).join('')||'<tr><td colspan="13" style="height:160px;text-align:center;color:var(--gray)">暂无数据</td></tr>';
-      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDrawerById(el.dataset.view));
+          <td>${linkedText(a)}</td>
+        </tr>`).join('')||'<tr><td colspan="9" style="height:160px;text-align:center;color:var(--gray)">暂无数据</td></tr>';
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
       $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
       $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
       $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
     }
     function df(label,value,cls=''){return `<div class="d-field ${cls}"><label>${label}</label><div class="value">${value}</div></div>`}
-    function kv(label,value){return `<div class="kv"><span>${label}</span><div>${value}</div></div>`}
-    function timelineOf(a){
-      const spec=ruleOf(a),items=[{time:a.time,title:'告警触发',text:`达到告警条件：${spec.cond}；触发值 ${a.value}。`}];
-      if(a.recoveredAt)items.push({time:a.recoveredAt,title:'告警恢复',text:'监测值已恢复至规则范围，恢复状态更新为已恢复。'});
-      if(a.confirmedAt)items.push({time:a.confirmedAt,title:'已确认',text:`${a.confirmedBy||currentUser} 已核对告警时间、点位与严重程度${a.confirmRemark?'：'+a.confirmRemark:''}`});
-      if(a.assignedAt)items.push({time:a.assignedAt,title:a.assignRemark==='本人认领'?'已认领':'已派发',text:a.assignRemark==='本人认领'?`${a.assignee} 认领该告警。`:`派发至 ${a.assignee}${a.assignRemark?'：'+a.assignRemark:''}`});
-      if(a.eventAt)items.push({time:a.eventAt,title:'转运营事件',text:`关联事件 ${a.eventNo}${a.eventTitle?'：'+a.eventTitle:''}`});
-      if(a.workOrderAt)items.push({time:a.workOrderAt,title:'转运营工单',text:`关联工单 ${a.workOrderNo}${a.workOrderTitle?'：'+a.workOrderTitle:''}`});
-      if(a.closedAt)items.push({time:a.closedAt,title:'已处置',text:`${a.result}${a.handler?'（处理人：'+a.handler+'）':''}`});
-      return items.sort((x,y)=>x.time.localeCompare(y.time));
-    }
     function renderSummary(a){
-      const spec=ruleOf(a);
       return `<section class="d-panel">
-        <div class="panel-head"><h3>告警信息</h3><span class="panel-note">${esc(a.plant)}</span></div>
+        <div class="panel-head"><h3>告警信息</h3></div>
         <div class="d-grid">
           ${df('告警编号',`<span class="mono">${esc(a.id)}</span>`)}
           ${df('告警时间',`<span class="mono">${esc(a.time)}</span>`)}
-          ${df('告警类型',typeTag(a.type))}
-          ${df('告警级别',levelTag(a.level))}
-          ${df('处理状态',statusTag(a.status))}
-          ${df('恢复状态',recoveryTag(a.recovery))}
+          ${df('规则编码',`<span class="mono">${esc(a.ruleId)}</span>`)}
           ${df('告警规则',esc(a.ruleName))}
-          ${df('触发方式',esc(a.trigger))}
           ${df('工艺单元',esc(a.unit))}
           ${df('监测参数',esc(a.param))}
-          ${df('触发值',esc(a.value))}
-          ${df('恢复时间',esc(a.recoveredAt||'—'))}
-          ${df('触发条件',esc(spec.cond),'wide')}
+          ${df('告警类型',typeTag(a.type))}
+          ${df('告警级别',levelTag(a.level))}
+          ${df('最新告警时间',`<span class="mono">${esc(a.lastTriggerAt||a.time)}</span>`)}
+          ${df('告警次数',esc(a.repeatCount||1))}
+          ${df('处理方式',esc(a.method||'—'))}
+          ${df('处理状态',statusTag(a.status))}
+          ${df('关联单据',linkedText(a))}
+          ${df('处理人',esc(a.handler||a.assignee||'—'))}
+          ${df('处理完成时间',`<span class="mono">${esc(a.closedAt||'—')}</span>`)}
+          ${df('触发条件',esc(ruleOf(a).cond),'wide')}
+          ${df('处理结果',esc(a.result||'—'),'wide')}
         </div>
       </section>`;
     }
-    function chartRange(a){
+    function chartRange(a,s){
       const trigger=new Date(ts(a.time));
-      return {start:new Date(trigger.getTime()-45*60000),trigger,end:new Date(trigger.getTime()+15*60000)};
+      const recovered=a.recovery==='已恢复'&&a.recoveredAt?new Date(ts(a.recoveredAt)):null;
+      const intervalEnd=recovered&&recovered>trigger?recovered:trigger;
+      const recMin=recovered&&recovered>trigger?Math.max(0,Math.round((recovered-trigger)/60000)):null;
+      return {
+        trigger,
+        start:new Date(trigger.getTime()-10*60000),
+        end:new Date(intervalEnd.getTime()+10*60000),
+        before:10,
+        after:(recMin==null?0:recMin)+10,
+        recMin
+      };
     }
-    function chartSvg(a){
-      const s=ruleOf(a),range=chartRange(a),points=[],seed=a.id.split('').reduce((n,c)=>n+c.charCodeAt(0),0)%19;
-      const peak=Number(a.peak??s.peak),base=Number(a.base??s.base);
-      for(let i=0;i<=60;i++){
+    function chartSvg(a,s){
+      const range=chartRange(a,s),points=[],seed=a.id.split('').reduce((n,c)=>n+c.charCodeAt(0),0)%19;
+      const peak=Number(s.peak),base=Number(s.base),total=range.before+range.after;
+      const win=Math.min(Math.max(1,Number(s.window)||0),range.before);
+      const windowStart=range.before-win;
+      for(let i=0;i<=total;i++){
         let v;
-        if(i<=45){
-          const q=i/45;
-          if(q<.18)v=base;
-          else{const p=(q-.18)/.82,e=p*p*(3-2*p);v=base+(peak-base)*e}
-          v+=Math.sin(i*1.7+seed)*s.noise*(.35+.65*q)+Math.cos(i*.63+seed*.7)*s.noise*.25;
+        if(i<=range.before){
+          if(i<windowStart)v=base;
+          else{const q=(i-windowStart)/win,e=q*q*(3-2*q);v=base+(peak-base)*e}
+          v+=Math.sin(i*1.7+seed)*s.noise*(.35+.65*(i/range.before))+Math.cos(i*.63+seed*.7)*s.noise*.25;
         }else{
-          const q=(i-45)/15,e=q*q*(3-2*q);
-          if(a.recovery==='已恢复')v=peak+(base-peak)*e;
-          else v=peak+Math.sin(i*1.9+seed)*s.noise*.35;
-          v+=Math.cos(i*.8+seed)*s.noise*.18;
+          const di=i-range.before;
+          if(range.recMin!=null){
+            const tail=Math.min(10,range.recMin);
+            if(di<=range.recMin-tail)v=peak+Math.sin(i*1.9+seed)*s.noise*.35;
+            else if(di<=range.recMin){const q=(di-(range.recMin-tail))/(tail||1),e=q*q*(3-2*q);v=peak+(base-peak)*e}
+            else v=base;
+            v+=Math.cos(i*.8+seed)*s.noise*.18;
+          }else{
+            v=peak+Math.sin(i*1.9+seed)*s.noise*.35+Math.cos(i*.8+seed)*s.noise*.18;
+          }
         }
-        if(i===45)v=peak;
+        if(i===range.before)v=peak;
         points.push({t:new Date(range.start.getTime()+i*60000),v:Number(Number(v).toFixed(s.decimals))});
       }
       const values=points.map(p=>p.v);
@@ -425,106 +427,75 @@
       min-=padY;max+=padY;
       if(s.decimals===0){min=Math.floor(min);max=Math.ceil(max)}
       const W=900,H=260,ml=54,mr=78,mt=18,mb=32;
-      const x=i=>ml+(W-ml-mr)*i/60;
+      const x=i=>ml+(W-ml-mr)*i/total;
       const y=v=>mt+(H-mt-mb)*(1-(v-min)/(max-min));
       const line=points.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-      const area=`${line} L${x(60).toFixed(1)},${y(min).toFixed(1)} L${x(0).toFixed(1)},${y(min).toFixed(1)} Z`;
-      const yTicks=4,xTicks=[0,15,30,45,60],winStart=Math.max(0,45-Math.min(s.window,45));
+      const area=`${line} L${x(total).toFixed(1)},${y(min).toFixed(1)} L${x(0).toFixed(1)},${y(min).toFixed(1)} Z`;
+      const yTicks=4,xTicks=[...new Set([0,.2,.4,.6,.8,1].map(f=>Math.round(total*f)))],triggerX=x(range.before).toFixed(1);
       let grid='';
       for(let i=0;i<=yTicks;i++){
         const v=min+(max-min)*i/yTicks,yy=y(v);
         grid+=`<line x1="${ml}" y1="${yy.toFixed(1)}" x2="${W-mr}" y2="${yy.toFixed(1)}" stroke="var(--line-soft)"/><text x="${ml-8}" y="${(yy+4).toFixed(1)}" text-anchor="end" fill="var(--gray-l)" font-size="11">${v.toFixed(s.decimals)}</text>`;
       }
       xTicks.forEach(i=>{
-        grid+=`<text x="${x(i).toFixed(1)}" y="${H-10}" text-anchor="middle" fill="var(--gray-l)" font-size="11">${fmtHM(points[i].t)}</text>`;
+        const d=points[i].t;
+        const label=total>1440?`${pad(d.getMonth()+1)}-${pad(d.getDate())} ${fmtHM(d)}`:fmtHM(d);
+        grid+=`<text x="${x(i).toFixed(1)}" y="${H-10}" text-anchor="middle" fill="var(--gray-l)" font-size="11">${label}</text>`;
       });
       const threshold=s.threshold!=null?`<line x1="${ml}" y1="${y(s.threshold).toFixed(1)}" x2="${W-mr}" y2="${y(s.threshold).toFixed(1)}" stroke="var(--err)" stroke-width="1.4" stroke-dasharray="6 5"/><text x="${W-mr+6}" y="${(y(s.threshold)+4).toFixed(1)}" fill="var(--err)" font-size="11">阈值 ${s.threshold}</text>`:'';
-      const triggerX=x(45).toFixed(1);
-      return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.param.split('、')[0])}趋势，${fmtHM(range.start)}至${fmtHM(range.end)}，触发时点${fmtHM(range.trigger)}">
-        <rect x="${x(winStart).toFixed(1)}" y="${mt}" width="${(x(45)-x(winStart)).toFixed(1)}" height="${H-mt-mb}" fill="var(--teal-l)" opacity=".55"/>
+      const recIndex=range.recMin!=null?range.before+range.recMin:null;
+      const recX=recIndex!=null?x(recIndex).toFixed(1):null;
+      const recovery=recX!=null?`<line x1="${recX}" y1="${mt}" x2="${recX}" y2="${H-mb}" stroke="var(--ok)" stroke-width="1.2" stroke-dasharray="4 4"/><circle cx="${recX}" cy="${y(base).toFixed(1)}" r="4" fill="var(--ok)" stroke="var(--panel-bg)" stroke-width="2"/><text x="${Number(recX)+6}" y="${mt+27}" fill="var(--ok)" font-size="11">恢复</text>`:'';
+      return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.param)}趋势，${fmtHM(range.start)}至${fmtHM(range.end)}，触发时点${fmtHM(range.trigger)}">
+        <rect x="${x(windowStart).toFixed(1)}" y="${mt}" width="${(x(range.before)-x(windowStart)).toFixed(1)}" height="${H-mt-mb}" fill="var(--teal-l)" opacity=".55"/>
         ${grid}
         <path d="${area}" fill="var(--teal-l)" opacity=".45"/>
         <path d="${line}" fill="none" stroke="var(--teal-web)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
         ${threshold}
+        ${recovery}
         <line x1="${triggerX}" y1="${mt}" x2="${triggerX}" y2="${H-mb}" stroke="var(--err)" stroke-width="1.2" stroke-dasharray="4 4"/>
-        <circle cx="${triggerX}" cy="${y(Number(a.peak??s.peak)).toFixed(1)}" r="4" fill="var(--err)" stroke="var(--panel-bg)" stroke-width="2"/>
-        <text x="${x(winStart)}" y="${mt+13}" fill="var(--gray)" font-size="11">${esc(s.windowLabel)}</text>
+        <circle cx="${triggerX}" cy="${y(peak).toFixed(1)}" r="4" fill="var(--err)" stroke="var(--panel-bg)" stroke-width="2"/>
         <text x="${Number(triggerX)+6}" y="${mt+13}" fill="var(--err)" font-size="11">触发</text>
       </svg>`;
     }
+    function trendSpecs(a){
+      const s=ruleOf(a),parts=s.param.split('、');
+      return parts.map((param,i)=>{
+        if(i===0)return Object.assign({},s,{param,base:Number(a.base??s.base),peak:Number(a.peak??s.peak)});
+        const d=PARAM_SPEC[param]||{measure:s.measure,base:Number(s.base),peak:Number(s.peak),decimals:s.decimals,noise:s.noise};
+        return Object.assign({},s,d,{param,base:Number(d.base),peak:Number(d.peak),threshold:null});
+      });
+    }
     function renderTrend(a){
-      const s=ruleOf(a),range=chartRange(a);
-      return `<section class="d-panel">
-        <div class="panel-head"><h3>${esc(s.param.split('、')[0])}趋势（${esc(s.measure)}）</h3><span class="panel-note">趋势区间 ${fmtHM(range.start)}—${fmtHM(range.end)} · 1分钟采样</span></div>
-        <div class="chart-box">${chartSvg(a)}</div>
-        <div class="chart-legend"><span class="line"><i></i>监测值</span>${s.threshold!=null?'<span class="dash"><i></i>告警阈值</span>':''}<span class="mark"><i></i>触发时点</span><span class="band"><i></i>${esc(s.windowLabel)}</span></div>
-      </section>`;
-    }
-    function renderDevice(a){
-      const d=deviceFor(a);
-      return `<section class="d-panel">
-        <div class="panel-head"><h3>关联设备</h3><span class="status done">${esc(d.state)}</span></div>
-        ${kv('设备名称',esc(d.name))}
-        ${kv('设备编码',`<span class="mono">${esc(d.code)}</span>`)}
-        ${kv('设备类型',esc(d.type))}
-        ${kv('安装位置',esc(d.location))}
-        ${kv('最近点检',`<span class="mono">${esc(d.lastCheck)}</span>`)}
-      </section>`;
-    }
-    function renderDisposal(a){
-      return `<section class="d-panel">
-        <div class="panel-head"><h3>处置信息</h3></div>
-        ${kv('处理状态',statusTag(a.status))}
-        ${kv('处理人／班组',esc(a.assignee||'未派发'))}
-        ${kv('确认时间',`<span class="mono">${esc(a.confirmedAt||'—')}</span>`)}
-        ${kv('派发时间',`<span class="mono">${esc(a.assignedAt||'—')}</span>`)}
-        ${kv('关联事件',a.eventNo?`<span class="tag soft">${esc(a.eventNo)}</span>`:'—')}
-        ${kv('关联工单',a.workOrderNo?`<span class="tag soft">${esc(a.workOrderNo)}</span>`:'—')}
-      </section>`;
-    }
-    function renderTimeline(a){
-      const items=timelineOf(a).reverse();
-      return `<section class="d-panel">
-        <div class="panel-head"><h3>处置记录</h3><span class="panel-note">按时间倒序</span></div>
-        <ol class="timeline">${items.map((it,i)=>`<li class="${i===0?'current':''}"><span class="tl-dot"></span><div class="tl-body"><div class="tl-title"><strong>${esc(it.title)}</strong><time>${esc(it.time)}</time></div><p>${esc(it.text)}</p></div></li>`).join('')}</ol>
-      </section>`;
-    }
-    function footNote(a){
-      if(a.status==='待确认')return '确认前请核对告警时间、点位和严重程度；确认后请认领或派发给运行班组／工艺主管。';
-      if(a.status==='待处置')return '可认领或派发；需处置的事项请转运营事件或工单，处置完成后在详情中记录处理结果。';
-      return '告警关闭后将转入历史告警；关联事件／工单仍须在对应中心完成闭环。';
+      return trendSpecs(a).map(s=>`<section class="d-panel">
+        <div class="panel-head"><h3>${esc(s.param)}趋势（${esc(s.measure)}）</h3></div>
+        <div class="chart-box">${chartSvg(a,s)}</div>
+        <div class="chart-legend"><span class="line"><i></i>监测值</span>${s.threshold!=null?'<span class="dash"><i></i>告警阈值</span>':''}<span class="mark"><i></i>触发时点</span>${a.recovery==='已恢复'&&a.recoveredAt?'<span class="recover"><i></i>恢复时点</span>':''}<span class="band"><i></i>${esc(s.windowLabel)}</span></div>
+      </section>`).join('');
     }
     function actionsFor(a){
-      const out=[];
-      if(a.status==='待确认'){out.push(button('确认告警',()=>openConfirm(a),'primary'));return out}
-      if(!a.assignee)out.push(button('认领',()=>claim(a)));
-      out.push(button('派发',()=>openDispatch(a)));
-      out.push(button(a.eventNo?'已转事件':'转运营事件',()=>openConvert(a,'event'),'',!!a.eventNo));
-      out.push(button(a.workOrderNo?'已转工单':'转运营工单',()=>openConvert(a,'workorder'),'',!!a.workOrderNo));
-      out.push(button('记录处理结果',()=>openResult(a),'primary'));
-      return out;
+      if(a.status!=='待处理'||a.method||a.eventNo||a.workOrderNo)return [];
+      return [button('跟踪处理',()=>openTrack(a),'primary')];
     }
-    function renderDrawer(a){
-      $('drawerCode').textContent=a.id;
-      $('drawerTags').innerHTML=levelTag(a.level)+statusTag(a.status)+recoveryTag(a.recovery)+`<span class="tag soft">${esc(a.plant)}</span>`;
-      $('drawerBody').innerHTML=renderSummary(a)+renderTrend(a)+`<div class="d-cols">${renderDevice(a)}${renderDisposal(a)}</div>`+renderTimeline(a);
-      $('footNote').textContent=footNote(a);
-      $('drawerActions').replaceChildren(...actionsFor(a));
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function showList(){
+      $('title').textContent='实时告警';
+      $('query').hidden=false;$('list').hidden=false;$('detail').hidden=true;$('detail').innerHTML='';
+      setActions([button('导出',exportCsv)]);
+      renderList();
     }
-    function openDrawerById(id){
+    function renderDetail(a){
+      $('detail').innerHTML=renderSummary(a)+renderTrend(a);
+    }
+    function refreshDetail(a){
+      renderDetail(a);
+      setActions([button('返回列表',showList),...actionsFor(a)]);
+    }
+    function openDetail(id){
       const a=alarmById(id);if(!a)return;
-      openId=id;lastFocus=document.activeElement;
-      $('drawerMask').hidden=false;renderDrawer(a);
-      $('drawerClose').focus();
-    }
-    function closeDrawer(){
-      $('drawerMask').hidden=true;openId=null;
-      if(lastFocus&&typeof lastFocus.focus==='function')lastFocus.focus();
-    }
-    function refreshOpenDrawer(){
-      if(!openId)return;
-      const a=alarmById(openId);
-      if(a)renderDrawer(a);else closeDrawer();
+      $('title').textContent='告警详情';
+      $('query').hidden=true;$('list').hidden=true;$('detail').hidden=false;
+      refreshDetail(a);
     }
     let modalAlarm=null,modalKind=null,lastFocusModal=null;
     function mErr(message){const el=$('m-error');if(el){el.textContent=message;el.scrollIntoView({block:'center'})}}
@@ -544,49 +515,6 @@
       modalAlarm=null;modalKind=null;
       if(restore&&lastFocusModal&&typeof lastFocusModal.focus==='function')lastFocusModal.focus();
     }
-    function openConfirm(a){
-      modalAlarm=a;modalKind='confirm';
-      showModal('确认告警','确认告警',`
-        <p class="m-note">请核对告警时间、点位和严重程度后再确认。确认仅表示已知悉，处置结果仍需单独记录。</p>
-        <div class="mini-grid">
-          <div class="m-cell"><span>告警时间</span><strong class="mono">${esc(a.time)}</strong></div>
-          <div class="m-cell"><span>告警级别</span><strong>${levelTag(a.level)}</strong></div>
-          <div class="m-cell"><span>工艺单元</span><strong>${esc(a.unit)}</strong></div>
-          <div class="m-cell"><span>监测参数</span><strong>${esc(a.param)}</strong></div>
-          <div class="m-cell"><span>触发值</span><strong>${esc(a.value)}</strong></div>
-          <div class="m-cell"><span>恢复状态</span><strong>${recoveryTag(a.recovery)}</strong></div>
-        </div>
-        <label class="check-line"><input type="checkbox" id="m-check"><span><span class="required">*</span>已核对告警时间、点位与严重程度</span></label>
-        <label class="m-field"><span>确认说明</span><textarea id="m-remark" placeholder="请输入"></textarea></label>
-        <p class="error" id="m-error" role="alert"></p>
-      `);
-      $('modalOk').onclick=()=>{
-        if(!$('m-check').checked)return mErr('请先核对告警信息并勾选确认。');
-        a.status='待处置';a.confirmedAt=now();a.confirmedBy=currentUser;a.confirmRemark=$('m-remark').value.trim();
-        closeModal(false);renderDrawer(a);renderList();toast('告警已确认，请继续认领或派发。');
-      };
-    }
-    function claim(a){
-      a.assignee=currentUser;a.assignedAt=now();a.assignRemark='本人认领';a.status='处理中';
-      renderDrawer(a);renderList();toast('已认领该告警。');
-    }
-    function openDispatch(a){
-      modalAlarm=a;modalKind='dispatch';
-      const targets=['运行一班','运行二班','运行三班','工艺主管','污泥班组'];
-      const current=targets.includes(a.assignee)?a.assignee:'运行一班';
-      showModal('派发告警','派发',`
-        <p class="m-note">派发后处理状态更新为“处理中”，接收班组或主管可在处置完成后记录处理结果。</p>
-        <label class="m-field"><span><span class="required">*</span>派发对象</span><select class="control" id="m-target">${targets.map(t=>`<option value="${esc(t)}" ${t===current?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
-        <label class="m-field"><span>派发说明</span><textarea id="m-remark" placeholder="请输入"></textarea></label>
-        <p class="error" id="m-error" role="alert"></p>
-      `);
-      $('modalOk').onclick=()=>{
-        const target=$('m-target').value;
-        if(!target)return mErr('请选择派发对象。');
-        a.assignee=target;a.assignedAt=now();a.assignRemark=$('m-remark').value.trim();a.status='处理中';
-        closeModal(false);renderDrawer(a);renderList();toast('已派发给'+target+'。');
-      };
-    }
     function nextBizNo(prefix){
       const date=now().slice(0,10).replace(/-/g,'');
       const code=PLANT_CODE[currentPlant]||'P';
@@ -596,94 +524,78 @@
       }while(alarms.some(a=>prefix==='YSJ'?a.eventNo===id:a.workOrderNo===id));
       return id;
     }
-    function openConvert(a,kind){
-      if(kind==='event'&&a.eventNo)return;
-      if(kind==='workorder'&&a.workOrderNo)return;
-      modalAlarm=a;modalKind=kind;
-      const isEvent=kind==='event';
-      const targets=['运行一班','运行二班','运行三班','工艺主管','污泥班组'];
-      const target=targets.includes(a.assignee)?a.assignee:'运行一班';
+    function openTrack(a){
+      if(a.eventNo&&a.workOrderNo)return;
+      modalAlarm=a;modalKind='track';
+      const targets=Object.values(OWNER_PERSON);
+      const target=OWNER_PERSON[a.assignee]||(targets.includes(a.assignee)?a.assignee:'王建军');
       const title=`【告警】${a.ruleName}（${a.unit}）`;
-      const desc=`触发时间：${a.time}；触发值：${a.value}；触发条件：${ruleOf(a).cond}。`;
-      showModal(isEvent?'转运营事件':'转运营工单',isEvent?'转运营事件':'转运营工单',`
-        <p class="m-note">转${isEvent?'事件':'工单'}后告警处理状态更新为“处理中”，并在本页保留关联编号。</p>
+      const kindOptions=[
+        `<option value="event" ${a.eventNo?'disabled':''} ${!a.eventNo?'selected':''}>转运营事件${a.eventNo?'（已转 '+esc(a.eventNo)+'）':''}</option>`,
+        `<option value="workorder" ${a.workOrderNo?'disabled':''} ${a.eventNo&&!a.workOrderNo?'selected':''}>转运营工单${a.workOrderNo?'（已转 '+esc(a.workOrderNo)+'）':''}</option>`
+      ].join('');
+      showModal('跟踪处理','提交',`
+        <p class="m-note">转运营事件或工单后，告警处理状态更新为“处理中”；监测条件恢复正常时，系统将自动消除告警并记录恢复时间。</p>
+        <label class="m-field"><span><span class="required">*</span>处置方式</span><select class="control" id="m-kind">${kindOptions}</select></label>
         <label class="m-field"><span><span class="required">*</span>标题</span><input class="control" id="m-title" value="${esc(title)}" placeholder="请输入"></label>
         <label class="m-field"><span>优先级</span><select class="control" id="m-priority">${LEVEL_OPTIONS.map(v=>`<option value="${esc(v)}" ${v===a.level?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
-        <label class="m-field"><span><span class="required">*</span>接收对象</span><select class="control" id="m-target">${targets.map(t=>`<option value="${esc(t)}" ${t===target?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
-        <label class="m-field"><span>说明</span><textarea id="m-desc" placeholder="请输入">${esc(desc)}</textarea></label>
+        <label class="m-field"><span><span class="required">*</span>处理人</span><select class="control" id="m-target">${targets.map(t=>`<option value="${esc(t)}" ${t===target?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
         <p class="error" id="m-error" role="alert"></p>
       `);
       $('modalOk').onclick=()=>{
-        const titleValue=$('m-title').value.trim(),targetValue=$('m-target').value,descValue=$('m-desc').value.trim(),priority=$('m-priority').value;
+        const kind=$('m-kind').value,titleValue=$('m-title').value.trim(),targetValue=$('m-target').value;
+        if(kind==='event'&&a.eventNo)return mErr('该告警已转运营事件。');
+        if(kind==='workorder'&&a.workOrderNo)return mErr('该告警已转运营工单。');
         if(!titleValue)return mErr('请输入标题。');
-        if(!targetValue)return mErr('请选择接收对象。');
-        const no=nextBizNo(isEvent?'YSJ':'GD');
-        if(isEvent){a.eventNo=no;a.eventAt=now();a.eventTitle=titleValue}
-        else{a.workOrderNo=no;a.workOrderAt=now();a.workOrderTitle=titleValue}
-        if(!a.assignee){a.assignee=targetValue;a.assignedAt=now();a.assignRemark='随'+(isEvent?'运营事件':'运营工单')+'派发'}
+        if(!targetValue)return mErr('请选择处理人。');
+        const no=nextBizNo(kind==='event'?'YSJ':'GD');
+        if(kind==='event'){a.eventNo=no;a.eventAt=now();a.eventTitle=titleValue;a.eventRecipient=targetValue}
+        else{a.workOrderNo=no;a.workOrderAt=now();a.workOrderTitle=titleValue;a.workOrderRecipient=targetValue}
+        a.assignee=targetValue;
+        a.handler=targetValue;
+        a.method=kind==='event'?'跟踪事件':'跟踪工单';
         a.status='处理中';
-        closeModal(false);renderDrawer(a);renderList();
-        toast('已转'+(isEvent?'运营事件 ':'运营工单 ')+no+'。');
+        saveAction(a);
+        closeModal(false);refreshDetail(a);renderList();
       };
     }
-    function openResult(a){
-      modalAlarm=a;modalKind='result';
-      const linked=a.eventNo||a.workOrderNo?`<p class="m-note">关联${a.eventNo?'事件 '+esc(a.eventNo):''}${a.eventNo&&a.workOrderNo?'、':''}${a.workOrderNo?'工单 '+esc(a.workOrderNo):''}仍需在对应中心完成闭环；本页关闭仅表示告警处置完成。</p>`:'';
-      const unrecovered=a.recovery==='未恢复'?'<p class="m-note alert">该告警当前尚未恢复，关闭前请确认现场风险已受控。</p>':'';
-      showModal('记录处理结果','确认关闭告警',`
-        ${unrecovered}
-        <p class="m-note">关闭后该告警将从实时告警列表移除，并转入历史告警。</p>
-        <div class="mini-grid">
-          <div class="m-cell"><span>告警编号</span><strong class="mono">${esc(a.id)}</strong></div>
-          <div class="m-cell"><span>告警时间</span><strong class="mono">${esc(a.time)}</strong></div>
-          <div class="m-cell"><span>工艺单元</span><strong>${esc(a.unit)}</strong></div>
-          <div class="m-cell"><span>处理人</span><strong>${esc(a.assignee||currentUser)}</strong></div>
-        </div>
-        <label class="m-field"><span><span class="required">*</span>处理结果</span><textarea id="m-result" placeholder="请输入"></textarea></label>
-        <label class="check-line"><input type="checkbox" id="m-check"><span><span class="required">*</span>已核实告警原因并完成处置，确认关闭告警</span></label>
-        ${linked}
-        <p class="error" id="m-error" role="alert"></p>
-      `);
-      $('modalOk').onclick=()=>{
-        const result=$('m-result').value.trim();
-        if(!result)return mErr('请填写处理结果。');
-        if(!$('m-check').checked)return mErr('请确认已完成处置并勾选确认。');
-        a.result=result;a.handler=a.assignee||currentUser;a.closedAt=now();a.status='已处置';
-        closeModal(false);closeDrawer();renderList();toast('处理结果已记录，告警已转入历史告警。');
-      };
+    function csvCell(value){const s=String(value??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+    function exportCsv(){
+      const header=['告警编号','告警时间','告警规则','工艺单元','监测参数','告警类型','告警级别','处理状态','关联单据'];
+      const rows=[header,...filtered().map(a=>[a.id,a.time,a.ruleName,a.unit,a.param,a.type,a.level,a.status,linkedPlain(a)])];
+      const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+      const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=`实时告警_${currentPlant}_${now().slice(0,10).replace(/-/g,'')}.csv`;
+      document.body.appendChild(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     function applyQuery(){
-      query={start:$('q-start').value,end:$('q-end').value,type:$('q-type').value,level:$('q-level').value,status:$('q-status').value,recovery:$('q-recovery').value,kw:$('q-kw').value};
+      query={start:$('q-start').value,end:$('q-end').value,name:$('q-name').value,type:$('q-type').value,level:$('q-level').value,status:$('q-status').value,linked:$('q-linked').value};
       page=1;renderList();
     }
     $('search').onclick=applyQuery;
     $('reset').onclick=()=>{
       document.querySelectorAll('#query input,#query select').forEach(el=>el.value='');
-      query={start:'',end:'',type:'',level:'',status:'',recovery:'',kw:''};page=1;renderList();
+      query={start:'',end:'',name:'',type:'',level:'',status:'',linked:''};page=1;renderList();
     };
-    $('refresh').onclick=()=>{
-      $('updated').textContent=now().slice(11);
-      renderList();refreshOpenDrawer();
-    };
-    $('drawerClose').onclick=closeDrawer;
-    $('drawerMask').addEventListener('click',e=>{if(e.target.id==='drawerMask')closeDrawer()});
     $('modalClose').onclick=()=>closeModal();
     $('modalCancel').onclick=()=>closeModal();
     $('modalMask').addEventListener('click',e=>{if(e.target.id==='modalMask')closeModal()});
     document.addEventListener('keydown',e=>{
       if(e.key!=='Escape')return;
-      if(!$('modalMask').hidden){closeModal();return}
-      if(!$('drawerMask').hidden)closeDrawer();
+      if(!$('modalMask').hidden)closeModal();
     });
     window.addEventListener('message',event=>{
       const plant=event.data&&event.data.type==='plant-change'&&event.data.plant;
       if(!plant||typeof plant!=='string'||plant===currentPlant||!PLANTS.includes(plant))return;
       if(!$('modalMask').hidden)closeModal(false);
-      if(!$('drawerMask').hidden)closeDrawer();
-      currentPlant=plant;page=1;renderList();
+      currentPlant=plant;page=1;showList();
     });
-    $('updated').textContent=now().slice(11);
-    renderList();
+    applyActions();
+    showList();
   </script>
 </body>
 </html>

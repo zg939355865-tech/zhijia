@@ -241,7 +241,7 @@
       const visible=data.slice((page-1)*size,page*size);
       // 2026-12-12：按项目既有口径增加导入、导出入口，仅作界面展示，不实现功能；仅在列表视图显示。
       setActions([button('导入',()=>{}),button('导出',exportRules),button('批量删除',()=>remove([...selected]),'danger',!selected.size),button('新增',()=>edit(null),'primary')]);
-      $('thead').innerHTML='<tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th>规则编码</th><th>规则名称</th><th>告警类型</th><th>告警级别</th><th>触发方式</th><th>监测对象</th><th>触发条件</th><th>状态</th><th>更新时间</th><th class="ops">操作</th></tr>';
+      $('thead').innerHTML='<tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th>规则编码</th><th>规则名称</th><th>告警类型</th><th>告警级别</th><th>触发方式</th><th>监测参数</th><th>触发条件</th><th>状态</th><th>更新时间</th><th class="ops">操作</th></tr>';
       $('tbody').innerHTML=visible.map(r=>`<tr><td class="check"><input type="checkbox" data-check="${esc(r.id)}" ${selected.has(r.id)?'checked':''} aria-label="选择${esc(r.name)}"></td><td><button class="link" data-view="${esc(r.id)}">${esc(r.id)}</button></td><td>${esc(r.name)}</td><td>${typeTag(r.type)}</td><td>${levelTag(r.level)}</td><td>${triggerTag(r.trigger)}</td><td>${esc(rulePoints(r))}</td><td>${esc(ruleCondFull(r))}</td><td>${statusTag(r.status)}</td><td>${esc(r.updated)}</td><td class="ops"><div class="row-ops"><button class="link" data-edit="${esc(r.id)}">编辑</button><button class="link" data-delete="${esc(r.id)}">删除</button></div></td></tr>`).join('')||'<tr><td colspan="11" style="height:160px;text-align:center;color:var(--gray)">暂无数据</td></tr>';
       $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.id));
       $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.id):selected.delete(r.id));renderList()};

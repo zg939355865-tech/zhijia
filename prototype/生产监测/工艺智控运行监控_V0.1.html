@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>工艺智控监控</title>
+  <!-- 2026-12-15：按用户“直接优化”要求收敛为四个页签：运行分析、寻优策略日志、模型更新日志、人工接管记录，取消子页签与全局指标区。
+       2026-12-15修订：寻优策略日志去除指标卡，改为执行日志列表；按执行时间、智能体、执行结果查询；
+       列表展示执行时间、智能体（曝气智能体显示“智能体/运行模式”）、算法版本、操作人、执行结果、输出指令；去除抓取日志、工艺单元/策略层级筛选、操作列及核查功能。
+       模型更新日志：展示各智能体状态、累计/当日运行时间及模型更新时间，按模型更新时间倒序；行尾“配置”查看该智能体策略配置参数。
+       人工接管记录：时间范围、智能体查询；按开始时间倒序展示智能体、接管原因、开始时间、结束时间、接管人。
+       运行分析：评价周期查询；展示运行时序分布（自动运行、人工接管），鼠标悬停显示时段起止时间；下方展示各智能体优化策略更新频次与自动运行时长占比。
+       智能体清单与模型更新时间参照 AI-OS 截图及“工艺流程”原型；策略配置参数取自用户提供的配置截图（曝气智能体按连续/间歇曝气分模式配置；中枢智能体参数为演示补充）；时间轴状态与接管时段均为虚构演示数据。
+       计算口径：优化策略更新频次＝评价周期内单个智能体相邻两次策略更新时间的平均间隔（分钟），少于两次更新记为“—”；自动运行时长占比＝（评价周期时长−人工接管时长）÷评价周期时长，人工接管跨天按每天 00:00 拆分后计入；接管时段为演示数据。
+       业务边界：只读展示工艺智控系统上传的策略、日志、模型、接管与状态信息，不提供策略修改、参数下发、启停或控制操作；
+       与历史告警为不同对象，本页不展示告警级别、处理状态、关联单据。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui);overflow:hidden}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal-web);outline-offset:1px}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    .page{height:100%;min-height:0;padding:14px 20px;display:flex;flex-direction:column;gap:8px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5}
+    .actions{display:flex;align-items:center;gap:8px}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-weight:400;white-space:nowrap}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff;background:var(--navy-2);border-color:var(--navy-2)}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .tabs{display:flex;align-items:center;gap:2px;flex:none;border-bottom:1px solid var(--line-soft)}
+    .tab{height:40px;padding:0 16px;border:0;border-bottom:2px solid transparent;background:none;color:var(--gray);font-weight:400;white-space:nowrap}
+    .tab:hover{color:var(--teal)}
+    .tab.active{border-bottom-color:var(--teal);color:var(--teal);font-weight:600}
+    .view{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+    .view.scroll{overflow:auto;padding-bottom:2px;scrollbar-width:thin}
+    .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 14px;align-items:center;padding:12px 18px;flex:none}
+    .query label{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:8px;color:var(--gray);white-space:nowrap}
+    .query label.span2{grid-column:span 2}
+    .range{display:flex;align-items:center;gap:6px;min-width:0}
+    .range input{flex:1;min-width:0}
+    .control{width:100%;height:32px;min-width:0;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .query-ops{grid-column:4;display:flex;justify-content:flex-end;gap:8px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 16px 0}
+    #strategyView .table-wrap{overflow-x:hidden}
+    .model-panel{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px}
+    .model-panel .table-wrap{flex:1;max-height:none}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px;scrollbar-width:thin}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:40px;padding:8px 10px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:4;background:var(--bg-soft);color:var(--gray);font-weight:600}
+    tbody tr.main-row:hover{background:var(--table-row-hover)}
+    th.stick-l,td.stick-l{position:sticky;left:0;background:var(--panel-bg);box-shadow:inset -1px 0 var(--line-soft)}
+    th.stick-l{top:0;z-index:6;background:var(--bg-soft)}
+    td.stick-l{z-index:3}
+    th.stick-r,td.stick-r{position:sticky;right:0;background:var(--panel-bg);box-shadow:inset 1px 0 var(--line-soft)}
+    th.stick-r{top:0;z-index:6;background:var(--bg-soft)}
+    td.stick-r{z-index:3}
+    tbody tr.main-row:hover td.stick-l,tbody tr.main-row:hover td.stick-r{background:var(--table-sticky-hover)}
+    .mono{font-family:var(--font-num);font-size:12px}
+    .num{font-variant-numeric:tabular-nums}
+    .link{padding:2px 0;border:0;background:none;color:var(--teal);cursor:pointer;white-space:nowrap;font-weight:400}
+    .link:hover{color:var(--navy-2);text-decoration:underline}
+    .st{display:inline-block;padding:2px 8px;border-radius:3px;line-height:1.6;font-size:12px}
+    .st.ok{background:var(--ok-bg);color:var(--ok)}
+    .st.warn{background:var(--warn-bg);color:var(--warn)}
+    .st.err{background:var(--err-bg);color:var(--err)}
+    .st.muted{background:var(--bg-soft);color:var(--gray)}
+    .hint{color:var(--gray-l);font-size:12px}
+    .cmd-lines{min-width:0;max-width:640px;white-space:normal;overflow-wrap:anywhere;line-height:1.5;font-size:12px}
+    .cmd-lines div+div{margin-top:1px}
+    #strategyView th{height:36px}
+    #strategyView td{height:36px;padding:6px 10px}
+    .empty-row td{height:120px;text-align:center;color:var(--gray-l)}
+    .pager{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;color:var(--gray);font-size:12px}
+    .pager .total{margin-right:auto}
+    .pager select{height:30px;padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--gray);font-size:12px}
+    .pg-btn{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--gray);font-size:12px;font-weight:400;line-height:1}
+    .pg-btn:hover:not(:disabled){border-color:var(--teal);color:var(--teal)}
+    .pg-btn:disabled{opacity:.42;cursor:not-allowed}
+    .timeline-panel{padding:12px 16px 10px;flex:none}
+    .timeline-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:2px}
+    .timeline-head h3{margin:0;font-size:15px;line-height:1.5}
+    .legend{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;color:var(--gray);font-size:12px}
+    .legend-item{display:inline-flex;align-items:center;gap:5px}
+    .legend-item i{display:inline-block;width:13px;height:9px;border-radius:2px}
+    .legend-item i.auto{background:#CFE4ED}
+    .legend-item i.manual{background:#E39217}
+    .timeline-panel svg{display:block;width:auto;height:320px;max-width:100%;margin:0 auto}
+    .run-stats{padding:0 16px 14px;flex:none}
+    .run-stats .table-wrap{max-height:none}
+    .run-stats th{font-size:12px}
+    .run-stats td{height:46px}
+    .run-stats td.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;color:var(--ink)}
+    .run-stats td.rate-cell b{font-weight:600;color:var(--navy)}
+    .run-stats tbody tr:hover{background:var(--table-row-hover)}
+    .state-empty{height:160px;display:grid;place-content:center;color:var(--gray-l);text-align:center}
+    .modal-mask{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:var(--mask);padding:16px}
+    .modal{width:min(620px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
+    .modal.wide{width:min(760px,100%)}
+    .modal-head{display:flex;align-items:center;justify-content:space-between;padding:15px 20px;border-bottom:1px solid var(--line-soft)}
+    .modal-head h2{margin:0;font-size:16px}
+    .modal-close{border:0;background:none;color:var(--gray);font-size:20px;line-height:1;padding:4px 6px}
+    .modal-body{padding:18px 20px;overflow:auto}
+    .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 20px;border-top:1px solid var(--line-soft)}
+    .modal-grid{display:flex;flex-direction:column;gap:12px}
+    .modal-field{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:start;gap:10px;color:var(--gray)}
+    .modal-field>label{padding-top:7px;white-space:nowrap}
+    .modal-field .mval{padding-top:7px;color:var(--ink);overflow-wrap:anywhere;line-height:1.6}
+    .modal-field textarea{width:100%;min-height:96px;padding:8px 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);resize:vertical;line-height:1.7}
+    .modal-field textarea::placeholder{color:var(--gray-l)}
+    .form-error{min-height:20px;margin:8px 0 0;color:var(--err);font-size:12px}
+    .form-error:empty{display:none}
+    .form-hint{margin:0;color:var(--gray-l);font-size:12px;line-height:1.7}
+    .cfg-table{width:100%;border-collapse:collapse}
+    .cfg-table th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);color:var(--gray);font-size:12px;font-weight:500}
+    .cfg-table td{padding:7px 10px;border-bottom:1px solid var(--line-soft)}
+    .cfg-table td.cfg-name{color:var(--gray);line-height:1.6}
+    .cfg-table input{width:100%;height:32px;padding:0 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);color:var(--ink);font-family:var(--font-num)}
+    .cfg-tabs{display:inline-flex;gap:4px;margin:0 0 14px;padding:3px;border:1px solid var(--line-soft);border-radius:6px;background:var(--bg-soft)}
+    .cfg-tab{height:32px;padding:0 20px;border:0;border-radius:4px;background:none;color:var(--gray);font-size:13px;font-weight:400;line-height:1;white-space:nowrap}
+    .cfg-tab:hover{color:var(--teal)}
+    .cfg-tab.active{background:var(--panel-bg);color:var(--teal);font-weight:600;box-shadow:0 1px 2px rgba(16,42,67,.14)}
+    .required{color:var(--err);margin-right:3px}
+    .toast{position:fixed;left:50%;top:50%;z-index:90;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink);text-align:center;line-height:1.6}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){
+      .query{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .query label.span2{grid-column:1/-1}
+      .query-ops{grid-column:1/-1;justify-content:flex-end}
+    }
+    @media(max-width:760px){
+      .page{padding:14px}
+    }
+    @media(max-width:640px){
+      .page{padding:12px}
+      .page-head{flex-direction:column;align-items:flex-start;gap:10px}
+      .actions{flex-wrap:wrap}
+      .query{grid-template-columns:1fr}
+      .query label.span2{grid-column:auto}
+      .query-ops{grid-column:auto;justify-content:flex-start}
+      .tabs{overflow-x:auto}
+      .modal-field{grid-template-columns:1fr}
+      .modal-field>label{padding-top:0}
+      .modal-field .mval{padding-top:0}
+    }
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head">
+      <h1>工艺智控监控</h1>
+    </header>
+
+    <div class="tabs" id="tabs" role="tablist" aria-label="工艺智控监控视图">
+      <button class="tab active" type="button" role="tab" aria-selected="true" data-tab="autonomy">运行分析</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="strategy">寻优策略日志</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="model">模型更新日志</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="takeovers">人工接管记录</button>
+    </div>
+
+    <section class="view" id="strategyView" hidden>
+      <section class="panel query" aria-label="寻优策略执行日志查询条件">
+        <label class="span2">执行时间
+          <span class="range"><input class="control" type="date" id="s-start" aria-label="执行时间开始日期"><span>至</span><input class="control" type="date" id="s-end" aria-label="执行时间结束日期"></span>
+        </label>
+        <label>智能体<select class="control" id="s-agent"></select></label>
+        <label>执行结果<select class="control" id="s-result"><option value="">全部</option><option>成功</option><option>失败</option></select></label>
+        <div class="query-ops"><button class="btn" type="button" id="s-reset">重置</button><button class="btn primary" type="button" id="s-search">查询</button></div>
+      </section>
+
+      <section class="panel list">
+        <div class="table-wrap">
+          <table aria-label="寻优策略执行日志列表">
+            <thead><tr><th class="stick-l">执行时间</th><th>智能体</th><th>算法版本</th><th>操作人</th><th>执行结果</th><th>输出指令</th></tr></thead>
+            <tbody id="strategyBody"></tbody>
+          </table>
+        </div>
+        <footer class="pager" id="strategyPager"></footer>
+      </section>
+    </section>
+
+    <section class="view" id="modelView" hidden>
+      <section class="panel model-panel">
+        <div class="table-wrap">
+          <table aria-label="智能体模型更新日志">
+            <thead><tr><th>智能体名称</th><th>状态</th><th>累计运行(小时)</th><th>当日运行(小时)</th><th>模型更新时间</th><th>策略配置</th></tr></thead>
+            <tbody id="modelBody"></tbody>
+          </table>
+        </div>
+        <footer class="pager" id="modelPager"></footer>
+      </section>
+    </section>
+
+    <section class="view scroll" id="autonomyView">
+      <section class="panel query" aria-label="运行分析查询条件">
+        <label class="span2">评价周期
+          <span class="range"><input class="control" type="date" id="a-start" aria-label="评价周期开始日期"><span>至</span><input class="control" type="date" id="a-end" aria-label="评价周期结束日期"></span>
+        </label>
+        <div class="query-ops"><button class="btn" type="button" id="a-reset">重置</button><button class="btn primary" type="button" id="a-search">查询</button></div>
+      </section>
+
+      <section class="panel timeline-panel" id="timelinePanel"></section>
+
+      <section class="panel run-stats" aria-label="运行时序统计">
+        <div class="table-wrap">
+          <table aria-label="运行时序统计">
+            <colgroup><col style="width:36%"><col style="width:32%"><col style="width:32%"></colgroup>
+            <thead><tr><th>智能体</th><th class="num">优化策略更新频次（min）</th><th class="num">自动运行时长占比（%）</th></tr></thead>
+            <tbody id="runStatsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <section class="view" id="takeoversView" hidden>
+      <section class="panel query" aria-label="人工接管记录查询条件">
+        <label class="span2">时间范围
+          <span class="range"><input class="control" type="date" id="t-start" aria-label="开始时间开始日期"><span>至</span><input class="control" type="date" id="t-end" aria-label="开始时间结束日期"></span>
+        </label>
+        <label>智能体<select class="control" id="t-agent"></select></label>
+        <div class="query-ops"><button class="btn" type="button" id="t-reset">重置</button><button class="btn primary" type="button" id="t-search">查询</button></div>
+      </section>
+      <section class="panel list">
+        <div class="table-wrap">
+          <table aria-label="人工接管记录">
+            <thead><tr><th>智能体</th><th>接管原因</th><th>开始时间</th><th>结束时间</th><th>接管人</th></tr></thead>
+            <tbody id="takeoverList"></tbody>
+          </table>
+        </div>
+        <footer class="pager" id="takeoverPager"></footer>
+      </section>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <div class="modal-mask" id="configModal" hidden>
+    <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="configTitle">
+      <header class="modal-head"><h2 id="configTitle">策略配置</h2><button class="modal-close" type="button" id="configClose" aria-label="关闭">×</button></header>
+      <div class="modal-body" id="configBody"></div>
+      <footer class="modal-foot"><button class="btn" type="button" id="configOk">关闭</button></footer>
+    </section>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const pad=(n,w=2)=>String(n).padStart(w,'0');
+    const fmtDate=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    function fmtDateTime(d){return `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`}
+    function now(){return fmtDateTime(new Date())}
+    function addMinutes(time,n){const d=new Date(time.replace(' ','T'));d.setMinutes(d.getMinutes()+n);return fmtDateTime(d)}
+    function addDaysTime(time,days,hm='09:00'){const d=new Date(time.replace(' ','T'));d.setDate(d.getDate()+days);const [h,m]=hm.split(':').map(Number);d.setHours(h,m,0,0);return fmtDateTime(d)}
+    function dateTimeFromNow(days,hm){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+days);const [h,m]=hm.split(':').map(Number);d.setHours(h,m,0,0);return fmtDateTime(d)}
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'周晓峰'}catch(e){return '周晓峰'}})();
+
+    const PLANTS=['江陵污水厂','安溪污水厂','稀金污水厂','青浦污水厂','沙河污水厂'];
+    const PLANT_CODE={'江陵污水厂':'JL','安溪污水厂':'AX','稀金污水厂':'XJ','青浦污水厂':'QP','沙河污水厂':'SH'};
+    let currentPlant=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
+    if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
+
+    const UNIT_TEMPLATE=[
+      {key:'01',name:'粗格栅及提升泵房'},
+      {key:'02',name:'细格栅及曝气沉砂池'},
+      {key:'03',name:'厌氧池'},
+      {key:'04',name:'缺氧池'},
+      {key:'05',name:'好氧池'},
+      {key:'06',name:'二沉池'},
+      {key:'07',name:'高效沉淀池'},
+      {key:'08',name:'反硝化滤池'},
+      {key:'09',name:'消毒接触池'},
+      {key:'10',name:'污泥浓缩池'},
+      {key:'11',name:'污泥脱水机房'},
+      {key:'12',name:'鼓风机房'},
+      {key:'13',name:'加药间'},
+      {key:'14',name:'中控室'}
+    ];
+    // 智能体清单与运行指标参照用户提供的 AI-OS 截图及“工艺流程”原型；指标为虚构演示数据。
+    const AGENTS=[
+      {id:'hub',name:'中枢智能体',hub:true,status:'运行中',units:[],scope:'全厂',autoRate:96.8,runTotal:10106,runToday:14,modelUpdated:'2026-12-12 14:20'},
+      {id:'aeration',name:'曝气智能体',status:'运行中',units:['好氧池','细格栅及曝气沉砂池'],scope:'好氧池、曝气沉砂池',autoRate:95.2,runTotal:8420,runToday:14,modelUpdated:'2026-12-12 13:45'},
+      {id:'carbon',name:'碳源投加智能体',status:'运行中',units:['缺氧池'],scope:'缺氧池',autoRate:93.4,runTotal:6380,runToday:12.5,modelUpdated:'2026-12-11 18:20'},
+      {id:'dephos',name:'除磷加药智能体',status:'运行中',units:['高效沉淀池'],scope:'高效沉淀池',autoRate:88.6,runTotal:4210,runToday:0,modelUpdated:'2026-12-10 09:30'},
+      {id:'network',name:'厂站网联控智能体',status:'运行中',units:['粗格栅及提升泵房','消毒接触池'],scope:'进水—出水',autoRate:94.7,runTotal:3860,runToday:14,modelUpdated:'2026-12-12 12:10'},
+      {id:'carbon-add',name:'加活性炭智能体',status:'运行中',units:['高效沉淀池','反硝化滤池'],scope:'高效沉淀池、反硝化滤池',autoRate:86.2,runTotal:2240,runToday:0,modelUpdated:'2026-12-09 16:40'},
+      {id:'pump-in',name:'进水提升泵智能体',status:'运行中',units:['粗格栅及提升泵房'],scope:'粗格栅及提升泵房',autoRate:97.1,runTotal:7120,runToday:14,modelUpdated:'2026-12-12 15:02'},
+      {id:'pump-mid',name:'中间提升泵智能体',status:'运行中',units:['二沉池','高效沉淀池'],scope:'二沉池、高效沉淀池',autoRate:96.3,runTotal:5980,runToday:13.5,modelUpdated:'2026-12-12 14:58'}
+    ];
+    function unitNameByKey(key){const u=UNIT_TEMPLATE.find(x=>x.key===key);return u?u.name:''}
+
+    // 策略配置参数：厂站网联控、进水提升泵、碳源投加、除磷加药、加活性炭、中间提升泵取自用户提供的配置截图；
+    // 曝气智能体按运行模式分“连续曝气 / 间歇曝气”配置，取自用户提供的曝气智能体配置截图；
+    // 中枢智能体截图未提供，为演示补充，待确认。参数仅查看，不提供修改与下发。
+    const AERATION_RUN_MODE='间歇曝气';
+    const AERATION_CONFIG={
+      modes:[
+        {name:'连续曝气',params:[
+          ['鼓风机4下限（52）','55','Hz'],
+          ['鼓风机5下限（52）','55','Hz'],
+          ['鼓风机4上限（95）','95','Hz'],
+          ['鼓风机5上限（95）','95','Hz'],
+          ['鼓风机3下限（600）','600','Hz'],
+          ['鼓风机2上限（950）','950','Hz'],
+          ['一期溶解氧目标上限（1.5）','1','mg/L'],
+          ['一期溶解氧目标下限（0.7）','0.5','mg/L']
+        ]},
+        {name:'间歇曝气',params:[
+          ['间歇曝气溶解氧共用目标值','2.5','']
+        ]}
+      ]
+    };
+    const AGENT_PARAMS={
+      hub:[
+        ['出水COD目标上限','25'],
+        ['出水氨氮目标上限','1.5'],
+        ['吨水电耗目标上限','0.30']
+      ],
+      network:[
+        ['通航溢流液位（4.3）','4.8'],
+        ['富根桥溢流液位（4.6）','4.3'],
+        ['明珠溢流液位（5.9）','5.3']
+      ],
+      'pump-in':[
+        ['进水泵房（小）变频泵选择','3']
+      ],
+      carbon:[
+        ['出水TN目标上限','8.5'],
+        ['出水TN目标下限','5'],
+        ['AI推荐出水TN目标值','7.6529517']
+      ],
+      dephos:[
+        ['PAC计量泵上限（50）','24'],
+        ['PAC计量泵下限（4）','9'],
+        ['AI推荐TP目标值（0.1）','0.15']
+      ],
+      'carbon-add':[
+        ['活性炭加药螺杆泵上限','40'],
+        ['活性炭加药螺杆泵下限','10']
+      ],
+      'pump-mid':[
+        ['AI推荐中间提升泵房液位上限','2'],
+        ['AI推荐中间提升泵房液位目标值','1.3'],
+        ['AI推荐中间提升泵房频率上限','32'],
+        ['AI推荐中间提升泵房反洗频率上限','32'],
+        ['AI推荐中间提升泵房频率下限','15'],
+        ['AI推荐中间提升泵房液位下限','1.1'],
+        ['AI推荐中间提升泵房出水流量上限','1020']
+      ]
+    };
+
+    // 更新事件：day 为相对今天的日期偏移，便于演示数据始终落在默认评价周期附近。
+    function ev(day,hm,type,version,summary,operator,result,status){return {day,hm,type,version,summary,operator,result,status}}
+    const STRATEGY_TEMPLATE=[
+      {name:'全厂能耗协同寻优',level:'全厂级',unitKey:'',agent:'中枢智能体',
+        objective:'在出水稳定的前提下，协调提升、曝气与加药环节的用能分配，观察全厂能耗变化。',
+        elements:[['调度范围','全厂'],['优化时段','高峰、平段、低谷'],['更新方式','自动寻优'],['复核方式','人工复核']],
+        events:[
+          ev(-84,'09:20','策略下发','V1.0','策略初始化并下发至工艺智控系统','德清AI算法控制','成功','正常'),
+          ev(-57,'10:05','自动寻优','V1.1','按电价时段调整泵组运行组合','德清AI算法控制','成功','正常'),
+          ev(-31,'14:40','自动寻优','V1.2','联动曝气与加药环节负荷分配','德清AI算法控制','成功','正常'),
+          ev(-16,'08:30','人工调整','V1.3','工艺主管调整高峰时段调度权重','周晓峰','成功','正常'),
+          ev(-9,'11:15','自动寻优','V1.4','策略参数下发过程中断，变更记录不完整','德清AI算法控制','失败','中断'),
+          ev(-2,'09:50','自动寻优','V1.5','根据近7日负荷修正调度参数','德清AI算法控制','成功','正常')
+        ]},
+      {name:'进水负荷与出水风险协同策略',level:'全厂级',unitKey:'',agent:'中枢智能体',
+        objective:'结合进水负荷与出水指标变化，协调提升与加药环节的运行安排，辅助控制出水风险。',
+        elements:[['调度范围','全厂'],['协同对象','提升、曝气、加药'],['更新方式','自动寻优'],['复核方式','人工复核']],
+        events:[
+          ev(-78,'10:10','策略下发','V1.0','策略初始化并下发至工艺智控系统','德清AI算法控制','成功','正常'),
+          ev(-52,'15:20','自动寻优','V1.1','按进水负荷调整提升泵运行台数','德清AI算法控制','成功','正常'),
+          ev(-26,'09:35','人工调整','V1.2','工艺主管调整出水风险权重','周晓峰','成功','正常'),
+          ev(-5,'13:45','自动寻优','V1.3','结合近期出水趋势修正协同参数','德清AI算法控制','成功','正常')
+        ]},
+      {name:'进水提升泵组节能寻优',level:'单元级',unitKey:'01',agent:'进水提升泵智能体',
+        objective:'在集水井液位允许范围内优化泵组运行组合，观察提升环节单位水量能耗变化。',
+        elements:[['适用工艺单元','粗格栅及提升泵房'],['优化目标','泵组运行能耗'],['更新方式','自动寻优'],['复核方式','人工复核']],
+        events:[
+          ev(-86,'08:50','策略下发','V1.0','策略初始化并下发至工艺智控系统','德清AI算法控制','成功','正常'),
+          ev(-63,'11:10','自动寻优','V1.1','调整低谷时段泵组轮换方式','德清AI算法控制','成功','正常'),
+          ev(-38,'14:05','自动寻优','V1.2','按液位变化修正泵组启停组合','德清AI算法控制','成功','正常'),
+          ev(-19,'10:25','自动寻优','V1.3','优化高峰时段泵组分配','德清AI算法控制','成功','正常'),
+          ev(-6,'09:15','自动寻优','V1.4','结合近7日液位曲线更新参数','德清AI算法控制','成功','正常')
+        ]},
+      {name:'曝气溶解氧寻优',level:'单元级',unitKey:'05',agent:'曝气智能体',
+        objective:'跟踪好氧池溶解氧变化，自动优化曝气分配，支撑出水稳定与曝气能耗控制。',
+        elements:[['适用工艺单元','好氧池'],['优化目标','溶解氧稳定与曝气能耗'],['更新方式','自动寻优'],['复核方式','人工复核']],
+        events:[
+          ev(-90,'09:40','策略下发','V1.0','策略初始化并下发至工艺智控系统','德清AI算法控制','成功','正常'),
+          ev(-66,'13:20','自动寻优','V1.1','按进水负荷调整曝气分配','德清AI算法控制','成功','正常'),
+          ev(-41,'10:55','自动寻优','V1.2','优化夜间低谷时段风机组合','德清AI算法控制','成功','正常'),
+          ev(-23,'15:10','人工调整','V1.3','工艺主管调整溶解氧目标下限','周晓峰','成功','正常'),
+          ev(-1,'08:40','自动寻优','V1.4','日志缺失，更新内容待核查','德清AI算法控制','失败','缺失')
+        ]},
+      {name:'碳源投加寻优',level:'单元级',unitKey:'04',agent:'碳源投加智能体',
+        objective:'根据进水负荷与缺氧池运行状态，优化碳源投加安排，观察药剂消耗与出水指标变化。',
+        elements:[['适用工艺单元','缺氧池'],['优化目标','碳源消耗'],['更新方式','自动寻优'],['复核方式','人工复核']],
+        events:[
+          ev(-73,'09:05','策略下发','V1.0','策略初始化并下发至工艺智控系统','德清AI算法控制','成功','正常'),
+          ev(-49,'14:30','自动寻优','V1.1','按进水负荷调整投加节奏','德清AI算法控制','成功','正常'),
+          ev(-28,'10:40','自动寻优','V1.2','优化夜间低负荷时段投加方式','德清AI算法控制','成功','正常'),
+          ev(-12,'16:20','自动寻优','V1.3','结合近期出水趋势更新参数','德清AI算法控制','成功','正常')
+        ]},
+      {name:'除磷加药寻优',level:'单元级',unitKey:'07',agent:'除磷加药智能体',
+        objective:'结合进水水量与除磷剂投加反馈，优化加药安排，辅助稳定出水总磷并控制药剂消耗。',
+        elements:[['适用工艺单元','高效沉淀池'],['优化目标','除磷剂消耗'],['更新方式','自动寻优'],['复核方式','人工复核']],
+        events:[
+          ev(-81,'08:35','策略下发','V1.0','策略初始化并下发至工艺智控系统','德清AI算法控制','成功','正常'),
+          ev(-55,'11:45','自动寻优','V1.1','按水量变化调整加药节奏','德清AI算法控制','成功','正常'),
+          ev(-29,'09:30','自动寻优','V1.2','策略参数下发过程中断，变更记录不完整','德清AI算法控制','失败','中断'),
+          ev(-10,'14:15','自动寻优','V1.3','补充下发并修正加药参数','德清AI算法控制','成功','正常')
+        ]},
+      {name:'厂站网联控调度寻优',level:'全厂级',unitLabel:'进水—出水',agent:'厂站网联控智能体',
+        objective:'结合进水负荷、泵组状态与出水要求，协调厂站网运行安排，观察进水—出水全流程运行变化。',
+        elements:[['调度范围','进水—出水'],['协同对象','提升泵组、厂站网'],['更新方式','自动寻优'],['复核方式','人工复核']],
+        events:[
+          ev(-76,'09:25','策略下发','V1.0','策略初始化并下发至工艺智控系统','德清AI算法控制','成功','正常'),
+          ev(-50,'14:05','自动寻优','V1.1','按进水负荷调整厂站网运行组合','德清AI算法控制','成功','正常'),
+          ev(-21,'10:30','自动寻优','V1.2','结合出水要求修正联控参数','德清AI算法控制','成功','正常'),
+          ev(-4,'15:40','自动寻优','V1.3','根据近期水量变化更新调度参数','德清AI算法控制','成功','正常')
+        ]},
+      {name:'加活性炭投加寻优',level:'单元级',unitKey:'07',agent:'加活性炭智能体',
+        objective:'结合出水色度与进水负荷变化，优化活性炭投加安排，观察药剂消耗与出水稳定性。',
+        elements:[['适用工艺单元','高效沉淀池'],['优化目标','活性炭消耗'],['更新方式','自动寻优'],['复核方式','人工复核']],
+        events:[
+          ev(-88,'09:55','策略下发','V1.0','策略初始化并下发至工艺智控系统','德清AI算法控制','成功','正常'),
+          ev(-60,'14:25','自动寻优','V1.1','按出水色度调整投加节奏','德清AI算法控制','成功','正常'),
+          ev(-35,'10:35','自动寻优','V1.2','优化低负荷时段投加方式','德清AI算法控制','成功','正常'),
+          ev(-18,'08:45','自动寻优','V1.3','日志缺失，更新内容待核查','德清AI算法控制','失败','缺失'),
+          ev(-3,'15:05','自动寻优','V1.4','结合近期水质变化更新参数','德清AI算法控制','成功','正常')
+        ]},
+      {name:'中间提升泵节能寻优',level:'单元级',unitKey:'06',agent:'中间提升泵智能体',
+        objective:'根据二沉池水位与后续工艺需求，优化中间提升泵运行组合，观察提升能耗与水位稳定性。',
+        elements:[['适用工艺单元','二沉池'],['优化目标','泵组运行能耗'],['更新方式','自动寻优'],['复核方式','人工复核']],
+        events:[
+          ev(-68,'10:20','策略下发','V1.0','策略初始化并下发至工艺智控系统','德清AI算法控制','成功','正常'),
+          ev(-45,'13:50','自动寻优','V1.1','按水位变化调整泵组运行方式','德清AI算法控制','成功','正常'),
+          ev(-14,'09:10','自动寻优','V1.2','结合后续工艺需求修正参数','德清AI算法控制','成功','正常')
+        ]}
+    ];
+
+    // 输出指令按智能体类型生成，数值为演示数据，结构参照用户提供的 AI-OS 执行记录截图。
+    function cmdNum(seed,i,min,max,digits=0){return (min+(max-min)*pseudo(seed,i)).toFixed(digits)}
+    const CMD_GEN={
+      '中枢智能体':s=>[
+        `实时：全厂进水流量 ${cmdNum(s,1,470,560)}m³/h，出水COD ${cmdNum(s,2,18,23,1)}mg/L，吨水电耗 ${cmdNum(s,3,.24,.32,3)}kWh/m³`,
+        `AI推荐：提升、曝气、加药环节负荷分配比例 ${cmdNum(s,4,42,52)}:${cmdNum(s,5,28,34)}:${cmdNum(s,6,12,18)}`,
+        '下发：提升、曝气、加药智能体目标值同步更新'
+      ],
+      '进水提升泵智能体':s=>{
+        const hz=cmdNum(s,6,45,50,1);
+        return [
+          `实时：出水流量 ${cmdNum(s,1,470,520)}m³/h，进水流量卡尔曼均值 ${cmdNum(s,2,550,590,2)}m³/h，液位均值 ${cmdNum(s,3,4.6,5.4,2)}m`,
+          `AI推荐：进水流量目标值 ${cmdNum(s,4,4.2,4.8,1)}m，泵组运行 ${cmdNum(s,5,2,3)} 台`,
+          `变频器1：反馈 ${hz}Hz，下限 45Hz，上限 50Hz，控制输出 ${hz}Hz`
+        ];
+      },
+      '曝气智能体':s=>{
+        const pct=cmdNum(s,5,72,96,1);
+        return [
+          `实时：好氧池溶解氧均值 ${cmdNum(s,1,1.8,2.6,2)}mg/L，进水瞬时流量 ${cmdNum(s,2,470,560)}m³/h`,
+          `AI推荐：溶解氧目标值 ${cmdNum(s,3,1.8,2.2,1)}mg/L，风机运行 ${cmdNum(s,4,2,3)} 台`,
+          `风机1：反馈 ${pct}%，下限 60.0%，上限 100.0%，控制输出 ${pct}%`
+        ];
+      },
+      '碳源投加智能体':s=>{
+        const flow=cmdNum(s,4,15,21,1);
+        return [
+          `实时：缺氧池ORP ${cmdNum(s,1,450,560)}mV，硝态氮 ${cmdNum(s,2,60,95,2)}mg/L`,
+          `AI推荐：碳源投加流量目标值 ${cmdNum(s,3,16,22,1)}L/h`,
+          `加药泵1：反馈 ${flow}L/h，下限 8.0L/h，上限 30.0L/h，控制输出 ${flow}L/h`
+        ];
+      },
+      '除磷加药智能体':s=>{
+        const flow=cmdNum(s,4,9,13,1);
+        return [
+          `实时：出水总磷 ${cmdNum(s,1,.05,.12,2)}mg/L，高效沉淀池进水流量 ${cmdNum(s,2,570,640)}m³/h`,
+          `AI推荐：除磷剂投加流量目标值 ${cmdNum(s,3,10,14,1)}L/h`,
+          `加药泵1：反馈 ${flow}L/h，下限 4.0L/h，上限 20.0L/h，控制输出 ${flow}L/h`
+        ];
+      },
+      '厂站网联控智能体':s=>{
+        const hz=cmdNum(s,5,42,49,1);
+        return [
+          `实时：进水瞬时流量 ${cmdNum(s,1,540,620)}m³/h，出水瞬时流量 ${cmdNum(s,2,550,630)}m³/h`,
+          `AI推荐：提升泵组运行 ${cmdNum(s,3,2,3)} 台，厂站网调度目标 ${cmdNum(s,4,320,380)}m³/h`,
+          `提升泵3：反馈 ${hz}Hz，下限 42Hz，上限 50Hz，控制输出 ${hz}Hz`
+        ];
+      },
+      '加活性炭智能体':s=>{
+        const kg=cmdNum(s,4,17,25,1);
+        return [
+          `实时：出水色度 ${cmdNum(s,1,10,16)} 度，反硝化滤池出水COD ${cmdNum(s,2,16,22,1)}mg/L`,
+          `AI推荐：活性炭投加量目标值 ${cmdNum(s,3,18,26,1)}kg/h`,
+          `给料机1：反馈 ${kg}kg/h，下限 8.0kg/h，上限 32.0kg/h，控制输出 ${kg}kg/h`
+        ];
+      },
+      '中间提升泵智能体':s=>{
+        const hz=cmdNum(s,4,45,50,1);
+        return [
+          `实时：二沉池液位 ${cmdNum(s,1,2.2,3.0,2)}m，高效沉淀池进水流量 ${cmdNum(s,2,570,630)}m³/h`,
+          `AI推荐：中间提升泵运行 ${cmdNum(s,3,1,2)} 台`,
+          `变频器2：反馈 ${hz}Hz，下限 45Hz，上限 50Hz，控制输出 ${hz}Hz`
+        ];
+      }
+    };
+    function buildCmd(l,seed){
+      if(l.type==='策略下发')return [`策略初始化并下发至工艺智控系统`,`方案版本：${l.version}，下发时间：${l.time}`];
+      if(l.type==='人工调整')return [`人工设定：${l.summary}`,`生效时间：${l.time}`];
+      const gen=CMD_GEN[l.agent];
+      return gen?gen(seed):[l.summary];
+    }
+
+    // 人工接管记录：参照用户提供的 AI-OS 控制信息截图；时间、原因、人员、控制信息均为虚构演示数据。
+    const TAKEOVER_TEMPLATE=[
+      {day:-27,hm:'09:10',dur:120,agent:'曝气智能体',scope:'好氧池',units:['好氧池'],reason:'工艺异常',detail:'好氧池溶解氧短时波动，人工接管核对曝气分配。',by:'周晓峰（工艺主管）',recovery:'自动恢复',snap:['实时：一期好氧末端溶解氧 5.29 mg/L；目标值 0.44 mg/L','1号风机运行，反馈 95.7%，上限 100.0%，下限 96.0%','2期好氧末端溶解氧 1.26 mg/L；目标值 0.48 mg/L']},
+      {day:-24,hm:'14:35',dur:90,agent:'碳源投加智能体',scope:'缺氧池',units:['缺氧池'],reason:'仪表故障',detail:'缺氧池在线仪表数据异常，人工接管维持碳源投加。',by:'李海峰（运行三班）',recovery:'人工恢复',snap:['缺氧池 ORP 498.96 mV；硝态氮 87.18 mg/L','碳源投加流量 18.6 L/h；目标值 20.0 L/h','在线仪表信号中断 12 分钟，人工接管后恢复']},
+      {day:-21,hm:'08:20',dur:240,agent:'厂站网联控智能体',scope:'进水—出水',units:['粗格栅及提升泵房','消毒接触池'],reason:'进水负荷',detail:'进水负荷突增，人工接管协调泵组与出水调度。',by:'王建军（运行一班）',recovery:'自动恢复',snap:['进水瞬时流量 576 m³/h；进水COD 206.54 mg/L','出水瞬时流量 598 m³/h；出水COD 19.61 mg/L','提升泵组运行 3 台，集水井液位 2.8 m']},
+      {day:-18,hm:'16:05',dur:150,agent:'除磷加药智能体',scope:'高效沉淀池',units:['高效沉淀池'],reason:'策略调整',detail:'工艺主管调整除磷加药策略，人工接管验证投加效果。',by:'周晓峰（工艺主管）',recovery:'人工恢复',snap:['出水总磷 0.09 mg/L；目标控制值 0.10 mg/L','除磷剂投加流量 12.4 L/h；调整前 10.8 L/h','高效沉淀池进水流量 612 m³/h']},
+      {day:-14,hm:'10:40',dur:180,agent:'进水提升泵智能体',scope:'粗格栅及提升泵房',units:['粗格栅及提升泵房'],reason:'设备检修',detail:'泵组检修，人工接管控制提升泵运行。',by:'陈志强（运行二班）',recovery:'人工恢复',snap:['集水井液位 3.1 m；泵组运行 2 台','检修泵组 1#，退出自动控制','进水瞬时流量 548 m³/h']},
+      {day:-11,hm:'21:15',dur:180,agent:'加活性炭智能体',scope:'高效沉淀池、反硝化滤池',units:['高效沉淀池','反硝化滤池'],reason:'水质波动',detail:'出水色度短时升高，人工接管调整活性炭投加。',by:'赵丽娟（污泥班组）',recovery:'自动恢复',snap:['出水色度 18 度；目标控制值 15 度','活性炭投加量 26.5 kg/h；调整前 20.0 kg/h','反硝化滤池出水COD 21.36 mg/L']},
+      {day:-8,hm:'13:30',dur:120,agent:'中间提升泵智能体',scope:'二沉池、高效沉淀池',units:['二沉池','高效沉淀池'],reason:'设备检修',detail:'中间提升泵切换，人工接管维持二沉池水位。',by:'陈志强（运行二班）',recovery:'人工恢复',snap:['二沉池液位 2.6 m；目标区间 2.2—3.0 m','中间提升泵运行 2 台，切换泵组 2#','高效沉淀池进水流量 590 m³/h']},
+      {day:-5,hm:'07:50',dur:210,agent:'曝气智能体',scope:'好氧池',units:['好氧池','细格栅及曝气沉砂池'],reason:'进水量变化',detail:'早高峰水量上升，人工接管调整曝气量。',by:'王建军（运行一班）',recovery:'自动恢复',snap:['进水瞬时流量 631 m³/h；较夜间上升 18%','好氧池溶解氧 2.86 mg/L；目标值 2.0 mg/L','风机运行 2 台，风量 1860 m³/h']},
+      {day:-2,hm:'15:20',dur:60,agent:'碳源投加智能体',scope:'缺氧池',units:['缺氧池'],reason:'现场操作',detail:'现场校准碳源加药泵，人工接管投加。',by:'李海峰（运行三班）',recovery:'人工恢复',snap:['碳源加药泵校准中，自动控制暂停','缺氧池 ORP 512.30 mV；硝态氮 92.40 mg/L','碳源投加流量 19.2 L/h']},
+      {ongoing:true,dur:95,agent:'中枢智能体',scope:'全厂',units:['全厂'],reason:'出水风险',detail:'出水指标接近内控线，人工接管核对全厂运行参数。',by:'周晓峰（工艺主管）',recovery:'待恢复',snap:['出水COD 19.61 mg/L；出水总氮 5.83 mg/L；出水总磷 0.09 mg/L','进水COD 206.54 mg/L；进水氨氮 30.32 mg/L','全厂提升、曝气、加药智能体运行中']}
+    ];
+
+
+
+    let strategies=[],logs=[],takeovers=[];
+    let activeTab='autonomy';
+    let sPage=1,sSize=5,tPage=1,tSize=5;
+    let q1={start:'',end:'',agent:'',result:''};
+    let q2={start:'',end:''};
+    let q3={start:'',end:'',agent:''};
+
+    function compactDate(s){return s.slice(0,10).replace(/-/g,'')}
+    function buildData(){
+      const prefix=PLANT_CODE[currentPlant]||'JL';
+      const seq={};
+      strategies=[];logs=[];
+      STRATEGY_TEMPLATE.forEach((t,idx)=>{
+        const id=`CL-${prefix}-${pad(idx+1)}`;
+        const unit=t.unitLabel||(t.unitKey?unitNameByKey(t.unitKey):'全厂');
+        const evs=t.events.map((e,ei)=>{
+          const item={
+            ...e,
+            time:dateTimeFromNow(e.day,e.hm),
+            strategyId:id,strategyName:t.name,level:t.level,unit,agent:t.agent,plant:currentPlant,
+            mode:t.agent==='曝气智能体'?AERATION_RUN_MODE:''
+          };
+          item.cmd=buildCmd(item,(idx+1)*131+Math.abs(e.day)*7+ei*17);
+          return item;
+        }).sort((a,b)=>a.time.localeCompare(b.time));
+        evs.forEach(e=>{
+          const key=compactDate(e.time);
+          seq[key]=(seq[key]||0)+1;
+          e.id=`RZ-${prefix}-${key}-${pad(seq[key],3)}`;
+          e.fetchTime=e.status==='缺失'?'':addMinutes(e.time,5);
+          logs.push(e);
+        });
+        const last=evs[evs.length-1];
+        strategies.push({id,name:t.name,level:t.level,unit,agent:t.agent,objective:t.objective,elements:t.elements,events:evs,version:last.version,updated:last.time,first:evs[0].time,plant:currentPlant});
+      });
+      logs.sort((a,b)=>b.time.localeCompare(a.time));
+      takeovers=buildTakeoverData(prefix);
+    }
+    function buildTakeoverData(prefix){
+      return TAKEOVER_TEMPLATE.map((t,i)=>{
+        const startMs=t.ongoing?Date.now()-t.dur*60000:new Date(dateTimeFromNow(t.day,t.hm).replace(' ','T')).getTime();
+        const endMs=t.ongoing?null:startMs+t.dur*60000;
+        const start=fmtDateTime(new Date(startMs));
+        const key=compactDate(start);
+        const strategy=strategies.find(x=>x.agent===t.agent);
+        return {
+          ...t,
+          id:`JJ-${prefix}-${key}-${pad(i+1,3)}`,
+          start,startMs,endMs,
+          end:endMs?fmtDateTime(new Date(endMs)):'',
+          durationMin:t.ongoing?Math.round((Date.now()-startMs)/60000):t.dur,
+          status:t.ongoing?'进行中':'已恢复',
+          strategyId:strategy?strategy.id:'',
+          strategyName:strategy?strategy.name:'',
+          evidenceId:`JJZJ-${prefix}-${key}-${pad(i+1,3)}`,
+          plant:currentPlant
+        };
+      }).sort((a,b)=>b.startMs-a.startMs);
+    }
+    function defaultRange(){
+      const today=new Date();today.setHours(0,0,0,0);
+      const start=new Date(today);start.setDate(today.getDate()-29);
+      return {start:fmtDate(start),end:fmtDate(today)};
+    }
+    function fillAgents(sel){
+      const all=document.createElement('option');all.value='';all.textContent='全部';sel.append(all);
+      AGENTS.forEach(a=>{const o=document.createElement('option');o.value=a.name;o.textContent=a.name;sel.append(o)});
+    }
+    function readQ1(){
+      q1={start:$('s-start').value,end:$('s-end').value,agent:$('s-agent').value,result:$('s-result').value};
+    }
+    function readQ2(){
+      q2={start:$('a-start').value,end:$('a-end').value};
+    }
+    function readQ3(){
+      q3={start:$('t-start').value,end:$('t-end').value,agent:$('t-agent').value};
+    }
+
+    function periodBounds(q){
+      const nowMs=Date.now();
+      const start=new Date(`${q.start||fmtDate(new Date())}T00:00:00`);
+      let end=new Date(`${q.end||fmtDate(new Date())}T23:59:59`);
+      if(end.getTime()>nowMs)end=new Date(nowMs);
+      if(start.getTime()>end.getTime())return {start:end,end};
+      return {start,end};
+    }
+    function inPeriod(time,b){const t=new Date(time.replace(' ','T'));return t>=b.start&&t<=b.end}
+    function logRows(q){
+      const b=periodBounds(q);
+      return logs.filter(l=>inPeriod(l.time,b)).filter(l=>{
+        if(q.agent&&l.agent!==q.agent)return false;
+        if(q.result&&l.result!==q.result)return false;
+        return true;
+      });
+    }
+
+    function resultTag(result){const cls={'成功':'ok','失败':'err'}[result]||'muted';return `<span class="st ${cls}">${esc(result)}</span>`}
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+    function pagerHtml(total,page,pages,size,prefix){
+      return `<span class="total">共 ${total} 条</span><span>第 ${page} / ${pages} 页</span><select data-size="${prefix}" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="pg-btn" type="button" data-prev="${prefix}" ${page===1?'disabled':''}>上一页</button><button class="pg-btn" type="button" data-next="${prefix}" ${page===pages?'disabled':''}>下一页</button>`;
+    }
+
+    function render(){
+      document.querySelectorAll('[data-tab]').forEach(b=>{const on=b.dataset.tab===activeTab;b.classList.toggle('active',on);b.setAttribute('aria-selected',String(on))});
+      $('strategyView').hidden=activeTab!=='strategy';
+      $('modelView').hidden=activeTab!=='model';
+      $('autonomyView').hidden=activeTab!=='autonomy';
+      $('takeoversView').hidden=activeTab!=='takeovers';
+      if(activeTab==='strategy')renderStrategy();
+      else if(activeTab==='model')renderModel();
+      else if(activeTab==='takeovers')renderTakeovers();
+      else renderAutonomy();
+    }
+    function renderModel(){
+      const rows=AGENTS.map(a=>({...a}));
+      rows.sort((a,b)=>b.modelUpdated.localeCompare(a.modelUpdated));
+      $('modelBody').innerHTML=rows.map(a=>`<tr>
+        <td>${esc(a.name)}</td>
+        <td><span class="st ${a.status==='运行中'?'ok':'muted'}">${esc(a.status)}</span></td>
+        <td class="num">${a.runTotal}</td>
+        <td class="num">${a.runToday}</td>
+        <td class="mono">${esc(a.modelUpdated)}</td>
+        <td><button class="link" type="button" data-config="${esc(a.id)}">配置</button></td>
+      </tr>`).join('')||'<tr class="empty-row"><td colspan="6">暂无智能体数据</td></tr>';
+      $('modelPager').innerHTML=`<span class="total">共 ${rows.length} 条</span>`;
+      document.querySelectorAll('[data-config]').forEach(b=>b.onclick=()=>openConfig(b.dataset.config));
+    }
+    function openConfig(id){
+      const a=AGENTS.find(x=>x.id===id);if(!a)return;
+      if(id==='aeration'){openAerationConfig(a);return}
+      const params=AGENT_PARAMS[id]||[];
+      $('configTitle').textContent=`策略配置 · ${a.name}`;
+      $('configBody').innerHTML=`<table class="cfg-table" aria-label="${esc(a.name)}策略配置参数">
+        <thead><tr><th>参数</th><th>设定值</th></tr></thead>
+        <tbody>${params.map(([k,v])=>`<tr><td class="cfg-name">${esc(k)}</td><td><input type="text" value="${esc(v)}" readonly aria-label="${esc(k)}"></td></tr>`).join('')||'<tr><td colspan="2" class="hint">暂无策略配置参数</td></tr>'}</tbody>
+      </table>`;
+      $('configModal').hidden=false;
+    }
+    function closeConfig(){$('configModal').hidden=true;$('configBody').innerHTML=''}
+    function openAerationConfig(a){
+      const modes=AERATION_CONFIG.modes;
+      $('configTitle').textContent=`${a.name}配置`;
+      $('configBody').innerHTML=`<div class="cfg-tabs" role="tablist" aria-label="曝气运行模式">${modes.map(m=>`<button class="cfg-tab" type="button" role="tab" aria-selected="false" data-mode="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div>
+        <table class="cfg-table" aria-label="${esc(a.name)}策略配置参数">
+          <thead><tr><th>参数</th><th>设定值</th></tr></thead>
+          <tbody id="aerationParams"></tbody>
+        </table>`;
+      renderAerationParams(AERATION_RUN_MODE);
+      $('configBody').querySelectorAll('.cfg-tab').forEach(b=>b.onclick=()=>renderAerationParams(b.dataset.mode));
+      $('configModal').hidden=false;
+    }
+    function renderAerationParams(mode){
+      const m=AERATION_CONFIG.modes.find(x=>x.name===mode)||AERATION_CONFIG.modes[0];
+      $('aerationParams').innerHTML=m.params.map(([k,v])=>`<tr><td class="cfg-name">${esc(k)}</td><td><input type="text" value="${esc(v)}" readonly aria-label="${esc(k)}"></td></tr>`).join('');
+      $('configBody').querySelectorAll('.cfg-tab').forEach(b=>{const on=b.dataset.mode===m.name;b.classList.toggle('active',on);b.setAttribute('aria-selected',String(on))});
+    }
+    function renderStrategy(){
+      const rows=logRows(q1);
+      const pages=Math.max(1,Math.ceil(rows.length/sSize));
+      sPage=Math.min(sPage,pages);
+      const visible=rows.slice((sPage-1)*sSize,sPage*sSize);
+      $('strategyBody').innerHTML=visible.map(logRowHtml).join('')||'<tr class="empty-row"><td colspan="6">暂无符合条件的执行日志</td></tr>';
+      $('strategyPager').innerHTML=pagerHtml(rows.length,sPage,pages,sSize,'s');
+      bindStrategyEvents();
+    }
+    function logRowHtml(l){
+      return `<tr class="main-row">
+        <td class="stick-l mono">${esc(l.time)}</td>
+        <td>${esc(l.agent)}${l.mode?`/${esc(l.mode)}`:''}</td>
+        <td class="mono">${esc(l.version)}</td>
+        <td>${esc(l.operator)}</td>
+        <td>${resultTag(l.result)}</td>
+        <td><div class="cmd-lines">${l.cmd&&l.cmd.length?l.cmd.map(c=>`<div>${esc(c)}</div>`).join(''):'<span class="hint">未抓取到输出指令</span>'}</div></td>
+      </tr>`;
+    }
+    function bindStrategyEvents(){
+      $('strategyPager').querySelectorAll('[data-prev],[data-next]').forEach(b=>b.onclick=()=>{sPage+=b.dataset.prev?-1:1;renderStrategy()});
+      $('strategyPager').querySelectorAll('[data-size]').forEach(sel=>sel.onchange=()=>{sSize=+sel.value;sPage=1;renderStrategy()});
+    }
+
+    function autonomyRows(){
+      return AGENTS.map((a,i)=>({...a,seed:i+PLANTS.indexOf(currentPlant)*19+11}));
+    }
+    function pseudo(seed,i){return ((seed*9301+(i+1)*49297)%233280)/233280}
+    function splitByDay(start,end){
+      const out=[];let cursor=start;
+      while(cursor<end){
+        const d=new Date(cursor);
+        const nextDay=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime();
+        const segEnd=Math.min(end,nextDay);
+        out.push([cursor,segEnd]);
+        cursor=segEnd;
+      }
+      return out;
+    }
+    function manualRangesFor(name,b){
+      const start=b.start.getTime(),end=b.end.getTime(),out=[];
+      takeovers.filter(t=>t.agent===name).forEach(t=>{
+        const s=Math.max(t.startMs,start),e=Math.min(t.endMs||Date.now(),end);
+        if(e>s)out.push(...splitByDay(s,e));
+      });
+      return out.sort((a,c)=>a[0]-c[0]);
+    }
+    function autoSegmentsBetween(ranges,start,end){
+      const out=[];let cursor=start;
+      ranges.forEach(([s,e])=>{if(s>cursor)out.push([cursor,s]);cursor=Math.max(cursor,e)});
+      if(cursor<end)out.push([cursor,end]);
+      return out;
+    }
+    function fmtMonthDay(t){const d=new Date(t);return `${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+    function timelineMetrics(rows,b){
+      const rowTotal=b.end.getTime()-b.start.getTime()+1;
+      const data=rows.map(r=>{
+        const ranges=manualRangesFor(r.name,b);
+        const man=ranges.reduce((n,[s,e])=>n+(e-s),0);
+        const auto=Math.max(0,rowTotal-man);
+        const times=logs.filter(l=>l.agent===r.name&&inPeriod(l.time,b)).map(l=>new Date(l.time.replace(' ','T')).getTime()).sort((x,y)=>x-y);
+        const updateFreq=times.length>1?Math.round((times[times.length-1]-times[0])/(times.length-1)/60000):null;
+        return {...r,ranges,autoSegments:autoSegmentsBetween(ranges,b.start.getTime(),b.end.getTime()+1),man,auto,autoRate:rowTotal?auto/rowTotal*100:0,updateFreq};
+      });
+      return {data,rowTotal};
+    }
+    function timelineSvg(data,b){
+      const W=1200,rowH=38,left=220,right=20,top=8,axis=26,chartW=W-left-right;
+      const H=top+data.length*rowH+axis;
+      const totalMs=b.end.getTime()-b.start.getTime()+1;
+      const x=t=>left+(t-b.start.getTime())/totalMs*chartW;
+      const colors={auto:'#CFE4ED',manual:'#E39217'};
+      const tip=(r,label,st,en)=>`${r.name}（${r.scope}）
+${label}
+开始时间：${fmtDateTime(new Date(st))}
+结束时间：${fmtDateTime(new Date(en))}`;
+      let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="运行时序分布">`;
+      for(let i=0;i<5;i++){
+        const t=b.start.getTime()+totalMs*i/4;
+        const xx=x(t);
+        s+=`<line x1="${xx.toFixed(1)}" y1="${top}" x2="${xx.toFixed(1)}" y2="${H-axis}" stroke="#E9EFF6" stroke-dasharray="3 4"/>`;
+        s+=`<text x="${xx.toFixed(1)}" y="${H-9}" text-anchor="${i===0?'start':i===4?'end':'middle'}" font-size="11" fill="#7E93A9">${fmtMonthDay(t)}</text>`;
+      }
+      data.forEach((r,ri)=>{
+        const y=top+ri*rowH;
+        s+=`<rect x="${left}" y="${y+6}" width="${chartW}" height="${rowH-12}" fill="#F7F9FC"/>`;
+        s+=`<text x="${left-12}" y="${y+23}" text-anchor="end" font-size="12" fill="#16283C">${esc(r.name)}</text>`;
+        r.autoSegments.forEach(([st,en])=>{
+          const xx=x(st),ww=Math.max(1,x(en)-x(st));
+          s+=`<rect x="${xx.toFixed(1)}" y="${y+6}" width="${ww.toFixed(1)}" height="${rowH-12}" fill="${colors.auto}"><title>${esc(tip(r,'自动运行',st,en))}</title></rect>`;
+        });
+        r.ranges.forEach(([st,en])=>{
+          const xx=x(st),ww=Math.max(1,x(en)-x(st));
+          s+=`<rect x="${xx.toFixed(1)}" y="${y+6}" width="${ww.toFixed(1)}" height="${rowH-12}" fill="${colors.manual}"><title>${esc(tip(r,'人工接管',st,en))}</title></rect>`;
+        });
+      });
+      s+=`</svg>`;
+      return s;
+    }
+
+    function renderAutonomy(){
+      const b=periodBounds(q2);
+      const rows=autonomyRows();
+      const m=timelineMetrics(rows,b);
+      if(!rows.length){
+        $('timelinePanel').innerHTML='<div class="state-empty">暂无可展示的智能体运行状态</div>';
+        $('runStatsBody').innerHTML='';
+      }else{
+        $('timelinePanel').innerHTML=`
+          <div class="timeline-head">
+            <h3>运行时序分布</h3>
+            <div class="legend"><span class="legend-item"><i class="auto"></i>自动运行</span><span class="legend-item"><i class="manual"></i>人工接管</span></div>
+          </div>
+          ${timelineSvg(m.data,b)}`;
+        $('runStatsBody').innerHTML=m.data.map(r=>`<tr>
+          <td>${esc(r.name)}</td>
+          <td class="num">${r.updateFreq==null?'—':r.updateFreq}</td>
+          <td class="num rate-cell"><b>${r.autoRate.toFixed(1)}%</b></td>
+        </tr>`).join('');
+      }
+    }
+    function renderTakeovers(){
+      const b=periodBounds(q3);
+      const rows=takeovers.filter(t=>inPeriod(t.start,b)).filter(t=>!q3.agent||t.agent===q3.agent);
+      const pages=Math.max(1,Math.ceil(rows.length/tSize));
+      tPage=Math.min(tPage,pages);
+      const visible=rows.slice((tPage-1)*tSize,tPage*tSize);
+      $('takeoverList').innerHTML=visible.map(t=>`<tr class="main-row">
+        <td>${esc(t.agent)}</td>
+        <td>${esc(t.reason)}</td>
+        <td class="mono">${esc(t.start)}</td>
+        <td class="mono">${esc(t.end||'—')}</td>
+        <td>${esc(t.by)}</td>
+      </tr>`).join('')||'<tr class="empty-row"><td colspan="5">暂无人工接管记录</td></tr>';
+      $('takeoverPager').innerHTML=pagerHtml(rows.length,tPage,pages,tSize,'t');
+      $('takeoverPager').querySelectorAll('[data-prev],[data-next]').forEach(b=>b.onclick=()=>{tPage+=b.dataset.prev?-1:1;renderTakeovers()});
+      $('takeoverPager').querySelectorAll('[data-size]').forEach(sel=>sel.onchange=()=>{tSize=+sel.value;tPage=1;renderTakeovers()});
+    }
+
+    function bind(){
+      document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(activeTab===b.dataset.tab)return;activeTab=b.dataset.tab;render()});
+      $('s-search').onclick=()=>{readQ1();if(!q1.start||!q1.end){toast('请选择执行时间');return}if(q1.start>q1.end){toast('开始日期不能晚于结束日期');return}sPage=1;renderStrategy()};
+      $('s-reset').onclick=()=>{const r=defaultRange();$('s-start').value=r.start;$('s-end').value=r.end;$('s-agent').value='';$('s-result').value='';readQ1();sPage=1;renderStrategy()};
+      $('a-search').onclick=()=>{readQ2();if(!q2.start||!q2.end){toast('请选择评价周期');return}if(q2.start>q2.end){toast('开始日期不能晚于结束日期');return}renderAutonomy()};
+      $('a-reset').onclick=()=>{const r=defaultRange();$('a-start').value=r.start;$('a-end').value=r.end;readQ2();renderAutonomy()};
+      $('t-search').onclick=()=>{readQ3();if(!q3.start||!q3.end){toast('请选择时间范围');return}if(q3.start>q3.end){toast('开始日期不能晚于结束日期');return}tPage=1;renderTakeovers()};
+      $('t-reset').onclick=()=>{const r=defaultRange();$('t-start').value=r.start;$('t-end').value=r.end;$('t-agent').value='';readQ3();tPage=1;renderTakeovers()};
+      $('configClose').onclick=closeConfig;
+      $('configOk').onclick=closeConfig;
+      $('configModal').addEventListener('click',e=>{if(e.target===$('configModal'))closeConfig()});
+      window.addEventListener('message',event=>{
+        const plant=event.data&&event.data.type==='plant-change'?event.data.plant:null;
+        if(plant&&PLANTS.includes(plant)&&plant!==currentPlant){
+          currentPlant=plant;buildData();sPage=1;tPage=1;render();
+        }
+      });
+    }
+
+    function init(){
+      const r=defaultRange();
+      $('s-start').value=r.start;$('s-end').value=r.end;
+      $('a-start').value=r.start;$('a-end').value=r.end;
+      $('t-start').value=r.start;$('t-end').value=r.end;
+      fillAgents($('s-agent'));fillAgents($('t-agent'));
+      readQ1();readQ2();readQ3();
+      buildData();
+      bind();
+      render();
+    }
+    init();
+  </script>
+</body>
+</html>
