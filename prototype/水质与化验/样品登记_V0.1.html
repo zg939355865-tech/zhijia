@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>样品登记</title>
+  <!-- 2026-12-17：依据用户讨论生成样品登记原型；同日按用户要求调整字段与状态口径。
+       菜单依据：智驾_菜单页_V0.1.html「水质与化验／检验执行与分析／样品登记」。
+       业务口径：
+       1. 字段：样品条码、状态、采样点、采样时间（默认当前时间）、采样人、关联水质检验单、所属工厂、创建人、创建时间、备注。
+       2. 状态仅“待关联、已关联”：未关联水质检验单为待关联，关联后转为已关联。
+       3. “关联水质检验单”在本页只读：由水质检验单选择样品条码后反写检验单号，并同步状态为已关联。
+       4. 一个样品只关联一张水质检验单；一张水质检验单可关联多个样品。
+       5. 列表操作列提供编辑、删除，操作列横向滚动时固定右侧；删除仅允许“待关联”样品，已关联样品不允许删除。
+       6. 编辑沿用页面视图，可改采样点、采样时间、备注；样品条码、状态、关联水质检验单、所属工厂、创建信息只读。
+       演示假设（待确认）：样品条码按“S+日期+三位流水”演示生成；水质检验单候选及人员、时间均为虚构演示；
+       关联推荐规则为同采样点且同日送检，实际可按采样时间窗配置。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-weight:400}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .btn.sm{height:26px;padding:0 10px;font-size:13px}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;padding:20px 24px;flex:none}
+    .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
+    .query .range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px}
+    .range-inputs .control{flex:1;min-width:0}
+    .range-inputs span{color:var(--gray-l)}
+    .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .query-ops{grid-column:4/5;display:flex;justify-content:flex-end;gap:8px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:2;background:var(--bg-soft);font-weight:600;color:var(--gray)}
+    tbody tr:hover{background:#f8fbfc}
+    .check{position:sticky;left:0;z-index:3;width:44px;min-width:44px;text-align:center;background:var(--panel-bg)}
+    th.check{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.check{background:#f8fbfc}
+    .id-col{position:sticky;left:44px;z-index:3;min-width:150px;background:var(--panel-bg)}
+    th.id-col{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.id-col{background:#f8fbfc}
+    tbody tr.selected,tbody tr.selected:hover{background:var(--info-bg)}
+    tbody tr.selected td.check,tbody tr.selected td.id-col,tbody tr.selected td.ops,tbody tr.selected:hover td.check,tbody tr.selected:hover td.id-col,tbody tr.selected:hover td.ops{background:var(--info-bg)}
+    .ops{position:sticky;right:0;z-index:3;min-width:120px;background:var(--panel-bg)}
+    th.ops{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.ops{background:#f8fbfc}
+    .row-ops{display:flex;gap:12px}
+    .link{padding:3px 0;border:0;background:none;color:var(--teal);cursor:pointer}
+    .link:disabled{color:var(--gray-l);cursor:not-allowed}
+    .status{display:inline-block;padding:3px 8px;border-radius:3px;background:var(--info-bg);color:var(--teal)}
+    .status.wait{background:var(--warn-bg);color:var(--gold)}
+    .status.done{background:var(--ok-bg);color:var(--ok)}
+    .muted{color:var(--gray-l)}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
+    .pager .total{margin-right:auto;color:var(--gray)}
+    .pager select{width:100px}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .tabs{margin:0 0 20px;border-bottom:1px solid var(--line-soft)}
+    .tab{display:inline-block;padding:10px 16px;color:var(--teal);border-bottom:2px solid var(--teal)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field.span2{grid-column:span 2}
+    .field.span3{grid-column:1/-1}
+    .field label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
+    .field .value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere}
+    .field .value .control{height:28px}
+    .error{min-height:20px;margin:12px 0 0;color:var(--err)}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query .range{grid-column:1/-1}.query-ops{grid-column:1/-1;justify-content:flex-end}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query .range{grid-column:1/-1}.query-ops{justify-content:flex-start}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head">
+      <h1 id="title">样品登记</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="panel query" id="query">
+      <label>样品条码<input class="control" id="q-id" placeholder="请输入"></label>
+      <label>采样点<input class="control" id="q-point" placeholder="请输入"></label>
+      <label>状态<select class="control" id="q-status"><option value="">全部</option><option>待关联</option><option>已关联</option></select></label>
+      <label>采样人<input class="control" id="q-sampler" placeholder="请输入"></label>
+      <label>关联水质检验单<input class="control" id="q-sheet" placeholder="请输入"></label>
+      <label class="range">采样时间<span class="range-inputs"><input class="control" id="q-start" type="date" aria-label="采样开始日期"><span>至</span><input class="control" id="q-end" type="date" aria-label="采样结束日期"></span></label>
+      <div class="query-ops"><button class="btn" type="button" id="reset">重置</button><button class="btn primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="table-wrap">
+        <table style="min-width:1500px">
+          <colgroup>
+            <col style="width:44px"><col style="width:150px"><col style="width:90px"><col style="width:110px"><col style="width:150px"><col style="width:100px"><col style="width:160px"><col style="width:120px"><col style="width:100px"><col style="width:160px"><col style="width:180px"><col style="width:120px">
+          </colgroup>
+          <thead>
+            <tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th class="id-col">样品条码</th><th>状态</th><th>采样点</th><th>采样时间</th><th>采样人</th><th>关联水质检验单</th><th>所属工厂</th><th>创建人</th><th>创建时间</th><th>备注</th><th class="ops">操作</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="pager" id="pager"></footer>
+    </section>
+
+    <section class="panel form" id="form" hidden></section>
+  </main>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    function nowLocal(){const d=new Date();const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
+    const FACTORY=new URLSearchParams(location.search).get('plant')||'江陵污水厂';
+    const POINTS=['中能','昌隆','二期总出','二期二沉','二期好1','二期好2','二期好3','二期缺1','二期缺2','二期厌氧','进水口','出水口','一期总出','一期好氧','加药间'];
+
+    // 样品数据：覆盖待关联、已关联；一张水质检验单可关联多个样品。
+    let rows=[
+      {id:'S20261217001',status:'已关联',point:'中能',sampledAt:'2026-12-17 07:40:00',sampler:'杨忠英',sheetId:'WW261217001',factory:FACTORY,creator:'杨忠英',createdAt:'2026-12-17 07:42:00',remark:''},
+      {id:'S20261217002',status:'已关联',point:'中能',sampledAt:'2026-12-17 07:42:00',sampler:'杨忠英',sheetId:'WW261217001',factory:FACTORY,creator:'杨忠英',createdAt:'2026-12-17 07:44:00',remark:'平行样'},
+      {id:'S20261217003',status:'已关联',point:'昌隆',sampledAt:'2026-12-17 07:45:00',sampler:'沈华仙',sheetId:'WW261217002',factory:FACTORY,creator:'沈华仙',createdAt:'2026-12-17 07:47:00',remark:''},
+      {id:'S20261217004',status:'待关联',point:'二期总出',sampledAt:'2026-12-17 08:00:00',sampler:'任健忠',sheetId:'',factory:FACTORY,creator:'任健忠',createdAt:'2026-12-17 08:02:00',remark:''},
+      {id:'S20261217005',status:'待关联',point:'二期总出',sampledAt:'2026-12-17 08:02:00',sampler:'任健忠',sheetId:'',factory:FACTORY,creator:'任健忠',createdAt:'2026-12-17 08:04:00',remark:'现场空白样'},
+      {id:'S20261217006',status:'已关联',point:'二期二沉',sampledAt:'2026-12-17 08:05:00',sampler:'杨忠英',sheetId:'WW261217004',factory:FACTORY,creator:'杨忠英',createdAt:'2026-12-17 08:07:00',remark:''},
+      {id:'S20261217007',status:'已关联',point:'二期好1',sampledAt:'2026-12-17 08:10:00',sampler:'沈华仙',sheetId:'WW261217007',factory:FACTORY,creator:'沈华仙',createdAt:'2026-12-17 08:12:00',remark:''},
+      {id:'S20261217008',status:'待关联',point:'二期好2',sampledAt:'2026-12-17 08:12:00',sampler:'沈华仙',sheetId:'',factory:FACTORY,creator:'沈华仙',createdAt:'2026-12-17 08:14:00',remark:'平行样'},
+      {id:'S20261217009',status:'已关联',point:'二期缺2',sampledAt:'2026-12-17 08:20:00',sampler:'杨忠英',sheetId:'WW261217008',factory:FACTORY,creator:'杨忠英',createdAt:'2026-12-17 08:22:00',remark:''},
+      {id:'S20261217010',status:'待关联',point:'二期厌氧',sampledAt:'2026-12-17 08:25:00',sampler:'任健忠',sheetId:'',factory:FACTORY,creator:'任健忠',createdAt:'2026-12-17 08:27:00',remark:''},
+      {id:'S20261217011',status:'已关联',point:'进水口',sampledAt:'2026-12-17 09:00:00',sampler:'杨忠英',sheetId:'WW261217011',factory:FACTORY,creator:'杨忠英',createdAt:'2026-12-17 09:02:00',remark:'进水浑浊度偏高'},
+      {id:'S20261217012',status:'已关联',point:'出水口',sampledAt:'2026-12-17 10:00:00',sampler:'沈华仙',sheetId:'WW261217012',factory:FACTORY,creator:'沈华仙',createdAt:'2026-12-17 10:02:00',remark:''},
+      {id:'S20261217013',status:'待关联',point:'一期总出',sampledAt:'2026-12-17 11:00:00',sampler:'杨忠英',sheetId:'',factory:FACTORY,creator:'杨忠英',createdAt:'2026-12-17 11:02:00',remark:''},
+      {id:'S20261217014',status:'待关联',point:'一期好氧',sampledAt:'2026-12-17 11:05:00',sampler:'沈华仙',sheetId:'',factory:FACTORY,creator:'沈华仙',createdAt:'2026-12-17 11:07:00',remark:''},
+      {id:'S20261217015',status:'待关联',point:'加药间',sampledAt:'2026-12-17 11:20:00',sampler:'任健忠',sheetId:'',factory:FACTORY,creator:'任健忠',createdAt:'2026-12-17 11:22:00',remark:'药剂批次更换，抽检'}
+    ];
+
+    let query={id:'',point:'',status:'',sampler:'',sheet:'',start:'',end:''};
+    let page=1,size=5,draft=null,selected=new Set(),currentVisible=[];
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function statusTag(status){const cls=status==='待关联'?'wait':status==='已关联'?'done':'';return `<span class="status ${cls}">${esc(status)}</span>`}
+    function filtered(){
+      return rows.filter(r=>(!query.id||r.id.includes(query.id))&&(!query.point||r.point.includes(query.point))&&(!query.status||r.status===query.status)&&(!query.sampler||r.sampler.includes(query.sampler))&&(!query.sheet||r.sheetId.includes(query.sheet))&&(!query.start||r.sampledAt.slice(0,10)>=query.start)&&(!query.end||r.sampledAt.slice(0,10)<=query.end)).sort((a,b)=>b.sampledAt.localeCompare(a.sampledAt));
+    }
+    function showList(){
+      draft=null;$('title').textContent='样品登记';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      currentVisible=visible;
+      const deleteDisabled=!selected.size||rows.some(r=>selected.has(r.id)&&r.status!=='待关联');
+      $('actions').replaceChildren(button('批量删除',deleteSamples,'',deleteDisabled),button('新增',openCreate,'primary'));
+      $('tbody').innerHTML=visible.map(r=>`<tr class="${selected.has(r.id)?'selected':''}">
+        <td class="check"><input type="checkbox" data-check="${esc(r.id)}" ${selected.has(r.id)?'checked':''} aria-label="选择${esc(r.id)}"></td>
+        <td class="id-col"><button class="link" data-view="${esc(r.id)}">${esc(r.id)}</button></td>
+        <td>${statusTag(r.status)}</td>
+        <td>${esc(r.point)}</td>
+        <td>${esc(r.sampledAt)}</td>
+        <td>${esc(r.sampler)||'—'}</td>
+        <td>${esc(r.sheetId)||'—'}</td>
+        <td>${esc(r.factory)||'—'}</td>
+        <td>${esc(r.creator)||'—'}</td>
+        <td>${esc(r.createdAt)||'—'}</td>
+        <td>${esc(r.remark)||'—'}</td>
+        <td class="ops"><div class="row-ops"><button class="link" data-edit="${esc(r.id)}">编辑</button><button class="link" data-delete="${esc(r.id)}" ${r.status==='待关联'?'':'disabled title="已关联样品不可删除"'}>删除</button></div></td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="12">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.id));
+      $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.id):selected.delete(r.id));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(rows.find(r=>r.id===el.dataset.view)));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>openEdit(rows.find(r=>r.id===el.dataset.edit)));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>deleteOne(el.dataset.delete));
+      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+    }
+    function deleteSamples(){
+      const picked=rows.filter(r=>selected.has(r.id));
+      if(!picked.length||picked.some(r=>r.status!=='待关联'))return;
+      rows=rows.filter(r=>!selected.has(r.id));
+      selected.clear();renderList();
+    }
+    function deleteOne(id){
+      const row=rows.find(r=>r.id===id);
+      if(!row||row.status!=='待关联')return;
+      rows=rows.filter(r=>r.id!==id);selected.delete(id);renderList();
+    }
+    function field(label,content,options={}){return `<div class="field ${options.span2?'span2':''} ${options.span3?'span3':''}"><label>${label}</label><div class="value">${content}</div></div>`}
+    function stage(actions,title){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;$('actions').replaceChildren(...actions)}
+    function detailActions(){
+      return [button('返回列表',showList)];
+    }
+    function openDetail(row){draft=structuredClone(row);stage(detailActions(),'样品登记详情');renderDetail();$('form').scrollTop=0}
+    function syncDraft(){const i=rows.findIndex(r=>r.id===draft.id);if(i>=0)rows[i]=structuredClone(draft)}
+    function detailGrid(){
+      return `<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('样品条码',`<span class="mtext">${esc(draft.id)}</span>`)}
+        ${field('状态',statusTag(draft.status))}
+        ${field('采样点',`<span class="mtext">${esc(draft.point)||'—'}</span>`)}
+        ${field('采样时间',`<span class="mtext">${esc(draft.sampledAt)}</span>`)}
+        ${field('采样人',`<span class="mtext">${esc(draft.sampler)||'—'}</span>`)}
+        ${field('关联水质检验单',`<span class="mtext">${esc(draft.sheetId)||'未关联'}</span>`)}
+        ${field('所属工厂',`<span class="mtext">${esc(draft.factory)||'—'}</span>`)}
+        ${field('创建人',`<span class="mtext">${esc(draft.creator)||'—'}</span>`)}
+        ${field('创建时间',`<span class="mtext">${esc(draft.createdAt)||'—'}</span>`)}
+        ${field('备注',`<span class="mtext">${esc(draft.remark)||'—'}</span>`,{span3:true})}
+      </div>`;
+    }
+    function renderDetail(){
+      $('form').innerHTML=`${detailGrid()}<p class="error" id="error" role="alert"></p>`;
+    }
+        function openCreate(){
+      renderForm({id:genBarcode(),status:'待关联',point:'',sampledAt:'',sampler:currentUser,sheetId:'',factory:FACTORY,creator:currentUser,createdAt:now(),remark:''},false);
+    }
+    function openEdit(row){
+      if(!row)return;
+      renderForm(structuredClone(row),true);
+    }
+    function renderForm(data,isEdit){
+      $('title').textContent=isEdit?'编辑样品登记':'新增样品登记';
+      $('query').hidden=true;$('list').hidden=true;$('form').hidden=false;
+      $('actions').replaceChildren(button('返回列表',showList),button('保存',()=>saveForm(data,isEdit),'primary'));
+      const timeValue=data.sampledAt?data.sampledAt.slice(0,16).replace(' ','T'):nowLocal();
+      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('样品条码',`<span class="mtext">${esc(data.id)}</span>`)}
+        ${field('状态',statusTag(data.status))}
+        ${field('采样点',`<select class="control" id="f-point"><option value="">请选择</option>${POINTS.map(p=>`<option ${p===data.point?'selected':''}>${p}</option>`).join('')}</select>`)}
+        ${field('采样时间',`<input class="control" id="f-time" type="datetime-local" value="${timeValue}">`)}
+        ${field('采样人',`<span class="mtext">${esc(data.sampler)||'—'}</span>`)}
+        ${field('关联水质检验单',`<span class="mtext">${esc(data.sheetId)||'未关联'}</span>`)}
+        ${field('所属工厂',`<span class="mtext">${esc(data.factory)}</span>`)}
+        ${field('创建人',`<span class="mtext">${esc(data.creator)}</span>`)}
+        ${field('创建时间',`<span class="mtext">${esc(data.createdAt)}</span>`)}
+        ${field('备注',`<input class="control" id="f-remark" maxlength="200" value="${esc(data.remark)}" placeholder="请输入">`,{span3:true})}
+      </div><p class="error" id="error" role="alert"></p>`;
+    }
+    function genBarcode(){
+      const prefix='S'+now().slice(0,10).replace(/-/g,'');
+      const max=rows.filter(r=>r.id.startsWith(prefix)).reduce((m,r)=>Math.max(m,Number(r.id.slice(-3))||0),0);
+      return prefix+String(max+1).padStart(3,'0');
+    }
+    function saveForm(data,isEdit){
+      const point=$('f-point').value,time=$('f-time').value,remark=$('f-remark').value.trim();
+      if(!point){$('error').textContent='请选择采样点。';$('error').scrollIntoView({block:'center'});return}
+      if(!time){$('error').textContent='请选择采样时间。';$('error').scrollIntoView({block:'center'});return}
+      data.point=point;data.sampledAt=time.replace('T',' ')+':00';data.remark=remark;
+      if(isEdit){const i=rows.findIndex(r=>r.id===data.id);if(i>=0)rows[i]=data}
+      else rows.push(data);
+      showList();
+    }
+    $('search').onclick=()=>{query={id:$('q-id').value.trim(),point:$('q-point').value.trim(),status:$('q-status').value,sampler:$('q-sampler').value.trim(),sheet:$('q-sheet').value.trim(),start:$('q-start').value,end:$('q-end').value};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{['q-id','q-point','q-sampler','q-sheet','q-start','q-end'].forEach(id=>$(id).value='');$('q-status').value='';query={id:'',point:'',status:'',sampler:'',sheet:'',start:'',end:''};page=1;selected.clear();renderList()};
+    showList();
+  </script>
+</body>
+</html>

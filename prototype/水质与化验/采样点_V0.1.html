@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>采样点</title>
+  <!-- 2026-12-17：依据用户截图生成采样点原型。
+       菜单依据：智驾_菜单页_V0.1.html「水质与化验／检验配置／采样点」。
+       业务口径：
+       1. 采样点编码为厂内业务唯一标识，列表编码可点击进入详情；编码可修改，保存时校验厂内唯一。
+       2. 所属工厂取当前工厂（德清水厂）只读展示；后续如平台切换工厂，按当前工厂维护本厂采样点。
+       3. 新增时创建人默认当前登录人、创建时间留空，保存成功后系统写入；编辑与详情展示实际创建信息。
+       4. 列表按采样点编码升序；勾选、批量删除、查询与分页执行项目统一口径，删除不二次确认、不提示成功。
+       5. 导入、导出仅作界面入口，暂不实现文件解析与导出。
+       6. 关联测点在备注后维护，通过弹窗按仪表分类多选测点，支持搜索、重置与已选数量提示；测点候选取自测点管理，当前为演示数据。
+       演示假设（待确认）：样例编码、名称、备注及创建时间来自用户截图并补充虚构演示；
+       采样点编码规则（CY+三位流水）为演示取值，实际规则以业务确认为准；测点分类与测点-采样点关联为演示。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-weight:400}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .btn.danger{color:var(--err)}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;padding:20px 24px;flex:none}
+    .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
+    .query-ops{grid-column:3/-1;display:flex;justify-content:flex-end;gap:8px}
+    .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:2;background:var(--bg-soft);font-weight:600;color:var(--gray)}
+    tbody tr:hover{background:#f8fbfc}
+    .check{position:sticky;left:0;z-index:3;width:44px;min-width:44px;text-align:center;background:var(--panel-bg)}
+    th.check{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.check{background:#f8fbfc}
+    .id-col{position:sticky;left:44px;z-index:3;min-width:150px;background:var(--panel-bg)}
+    th.id-col{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.id-col{background:#f8fbfc}
+    .ops{position:sticky;right:0;z-index:3;min-width:104px;background:var(--panel-bg)}
+    th.ops{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.ops{background:#f8fbfc}
+    tbody tr.selected,tbody tr.selected:hover{background:var(--info-bg)}
+    tbody tr.selected td.check,tbody tr.selected td.id-col,tbody tr.selected td.ops,
+    tbody tr.selected:hover td.check,tbody tr.selected:hover td.id-col,tbody tr.selected:hover td.ops{background:var(--info-bg)}
+    .link{padding:3px 0;border:0;background:none;color:var(--teal);cursor:pointer}
+    .row-ops{display:flex;gap:12px}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
+    .pager .total{margin-right:auto;color:var(--gray)}
+    .pager select{width:100px}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .tabs{margin:0 0 20px;border-bottom:1px solid var(--line-soft)}
+    .tab{display:inline-block;padding:10px 16px;color:var(--teal);border-bottom:2px solid var(--teal)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
+    .field .value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere}
+    .field .value .control{height:28px}
+    .field.span3{grid-column:1/-1}
+    .picker{display:flex;align-items:flex-start;gap:12px;width:100%;flex-wrap:wrap}
+    .chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1;min-height:20px}
+    .chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);font-size:12px;color:var(--ink)}
+    .chip em{font-style:normal;color:var(--gray-l)}
+    .muted{color:var(--gray-l)}
+    .btn.sm{height:26px;padding:0 10px;font-size:13px;flex:none}
+    .required{color:var(--err);margin-right:3px}
+    .readonly{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+    .readonly:hover,.readonly:focus{border:0;outline:none;box-shadow:none}
+    .error{min-height:20px;margin:12px 0 0;color:var(--err)}
+    .mask{position:fixed;inset:0;z-index:20;background:var(--mask)}
+    .dialog{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));max-height:86vh;display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
+    .dialog.wide{width:min(960px,calc(100vw - 32px))}
+    .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-bottom:1px solid var(--line-soft);flex:none}
+    .dialog-head h3{margin:0;font-size:16px;font-weight:600}
+    .dialog-close{display:flex;padding:2px;border:0;background:none;color:var(--gray)}
+    .dialog-close:hover{color:var(--teal)}
+    .dialog-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+    .dialog-body{padding:20px;overflow:auto}
+    .dialog-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line-soft);flex:none}
+    .pick-search{display:flex;gap:8px;margin-bottom:16px}
+    .pick-search .control{flex:1}
+    .pick-search .btn{flex:none}
+    .pick-body{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;height:380px;min-height:0}
+    .pick-cats{display:flex;flex-direction:column;gap:8px;overflow:auto;padding-right:4px}
+    .cat{height:36px;padding:0 12px;border:1px solid var(--line-soft);border-radius:4px;background:var(--panel-bg);color:var(--ink);text-align:left;white-space:nowrap}
+    .cat:hover{border-color:var(--teal)}
+    .cat.active{border-color:var(--teal);background:var(--info-bg);color:var(--teal);font-weight:600}
+    .pick-pane{display:flex;flex-direction:column;min-width:0;min-height:0}
+    .pick-pane h4{margin:0 0 12px;font-size:14px}
+    .pick-points{flex:1;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;padding:4px}
+    .pt{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line-soft);border-radius:4px;background:var(--panel-bg);color:var(--ink)}
+    .pt em{font-style:normal;color:var(--gray-l);font-size:12px}
+    .pt:hover{border-color:var(--teal)}
+    .pt.selected{border-color:var(--teal);background:var(--info-bg);color:var(--teal)}
+    .pick-empty{margin:8px 4px;color:var(--gray)}
+    .pick-foot-left{margin-right:auto;display:flex;align-items:center;gap:12px;color:var(--gray)}
+    .pick-foot-left b{color:var(--teal);font-weight:600}
+    .pick-foot-right{display:flex;gap:10px}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query-ops{grid-column:1/-1;justify-content:flex-end}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query-ops{justify-content:flex-start}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.grid{grid-template-columns:1fr}.pick-body{grid-template-columns:1fr;height:auto}.pick-cats{flex-direction:row;overflow-x:auto;padding-bottom:4px}.pick-points{max-height:40vh}}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head">
+      <h1 id="title">采样点</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="panel query" id="query">
+      <label>采样点编码<input class="control" id="q-code" placeholder="请输入"></label>
+      <label>采样点<input class="control" id="q-name" placeholder="请输入"></label>
+      <div class="query-ops"><button class="btn" type="button" id="reset">重置</button><button class="btn primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="table-wrap">
+        <table style="min-width:760px">
+          <colgroup>
+            <col style="width:44px"><col style="width:160px"><col style="width:220px"><col><col style="width:120px">
+          </colgroup>
+          <thead>
+            <tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th class="id-col">采样点编码</th><th>采样点</th><th>备注</th><th class="ops">操作</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="pager" id="pager"></footer>
+    </section>
+
+    <section class="panel form" id="form" hidden></section>
+  </main>
+
+  <div class="mask" id="mask" hidden></div>
+  <div class="dialog wide" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="dialog-head">
+      <h3 id="dialogTitle"></h3>
+      <button class="dialog-close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body" id="dialogBody"></div>
+    <div class="dialog-foot" id="dialogFoot"></div>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT='德清水厂';
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+
+    // 样例数据：编码与名称取自用户截图，时间及补充采样点为演示数据。
+    let rows=[
+      {code:'CY001',name:'利都达',plant:PLANT,creator:'德清威德',created:'2026-01-28 15:38:01',remark:''},
+      {code:'CY002',name:'昌隆',plant:PLANT,creator:'德清威德',created:'2026-01-28 15:30:12',remark:''},
+      {code:'CY003',name:'中能',plant:PLANT,creator:'德清威德',created:'2026-01-27 10:12:45',remark:''},
+      {code:'CY004',name:'豆腐厂',plant:PLANT,creator:'德清威德',created:'2026-01-26 16:05:33',remark:''},
+      {code:'CY005',name:'明珠',plant:PLANT,creator:'德清威德',created:'2026-01-25 09:20:18',remark:''},
+      {code:'CY006',name:'通航',plant:PLANT,creator:'德清威德',created:'2026-01-24 14:47:02',remark:''},
+      {code:'CY007',name:'二期酸1',plant:PLANT,creator:'德清威德',created:'2026-01-15 11:02:56',remark:''},
+      {code:'CY008',name:'二期酸2',plant:PLANT,creator:'德清威德',created:'2026-01-15 11:05:21',remark:''},
+      {code:'CY009',name:'二期酸3',plant:PLANT,creator:'德清威德',created:'2026-01-15 11:08:44',remark:''},
+      {code:'CY010',name:'二期初沉',plant:PLANT,creator:'德清威德',created:'2026-01-12 08:41:09',remark:''},
+      {code:'CY011',name:'二期总出',plant:PLANT,creator:'德清威德',created:'2026-01-10 16:22:37',remark:'总排口周检采样点',pointIds:['P-EX01','P-EX02','P-EX03','P-EX04']},
+      {code:'CY012',name:'二期二沉',plant:PLANT,creator:'德清威德',created:'2026-01-10 16:28:51',remark:''},
+      {code:'CY013',name:'进水口',plant:PLANT,creator:'德清威德',created:'2026-01-05 09:15:06',remark:'厂区进水采样点',pointIds:['P-IN01','P-IN02','P-IN03','P-IN04']},
+      {code:'CY014',name:'出水口',plant:PLANT,creator:'德清威德',created:'2026-01-05 09:20:33',remark:'',pointIds:['P-EX01','P-EX02','P-EX03','P-EX04']},
+      {code:'CY015',name:'一期好氧',plant:PLANT,creator:'德清威德',created:'2025-12-28 13:50:44',remark:'',pointIds:['P-BIO01','P-BIO03']}
+    ];
+
+    // 测点候选：演示分类与测点，实际应读取测点管理主数据。
+    const POINT_GROUPS=[
+      {cat:'其它仪表',points:[{id:'P-OT01',name:'一期水解池ORP',unit:'mV'},{id:'P-OT02',name:'二期水解池ORP',unit:'mV'}]},
+      {cat:'液位计',points:[{id:'P-LV01',name:'集水井液位',unit:'m'},{id:'P-LV02',name:'调节池液位',unit:'m'},{id:'P-LV03',name:'污泥池液位',unit:'m'}]},
+      {cat:'加药数据',points:[{id:'P-DS01',name:'PAC投加流量',unit:'L/h'},{id:'P-DS02',name:'PAM投加流量',unit:'L/h'},{id:'P-DS03',name:'次氯酸钠投加量',unit:'L/h'}]},
+      {cat:'进水数据',points:[{id:'P-IN01',name:'进水流量',unit:'m³/h'},{id:'P-IN02',name:'进水pH',unit:''},{id:'P-IN03',name:'进水COD',unit:'mg/L'},{id:'P-IN04',name:'进水氨氮',unit:'mg/L'}]},
+      {cat:'出水数据',points:[{id:'P-EX01',name:'出水pH',unit:''},{id:'P-EX02',name:'出水COD',unit:'mg/L'},{id:'P-EX03',name:'出水氨氮',unit:'mg/L'},{id:'P-EX04',name:'出水总磷',unit:'mg/L'}]},
+      {cat:'生化池仪表',points:[{id:'P-BIO01',name:'一期好氧DO',unit:'mg/L'},{id:'P-BIO02',name:'二期好氧DO',unit:'mg/L'},{id:'P-BIO03',name:'好氧池MLSS',unit:'mg/L'},{id:'P-BIO04',name:'缺氧池ORP',unit:'mV'}]},
+      {cat:'鼓风机',points:[{id:'P-FAN01',name:'一期1#鼓风机电流',unit:'A'},{id:'P-FAN02',name:'二期2#鼓风机电流',unit:'A'}]},
+      {cat:'磁混凝',points:[{id:'P-MC01',name:'磁混凝池pH',unit:''},{id:'P-MC02',name:'磁混凝池浊度',unit:'NTU'}]},
+      {cat:'工厂直排废水数据',points:[{id:'P-OUT01',name:'直排口流量',unit:'m³/h'},{id:'P-OUT02',name:'直排口COD',unit:'mg/L'}]}
+    ];
+    const ALL_POINTS=POINT_GROUPS.flatMap(g=>g.points.map(p=>({...p,cat:g.cat})));
+    const pointById=id=>ALL_POINTS.find(p=>p.id===id);
+    function pointChips(ids){
+      const html=(ids||[]).map(pointById).filter(Boolean).map(p=>`<span class="chip"><span>${esc(p.name)}</span>${p.unit?`<em>${esc(p.unit)}</em>`:''}</span>`).join('');
+      return html||'<span class="muted">未关联</span>';
+    }
+
+    let query={code:'',name:''},page=1,size=5,selected=new Set(),draft=null,originalCode='';
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function filtered(){
+      const code=query.code.toLowerCase(),name=query.name;
+      return rows.filter(r=>r.plant===PLANT)
+        .filter(r=>!code||r.code.toLowerCase().includes(code))
+        .filter(r=>!name||r.name.includes(name))
+        .sort((a,b)=>a.code.localeCompare(b.code,'zh'));
+    }
+    function showList(){
+      draft=null;$('title').textContent='采样点';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      // 导入、导出仅作界面入口，不实现功能；仅在列表视图显示。
+      setActions([button('导入',()=>{}),button('导出',()=>{}),button('批量删除',()=>remove([...selected]),'danger',!selected.size),button('新增',openCreate,'primary')]);
+      $('tbody').innerHTML=visible.map(r=>`<tr class="${selected.has(r.code)?'selected':''}">
+        <td class="check"><input type="checkbox" data-check="${esc(r.code)}" ${selected.has(r.code)?'checked':''} aria-label="选择${esc(r.name)}"></td>
+        <td class="id-col"><button class="link" data-view="${esc(r.code)}">${esc(r.code)}</button></td>
+        <td>${esc(r.name)}</td>
+        <td>${esc(r.remark)||'—'}</td>
+        <td class="ops"><div class="row-ops"><button class="link" data-edit="${esc(r.code)}">编辑</button><button class="link" data-delete="${esc(r.code)}">删除</button></div></td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="5">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.code));
+      $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.code):selected.delete(r.code));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>openEdit(el.dataset.edit));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>remove([el.dataset.delete]));
+      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+    }
+    function remove(codes){
+      if(!codes.length)return;
+      rows=rows.filter(r=>!(r.plant===PLANT&&codes.includes(r.code)));
+      codes.forEach(code=>selected.delete(code));
+      renderList();
+    }
+
+    function field(label,content,options={}){
+      return `<div class="field ${options.span3?'span3':''}"><label>${options.required?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`;
+    }
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions);$('form').scrollTop=0}
+    function openDetail(code){
+      const row=rows.find(r=>r.plant===PLANT&&r.code===code);
+      if(!row)return;
+      stage('采样点详情',[button('返回列表',showList)]);
+      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('采样点编码',`<span class="mtext">${esc(row.code)}</span>`)}
+        ${field('采样点',`<span class="mtext">${esc(row.name)}</span>`)}
+        ${field('所属工厂',`<span class="mtext">${esc(row.plant)}</span>`)}
+        ${field('创建人',`<span class="mtext">${esc(row.creator)||'—'}</span>`)}
+        ${field('创建时间',`<span class="mtext">${esc(row.created)||'—'}</span>`)}
+        ${field('备注',`<span class="mtext">${esc(row.remark)||'—'}</span>`)}
+        ${field('关联测点',pointChips(row.pointIds),{span3:true})}
+      </div>`;
+    }
+    function openCreate(){
+      draft={code:'',name:'',plant:PLANT,creator:currentUser,created:'',remark:'',pointIds:[]};
+      originalCode='';
+      stage('新增采样点',[button('返回列表',showList),button('保存',save,'primary')]);
+      renderForm();
+    }
+    function openEdit(code){
+      const row=rows.find(r=>r.plant===PLANT&&r.code===code);
+      if(!row)return;
+      draft={...row};originalCode=row.code;
+      stage('编辑采样点',[button('返回列表',showList),button('保存',save,'primary')]);
+      renderForm();
+    }
+    function renderForm(){
+      $('form').innerHTML=formHtml();
+      $('f-pick').onclick=openPointPick;
+    }
+    function formHtml(){
+      return `<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('采样点编码',`<input class="control" id="f-code" maxlength="20" value="${esc(draft.code)}" placeholder="请输入">`,{required:true})}
+        ${field('采样点',`<input class="control" id="f-name" maxlength="50" value="${esc(draft.name)}" placeholder="请输入">`,{required:true})}
+        ${field('所属工厂',`<input class="control readonly" id="f-plant" value="${esc(draft.plant)}" readonly>`)}
+        ${field('创建人',`<input class="control readonly" id="f-creator" value="${esc(draft.creator||currentUser)}" readonly>`)}
+        ${field('创建时间',`<input class="control readonly" id="f-created" value="${esc(draft.created)}" readonly>`)}
+        ${field('备注',`<input class="control" id="f-remark" maxlength="200" value="${esc(draft.remark)}" placeholder="请输入">`)}
+        ${field('关联测点',`<div class="picker"><div class="chips" id="f-points">${pointChips(draft.pointIds)}</div><button class="btn sm" type="button" id="f-pick">选择测点</button></div>`,{span3:true})}
+      </div><p class="error" id="error" role="alert"></p>`;
+    }
+    function save(){
+      const code=$('f-code').value.trim(),name=$('f-name').value.trim(),error=$('error');
+      if(!code){error.textContent='请输入采样点编码。';return}
+      if(!name){error.textContent='请输入采样点。';return}
+      if(rows.some(r=>r.plant===PLANT&&r.code===code&&r.code!==originalCode)){error.textContent='采样点编码已存在。';return}
+      const record={...draft,code,name,plant:PLANT,creator:draft.creator||currentUser,created:draft.created||now(),remark:$('f-remark').value.trim()};
+      const index=rows.findIndex(r=>r.plant===PLANT&&r.code===originalCode);
+      if(index>=0)rows[index]=record;else rows.push(record);
+      const visibleIndex=filtered().findIndex(r=>r.code===code);
+      if(visibleIndex>=0)page=Math.floor(visibleIndex/size)+1;
+      selected.clear();
+      showList();
+    }
+
+    // 关联测点多选：按仪表分类展示，支持搜索、重置与已选数量提示。
+    let pickSel=new Set(),pickQuery='',activePointCat='';
+    function openPointPick(){
+      if(!draft)return;
+      pickSel=new Set(draft.pointIds||[]);
+      pickQuery='';
+      activePointCat=POINT_GROUPS[0].cat;
+      const first=pickSel.size?pointById([...pickSel][0]):null;
+      if(first)activePointCat=first.cat;
+      $('dialogTitle').textContent='选择测点';
+      $('dialogBody').innerHTML=`<div class="pick-search"><input class="control" id="pickQuery" placeholder="请输入" aria-label="搜索测点"><button class="btn primary" type="button" id="pickSearch">搜索</button></div>
+        <div class="pick-body"><div class="pick-cats" id="pickCats" aria-label="测点分类"></div><div class="pick-pane"><h4 id="pickTitle"></h4><div class="pick-points" id="pickPoints"></div></div></div>`;
+      $('dialogFoot').innerHTML=`<div class="pick-foot-left"><span>已选 <b id="pickCount">0</b> 项</span><button class="btn" type="button" id="pickReset">重置</button></div><div class="pick-foot-right"><button class="btn" type="button" id="pickCancel">取消</button><button class="btn primary" type="button" id="pickOk">确定</button></div>`;
+      $('pickSearch').onclick=runPickSearch;
+      $('pickQuery').onkeydown=e=>{if(e.key==='Enter')runPickSearch()};
+      $('pickReset').onclick=()=>{pickSel.clear();document.querySelectorAll('[data-point]').forEach(el=>el.classList.remove('selected'));updatePickCount()};
+      $('pickCancel').onclick=closeDialog;
+      $('pickOk').onclick=commitPoints;
+      renderPickCats();renderPickPoints();updatePickCount();
+      $('mask').hidden=false;$('dialog').hidden=false;
+    }
+    function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
+    function runPickSearch(){pickQuery=$('pickQuery').value.trim();renderPickPoints()}
+    function renderPickCats(){
+      $('pickCats').innerHTML=POINT_GROUPS.map(g=>`<button class="cat ${g.cat===activePointCat?'active':''}" type="button" data-cat="${esc(g.cat)}">${esc(g.cat)}</button>`).join('');
+      document.querySelectorAll('[data-cat]').forEach(el=>el.onclick=()=>{
+        activePointCat=el.dataset.cat;pickQuery='';$('pickQuery').value='';renderPickCats();renderPickPoints();
+      });
+    }
+    function renderPickPoints(){
+      let list;
+      if(pickQuery){
+        const q=pickQuery.toLowerCase();
+        list=ALL_POINTS.filter(p=>`${p.cat}${p.name}${p.unit}`.toLowerCase().includes(q));
+        $('pickTitle').textContent=`搜索结果（${list.length}）`;
+      }else{
+        const group=POINT_GROUPS.find(g=>g.cat===activePointCat);
+        list=group?group.points:[];
+        $('pickTitle').textContent=activePointCat;
+      }
+      $('pickPoints').innerHTML=list.map(p=>`<button class="pt ${pickSel.has(p.id)?'selected':''}" type="button" data-point="${esc(p.id)}"><span>${esc(p.name)}</span>${p.unit?`<em>${esc(p.unit)}</em>`:''}</button>`).join('')||'<p class="pick-empty">暂无匹配测点</p>';
+      document.querySelectorAll('[data-point]').forEach(el=>el.onclick=()=>{
+        const id=el.dataset.point;
+        if(pickSel.has(id)){pickSel.delete(id);el.classList.remove('selected')}
+        else{pickSel.add(id);el.classList.add('selected')}
+        updatePickCount();
+      });
+    }
+    function updatePickCount(){const el=$('pickCount');if(el)el.textContent=pickSel.size}
+    function commitPoints(){
+      draft.pointIds=[...pickSel];
+      closeDialog();
+      const box=$('f-points');
+      if(box)box.innerHTML=pointChips(draft.pointIds);
+    }
+    $('dialogClose').onclick=closeDialog;
+    $('mask').onclick=closeDialog;
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeDialog()});
+
+    $('search').onclick=()=>{query={code:$('q-code').value.trim(),name:$('q-name').value.trim()};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{$('q-code').value='';$('q-name').value='';query={code:'',name:''};page=1;selected.clear();renderList()};
+
+    showList();
+  </script>
+</body>
+</html>

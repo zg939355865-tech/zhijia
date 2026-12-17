@@ -321,10 +321,26 @@ html, body { margin: 0; padding: 0; }
 /* 表格内原生勾选框与 vc-check 观感对齐 */
 .vc-table input[type="checkbox"] { width: 15px; height: 15px; margin: 0; vertical-align: middle; accent-color: var(--teal); }
 
+/* 列表页标准扩展：勾选列、编码列、行选中、链接与数字列（2026-12-17） */
+.vc-table__check { position: sticky; left: 0; z-index: 2; width: 44px; min-width: 44px;
+  text-align: center; background: var(--panel-bg); }
+.vc-table th.vc-table__check { z-index: 3; background: var(--table-head-bg); }
+.vc-table__id { position: sticky; left: 44px; z-index: 2; min-width: var(--id-min, 150px);
+  background: var(--panel-bg); }
+.vc-table th.vc-table__id { z-index: 3; background: var(--table-head-bg); }
+.vc-table tbody tr:hover td.vc-table__check, .vc-table tbody tr:hover td.vc-table__id { background: var(--table-sticky-hover); }
+.vc-table tbody tr.is-selected, .vc-table tbody tr.is-selected:hover { background: var(--info-bg); }
+.vc-table tbody tr.is-selected td.vc-table__check, .vc-table tbody tr.is-selected td.vc-table__id,
+.vc-table tbody tr.is-selected td.vc-table__ops { background: var(--info-bg); }
+.vc-table__link { padding: 0; border: 0; background: none; color: var(--teal); font: inherit; cursor: pointer; }
+.vc-table__link:hover { text-decoration: underline; }
+.vc-table__mono { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
 /* ── 分页 ─────────────────────────────────────────────── */
 .vc-pager { display: flex; align-items: center; justify-content: space-between;
   gap: var(--sp-3); padding: var(--sp-3) 0; font-size: var(--fs-sm); }
 .vc-pager__total { color: var(--gray); }
+.vc-pager__info { color: var(--gray); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vc-pager__right { display: flex; align-items: center; gap: var(--sp-2); }
 .vc-pager__size { height: 30px; padding: 0 var(--sp-2); background: var(--panel-bg-2);
   border: 1px solid var(--line); color: var(--ink); font-family: var(--font-num);

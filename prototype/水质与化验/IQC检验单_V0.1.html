@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>IQC检验单</title>
+  <!-- 2026-12-16：依据用户本次需求生成 IQC检验单原型。
+       菜单依据：智驾_菜单页_V0.1.html「水质与化验／检验执行与分析／IQC检验单」，菜单描述“记录来料或物料的检验结果及判定信息，供验收和质量追溯使用”。
+       业务口径：
+       1. IQC检验单由采购入库提交时按行项目生成：行项目“来料检测=是”生成一张IQC检验单，一行一张；单号沿用采购入库生成规则“IQC+YYMMDD+两位流水”，与采购入库原型样例（IQC26111901、IQC26051401、IQC26051301）对应；来源单号为采购入库单号，行号取采购入库行项目序号。
+       2. 列表字段：IQC检验单、状态、物料编码、物料名称、来源单号、仓库、送检人、送检时间、接单人、接单时间、完成时间、检验责任人；查询条件：IQC检验单、状态、物料编码、物料名称、仓库、来源单号、检验责任人、送检时间；不提供导出。
+       3. 详情表头：IQC检验单、状态、送检人、送检时间、仓库、库位、供应商、物料编码、物料名称、规格、单位、点收数量、批次号、来源单号、行号、接单时间、接单人、完成时间、备注。
+       4. 详情检验结果：序号、使用决策、数量、备注；数量必填，默认0，提交时校验合计等于点收数量。
+       5. 详情检验项目：序号、检验类型、检验项、检验方法、检验标准、现场照片、是否停检、检验值、检验人、备注、操作（上传照片，按IQC检验标准的“是否拍照”自动置灰）；是否停检为单选按钮，默认否。
+       6. 状态：待接单、检验中、已检验；检验中显示“保存、提交”，保存当前输入后返回列表，提交校验通过后置为已检验并写入完成时间，随后返回列表页；待接单显示“接单”。
+       7. 右上角“检验责任人”打开弹窗选择责任人（可多选）；现场照片上传后显示缩略图，点击查看大图。
+       8. 反审核：列表右上角“反审核”，勾选已检验单据反审核为检验中并清空完成时间；非已检验不允许；来源采购入库单已入库的不支持反审核，草稿状态支持。
+       演示假设（待确认）：页面不提供手工新增、导入与删除（单据由采购入库生成）；使用决策选项为“接收、拒收”；照片为原型占位图，不接入真实附件；
+       “是否停检=是”时检验值与照片上传不可填；检验责任人候选取自演示人员；样例数据为虚构演示，不代表现场检验记录。 -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .btn{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-weight:400}
+    .btn:hover{border-color:var(--teal);color:var(--teal)}
+    .btn.primary{border-color:var(--teal);background:var(--teal);color:#fff}
+    .btn.primary:hover{color:#fff}
+    .btn:disabled{opacity:.48;cursor:not-allowed}
+    .btn.sm{height:26px;padding:0 10px;font-size:13px}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;padding:20px 24px;flex:none}
+    .query label{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:10px;color:var(--gray);white-space:nowrap}
+    .query .range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px}
+    .range-inputs .control{flex:1;min-width:0}
+    .range-inputs span{color:var(--gray-l)}
+    .control{width:100%;height:32px;padding:5px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink)}
+    .query-ops{grid-column:4/5;display:flex;justify-content:flex-end;gap:8px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    table{width:100%;border-collapse:collapse;white-space:nowrap}
+    th,td{height:44px;padding:8px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+    th{position:sticky;top:0;z-index:2;background:var(--bg-soft);font-weight:600;color:var(--gray)}
+    tbody tr:hover{background:#f8fbfc}
+    .check{position:sticky;left:0;z-index:3;width:44px;min-width:44px;text-align:center;background:var(--panel-bg)}
+    th.check{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.check{background:#f8fbfc}
+    .id-col{position:sticky;left:44px;z-index:3;min-width:150px;background:var(--panel-bg)}
+    th.id-col{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.id-col{background:#f8fbfc}
+    .ops{position:sticky;right:0;z-index:3;min-width:80px;background:var(--panel-bg)}
+    th.ops{z-index:4;background:var(--bg-soft)}
+    tbody tr:hover td.ops{background:#f8fbfc}
+    tbody tr.selected,tbody tr.selected:hover{background:var(--info-bg)}
+    tbody tr.selected td.check,tbody tr.selected td.id-col,tbody tr.selected:hover td.check,tbody tr.selected:hover td.id-col{background:var(--info-bg)}
+    .link{padding:3px 0;border:0;background:none;color:var(--teal);cursor:pointer}
+    .row-ops{display:flex;gap:12px}
+    .status{display:inline-block;padding:3px 8px;border-radius:3px;background:var(--info-bg);color:var(--teal)}
+    .status.wait{background:var(--warn-bg);color:var(--gold)}
+    .status.done{background:var(--ok-bg);color:var(--ok)}
+    .muted{color:var(--gray-l)}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .pager{display:flex;align-items:center;gap:12px;padding-top:16px;flex:none}
+    .pager .total{margin-right:auto;color:var(--gray)}
+    .pager select{width:100px}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .tabs{margin:0 0 20px;border-bottom:1px solid var(--line-soft)}
+    .tab{display:inline-block;padding:10px 16px;color:var(--teal);border-bottom:2px solid var(--teal)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field.span3{grid-column:1/-1}
+    .field label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
+    .field .value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere}
+    .section-head{display:flex;align-items:center;justify-content:space-between;margin:24px 0 12px}
+    .section-head h2{margin:0;font-size:14px}
+    .table-block{overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    .table-block table{min-width:1396px}
+    .table-block.result-table table{min-width:620px}
+    .table-block th,.table-block td{height:42px}
+    .table-block th:first-child{left:0;z-index:3;background:var(--bg-soft)}
+    .table-block td:first-child{position:sticky;left:0;z-index:2;background:var(--panel-bg)}
+    .table-block tbody tr:hover td:first-child{background:#f8fbfc}
+    .table-block .control{height:28px;min-width:96px}
+    .table-block .control.num{width:110px}
+    .switch{position:relative;width:40px;height:20px;padding:0;border:0;border-radius:999px;background:#D9E2EC;transition:background .15s;vertical-align:middle}
+    .switch::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(22,40,66,.24);transition:left .15s}
+    .switch.on{background:var(--teal)}
+    .switch.on::after{left:22px}
+    .switch:disabled{opacity:.55;cursor:not-allowed}
+    .thumbs{display:inline-flex;align-items:center;gap:6px}
+    .thumb{width:44px;height:32px;padding:0;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--bg-soft);display:inline-flex}
+    .thumb svg{width:100%;height:100%}
+    .more{color:var(--gray)}
+    .error{min-height:20px;margin:12px 0 0;color:var(--err)}
+    .toast{position:fixed;left:50%;top:50%;z-index:30;transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 48px));padding:14px 22px;border:1px solid var(--line);border-radius:6px;background:var(--panel-bg);box-shadow:var(--sh-pop);color:var(--ink)}
+    .mask{position:fixed;inset:0;z-index:20;background:var(--mask)}
+    .dialog{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 32px));max-height:86vh;display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
+    .dialog.wide{width:min(760px,calc(100vw - 32px))}
+    .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-bottom:1px solid var(--line-soft);flex:none}
+    .dialog-head h3{margin:0;font-size:16px;font-weight:600}
+    .dialog-close{display:flex;padding:2px;border:0;background:none;color:var(--gray)}
+    .dialog-close:hover{color:var(--teal)}
+    .dialog-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+    .dialog-body{padding:22px 20px;overflow:auto}
+    .dialog-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line-soft);flex:none}
+    .person-list{display:flex;gap:12px;flex-wrap:wrap}
+    .person-option{padding:7px 24px;border:1px solid var(--gold-l);border-radius:4px;background:var(--bg-callout);color:var(--gold);font-size:13px;cursor:pointer}
+    .person-option.selected{border-color:var(--gold-d);background:#FBE6BF;color:var(--gold-d);font-weight:600}
+    .photo-large{display:flex;justify-content:center}
+    .photo-large svg{width:min(680px,100%);height:auto;border:1px solid var(--line-soft);border-radius:4px}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.query{grid-template-columns:repeat(2,minmax(0,1fr))}.query .range{grid-column:1/-1}.query-ops{grid-column:1/-1;justify-content:flex-end}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.query{grid-template-columns:1fr}.query .range{grid-column:1/-1}.query-ops{justify-content:flex-start}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.grid{grid-template-columns:1fr}.field.span3{grid-column:1/-1}}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+  </style>
+</head>
+<body>
+  <main class="page" data-scene="water-operations">
+    <header class="page-head">
+      <h1 id="title">IQC检验单</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="panel query" id="query">
+      <label>IQC检验单<input class="control" id="q-id" placeholder="请输入"></label>
+      <label>状态<select class="control" id="q-status"><option value="">全部</option><option>待接单</option><option>检验中</option><option>已检验</option></select></label>
+      <label>物料编码<input class="control" id="q-code" placeholder="请输入"></label>
+      <label>物料名称<input class="control" id="q-name" placeholder="请输入"></label>
+      <label>仓库<select class="control" id="q-wh"><option value="">全部</option><option>药剂仓库</option><option>化验仓库</option><option>备件仓库</option></select></label>
+      <label>来源单号<input class="control" id="q-source" placeholder="请输入"></label>
+      <label>检验责任人<input class="control" id="q-owner" placeholder="请输入"></label>
+      <label class="range">送检时间<span class="range-inputs"><input class="control" id="q-start" type="date" aria-label="送检开始日期"><span>至</span><input class="control" id="q-end" type="date" aria-label="送检结束日期"></span></label>
+      <div class="query-ops"><button class="btn" type="button" id="reset">重置</button><button class="btn primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="table-wrap">
+        <table style="min-width:1524px">
+          <colgroup>
+            <col style="width:44px"><col style="width:150px"><col style="width:90px"><col style="width:110px"><col style="width:150px"><col style="width:130px"><col style="width:100px"><col style="width:100px"><col style="width:150px"><col style="width:100px"><col style="width:150px"><col style="width:150px"><col style="width:100px">
+          </colgroup>
+          <thead>
+            <tr><th class="check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th class="id-col">IQC检验单</th><th>状态</th><th>物料编码</th><th>物料名称</th><th>来源单号</th><th>仓库</th><th>送检人</th><th>送检时间</th><th>接单人</th><th>接单时间</th><th>完成时间</th><th>检验责任人</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="pager" id="pager"></footer>
+    </section>
+
+    <section class="panel form" id="form" hidden></section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <div class="mask" id="mask" hidden></div>
+  <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="dialog-head">
+      <h3 id="dialogTitle"></h3>
+      <button class="dialog-close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body" id="dialogBody"></div>
+    <div class="dialog-foot" id="dialogFoot"></div>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+    // 检验责任人候选为演示人员，实际应取具备检验权限的人员。
+    const OWNERS=['沈华仙','杨忠英'];
+    const emptyResults=()=>[{decision:'接收',qty:0,remark:''},{decision:'拒收',qty:0,remark:''}];
+    // 演示数据与采购入库原型的提交结果对应：一张IQC检验单对应采购入库一行来料检测=是的明细；来源单号为采购入库单号，行号为行项目序号。
+    let rows=[
+      {id:'IQC26121501',status:'检验中',submitter:'德清威德',submittedAt:'2026-12-15 10:05:00',wh:'药剂仓库',location:'默认库位',supplier:'德清宏兴化工有限公司',materialCode:'PJ715',materialName:'片碱',spec:'',unit:'kg',receivedQty:800,batch:'20261215',sourceId:'PRI26121501',sourceLine:1,receiver:'杨忠英',receivedAt:'2026-12-15 10:30:00',completedAt:'',owner:['杨忠英'],remark:'外观检验已复核。',
+        results:[{decision:'接收',qty:790,remark:''},{decision:'拒收',qty:10,remark:'包装破损'}],
+        items:[
+          {type:'理化检验',item:'氢氧化钠含量',method:'GB/T 4348.1',standard:'氢氧化钠质量分数≥98.0%',photoRequired:true,photoCount:2,stop:false,value:'98.4%',inspector:'杨忠英',remark:''},
+          {type:'外观检验',item:'外观',method:'目视法',standard:'白色片状，无结块及明显杂质',photoRequired:false,photoCount:0,stop:false,value:'白色片状、无结块',inspector:'杨忠英',remark:'无异常'}
+        ]},
+      {id:'IQC26121401',status:'待接单',submitter:'德清威德',submittedAt:'2026-12-14 16:40:00',wh:'药剂仓库',location:'默认库位',supplier:'德清宏兴化工有限公司',materialCode:'PJ719',materialName:'优氯净',spec:'',unit:'kg',receivedQty:300,batch:'20261214',sourceId:'PRI26121401',sourceLine:1,receiver:'',receivedAt:'',completedAt:'',owner:['沈华仙'],remark:'',
+        results:emptyResults(),
+        items:[{type:'理化检验',item:'有效氯含量',method:'GB/T 10666',standard:'有效氯质量分数≥56.0%',photoRequired:true,photoCount:0,stop:false,value:'',inspector:'',remark:''}]},
+      {id:'IQC26121301',status:'已检验',submitter:'任健忠',submittedAt:'2026-12-13 09:50:00',wh:'药剂仓库',location:'默认库位',supplier:'德清宏兴化工有限公司',materialCode:'PJ709',materialName:'聚合硫酸铁（干粉）',spec:'',unit:'kg',receivedQty:1000,batch:'20261213',sourceId:'PRI26121301',sourceLine:1,receiver:'杨忠英',receivedAt:'2026-12-13 10:05:00',completedAt:'2026-12-13 11:10:00',owner:['杨忠英'],remark:'',
+        results:[{decision:'接收',qty:980,remark:''},{decision:'拒收',qty:20,remark:'结块受潮'}],
+        items:[{type:'理化检验',item:'全铁含量',method:'GB/T 14591',standard:'全铁质量分数≥19.0%',photoRequired:true,photoCount:1,stop:false,value:'19.4%',inspector:'杨忠英',remark:''}]},
+      {id:'IQC26111901',status:'待接单',submitter:'德清威德',submittedAt:'2026-11-19 09:30:00',wh:'药剂仓库',location:'默认库位',supplier:'德清宏兴化工有限公司',materialCode:'PJ716',materialName:'PAC',spec:'',unit:'kg',receivedQty:510,batch:'20261119',sourceId:'PRI26111901',sourceLine:1,receiver:'',receivedAt:'',completedAt:'',owner:['沈华仙'],remark:'',
+        results:emptyResults(),
+        items:[{type:'理化检验',item:'氧化铝含量',method:'GB/T 22627',standard:'氧化铝（Al₂O₃）质量分数≥28.0%',photoRequired:true,photoCount:0,stop:false,value:'',inspector:'',remark:''}]},
+      {id:'IQC26051401',status:'已检验',submitter:'任健忠',submittedAt:'2026-05-14 14:57:41',wh:'药剂仓库',location:'默认库位',supplier:'德清宏兴化工有限公司',materialCode:'PJ716',materialName:'PAC',spec:'',unit:'kg',receivedQty:1005,batch:'20260514',sourceId:'PRI26051401',sourceLine:1,receiver:'任健忠',receivedAt:'2026-05-14 15:00:00',completedAt:'2026-05-14 15:20:00',owner:['杨忠英'],remark:'',
+        results:[{decision:'接收',qty:1000,remark:''},{decision:'拒收',qty:5,remark:'外包装破损'}],
+        items:[{type:'理化检验',item:'氧化铝含量',method:'GB/T 22627',standard:'氧化铝（Al₂O₃）质量分数≥28.0%',photoRequired:true,photoCount:1,stop:false,value:'28.6%',inspector:'任健忠',remark:''}]},
+      {id:'IQC26051301',status:'已检验',submitter:'杨忠英',submittedAt:'2026-05-13 15:19:19',wh:'化验仓库',location:'默认库位',supplier:'杭州超孟贸易有限公司',materialCode:'PJ978',materialName:'玻璃珠3-4cm',spec:'3-4cm',unit:'公斤',receivedQty:20,batch:'20260513',sourceId:'PRI26051301',sourceLine:1,receiver:'杨忠英',receivedAt:'2026-05-13 15:25:00',completedAt:'2026-05-13 16:00:00',owner:['杨忠英'],remark:'',
+        results:[{decision:'接收',qty:20,remark:''},{decision:'拒收',qty:0,remark:''}],
+        items:[{type:'外观检验',item:'外观',method:'目视法',standard:'颗粒完整，无破损及明显杂色',photoRequired:false,photoCount:0,stop:false,value:'颗粒完整，无破损',inspector:'杨忠英',remark:''}]}
+    ];
+    // 来源采购入库单状态：PRI26051401、PRI26051301 已入库，其余为演示草稿单；反审核按该状态判断。
+    const RECEIPT_STATUS={'IQC26051401':'已入库','IQC26051301':'已入库'};
+    rows.forEach(r=>{r.sourceStatus=RECEIPT_STATUS[r.id]||'草稿'});
+    let query={id:'',status:'',code:'',name:'',wh:'',source:'',owner:'',start:'',end:''},page=1,size=5,draft=null,ownerSelection=new Set(),selected=new Set(),currentVisible=[];
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function statusTag(status){const cls=status==='待接单'?'wait':status==='已检验'?'done':'';return `<span class="status ${cls}">${esc(status)}</span>`}
+    function filtered(){return rows.filter(r=>(!query.id||r.id.includes(query.id))&&(!query.status||r.status===query.status)&&(!query.code||r.materialCode.includes(query.code))&&(!query.name||r.materialName.includes(query.name))&&(!query.wh||r.wh===query.wh)&&(!query.source||r.sourceId.includes(query.source))&&(!query.owner||(r.owner||[]).join('、').includes(query.owner))&&(!query.start||r.submittedAt.slice(0,10)>=query.start)&&(!query.end||r.submittedAt.slice(0,10)<=query.end)).sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt))}
+    function showList(){
+      draft=null;$('title').textContent='IQC检验单';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      currentVisible=visible;
+      const reverseDisabled=!selected.size||rows.some(r=>selected.has(r.id)&&r.status!=='已检验');
+      $('actions').replaceChildren(button('反审核',reverseAudit,'',reverseDisabled));
+      $('tbody').innerHTML=visible.map(r=>`<tr class="${selected.has(r.id)?'selected':''}">
+        <td class="check"><input type="checkbox" data-check="${esc(r.id)}" ${selected.has(r.id)?'checked':''} aria-label="选择${esc(r.id)}"></td>
+        <td class="id-col"><button class="link" data-view="${esc(r.id)}">${esc(r.id)}</button></td>
+        <td>${statusTag(r.status)}</td>
+        <td>${esc(r.materialCode)}</td>
+        <td>${esc(r.materialName)}</td>
+        <td>${esc(r.sourceId)||'—'}</td>
+        <td>${esc(r.wh)||'—'}</td>
+        <td>${esc(r.submitter)||'—'}</td>
+        <td>${esc(r.submittedAt)||'—'}</td>
+        <td>${esc(r.receiver)||'—'}</td>
+        <td>${esc(r.receivedAt)||'—'}</td>
+        <td>${esc(r.completedAt)||'—'}</td>
+        <td>${esc((r.owner||[]).join('、'))||'—'}</td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="13">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.id));
+      $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.id):selected.delete(r.id));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(rows.find(r=>r.id===el.dataset.view)));
+      $('pager').innerHTML=`<span class="total">共 ${data.length} 条</span><span>第 ${page} / ${pages} 页</span><select class="control" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select>`;
+      $('pager').append(button('上一页',()=>{page--;renderList()},'',page===1),button('下一页',()=>{page++;renderList()},'',page===pages));
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+    }
+    function accept(row){if(!row||row.status!=='待接单')return;row.status='检验中';row.receiver=currentUser;row.receivedAt=now()}
+    function reverseAudit(){
+      const picked=rows.filter(r=>selected.has(r.id));
+      if(!picked.length)return;
+      if(picked.some(r=>r.status!=='已检验'))return;
+      if(picked.some(r=>r.sourceStatus==='已入库')){toast('对应采购入库单已入库，不支持反审核。');return}
+      picked.forEach(r=>{r.status='检验中';r.completedAt=''});
+      selected.clear();renderList();
+    }
+    function field(label,content,options={}){return `<div class="field ${options.span3?'span3':''}"><label>${label}</label><div class="value">${content}</div></div>`}
+    function stage(actions){$('title').textContent='IQC检验单详情';$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;$('actions').replaceChildren(...actions)}
+    function detailActions(){
+      const btns=[button('返回列表',showList),button('检验责任人',openOwner)];
+      if(draft.status==='待接单')btns.push(button('接单',()=>{accept(draft);syncDraft();renderDetail()},'primary'));
+      else if(draft.status==='检验中')btns.push(button('保存',saveDraft),button('提交',submitInspection,'primary'));
+      return btns;
+    }
+    function openDetail(row){draft=structuredClone(row);stage(detailActions());renderDetail();$('form').scrollTop=0}
+    function syncDraft(){const i=rows.findIndex(r=>r.id===draft.id);if(i>=0)rows[i]=structuredClone(draft)}
+    function collect(){
+      document.querySelectorAll('[data-result-qty]').forEach(el=>{draft.results[+el.dataset.resultQty].qty=el.value===''?'':Number(el.value)});
+      document.querySelectorAll('[data-result-remark]').forEach(el=>{draft.results[+el.dataset.resultRemark].remark=el.value});
+      document.querySelectorAll('[data-value]').forEach(el=>{draft.items[+el.dataset.value].value=el.value});
+      document.querySelectorAll('[data-item-remark]').forEach(el=>{draft.items[+el.dataset.itemRemark].remark=el.value});
+    }
+    function detailGrid(){
+      return `<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+        ${field('IQC检验单',`<span class="mtext">${esc(draft.id)}</span>`)}
+        ${field('状态',statusTag(draft.status))}
+        ${field('送检人',`<span class="mtext">${esc(draft.submitter)||'—'}</span>`)}
+        ${field('送检时间',`<span class="mtext">${esc(draft.submittedAt)||'—'}</span>`)}
+        ${field('仓库',`<span class="mtext">${esc(draft.wh)||'—'}</span>`)}
+        ${field('库位',`<span class="mtext">${esc(draft.location)||'—'}</span>`)}
+        ${field('供应商',`<span class="mtext">${esc(draft.supplier)||'—'}</span>`)}
+        ${field('物料编码',`<span class="mtext">${esc(draft.materialCode)}</span>`)}
+        ${field('物料名称',`<span class="mtext">${esc(draft.materialName)}</span>`)}
+        ${field('规格',`<span class="mtext">${esc(draft.spec)||'—'}</span>`)}
+        ${field('单位',`<span class="mtext">${esc(draft.unit)||'—'}</span>`)}
+        ${field('点收数量',`<span class="mtext">${esc(draft.receivedQty)}</span>`)}
+        ${field('批次号',`<span class="mtext">${esc(draft.batch)||'—'}</span>`)}
+        ${field('来源单号',`<span class="mtext">${esc(draft.sourceId)||'—'}</span>`)}
+        ${field('行号',`<span class="mtext">${esc(draft.sourceLine)||'—'}</span>`)}
+        ${field('接单时间',`<span class="mtext">${esc(draft.receivedAt)||'—'}</span>`)}
+        ${field('接单人',`<span class="mtext">${esc(draft.receiver)||'—'}</span>`)}
+        ${field('完成时间',`<span class="mtext">${esc(draft.completedAt)||'—'}</span>`)}
+        ${field('备注',`<span class="mtext">${esc(draft.remark)||'—'}</span>`,{span3:true})}
+      </div>`;
+    }
+    function resultsTable(){
+      const editable=draft.status==='检验中';
+      return `<div class="table-block result-table"><table><thead><tr><th style="width:56px">序号</th><th style="width:140px">使用决策</th><th style="width:140px"><span class="required">*</span>数量</th><th>备注</th></tr></thead><tbody>
+        ${draft.results.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.decision)}</td><td>${editable?`<input class="control num" type="number" min="0" step="any" data-result-qty="${i}" value="${esc(r.qty)}" aria-label="${esc(r.decision)}数量">`:(esc(r.qty))}</td><td>${editable?`<input class="control" data-result-remark="${i}" value="${esc(r.remark)}" maxlength="200" placeholder="请输入" aria-label="${esc(r.decision)}备注">`:(esc(r.remark)||'—')}</td></tr>`).join('')}
+      </tbody></table></div>`;
+    }
+    function photoThumbSvg(){return '<svg viewBox="0 0 88 64" aria-hidden="true"><rect width="88" height="64" fill="#E8EEF5"/><circle cx="70" cy="16" r="7" fill="#CFE4ED"/><path d="M0 54l22-18 14 11 18-15 24 20v12H0z" fill="#A9BFD4"/><rect x="0" y="0" width="88" height="64" fill="none" stroke="#D9E2EC"/></svg>'}
+    function photoLargeSvg(){return '<svg viewBox="0 0 960 540" role="img" aria-label="现场照片演示图"><defs><linearGradient id="phg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCE6F1"/><stop offset="1" stop-color="#EEF3F9"/></linearGradient></defs><rect width="960" height="540" fill="url(#phg)"/><circle cx="760" cy="120" r="54" fill="#CFE4ED"/><path d="M0 420l210-170 140 110 180-150 430 250v80H0z" fill="#A9BFD4"/><text x="480" y="285" text-anchor="middle" font-size="24" fill="#54697F" font-family="sans-serif">现场照片（原型演示）</text></svg>'}
+    function photoCell(m,i){
+      if(!m.photoRequired)return '—';
+      if(!m.photoCount)return '';
+      const shown=Math.min(m.photoCount,2);let html='';
+      for(let j=0;j<shown;j++)html+=`<button class="thumb" type="button" data-photo="${i}" data-photo-index="${j}" title="查看照片">${photoThumbSvg()}</button>`;
+      if(m.photoCount>shown)html+=`<span class="more">+${m.photoCount-shown}</span>`;
+      return `<span class="thumbs">${html}</span>`;
+    }
+    function itemsTable(){
+      const editable=draft.status==='检验中';
+      return `<div class="table-block"><table><thead><tr><th style="width:56px">序号</th><th style="width:100px">检验类型</th><th style="width:150px">检验项</th><th style="width:120px">检验方法</th><th style="width:250px">检验标准</th><th style="width:150px">现场照片</th><th style="width:110px">是否停检</th><th style="width:120px"><span class="required">*</span>检验值</th><th style="width:100px">检验人</th><th style="width:140px">备注</th><th style="width:100px">操作</th></tr></thead><tbody>
+        ${draft.items.map((m,i)=>{
+          const uploadDisabled=!editable||!m.photoRequired||m.stop;
+          const uploadTitle=!editable?'当前状态不可上传':!m.photoRequired?'该检验项无需拍照':m.stop?'停检项目无需拍照':'上传照片';
+          return `<tr>
+            <td>${i+1}</td><td>${esc(m.type)}</td><td>${esc(m.item)}</td><td>${esc(m.method)}</td><td>${esc(m.standard)}</td>
+            <td>${photoCell(m,i)}</td>
+            <td><button class="switch ${m.stop?'on':''}" type="button" role="switch" aria-checked="${m.stop}" data-stop-toggle="${i}" aria-label="${esc(m.item)}是否停检" ${editable?'':'disabled'} title="${m.stop?'停检':'不停检'}"></button></td>
+            <td>${editable?`<input class="control" data-value="${i}" value="${esc(m.value)}" ${m.stop?'disabled':''} maxlength="100" placeholder="请输入" aria-label="${esc(m.item)}检验值">`:(esc(m.value)||'—')}</td>
+            <td>${esc(m.inspector)||'—'}</td>
+            <td>${editable?`<input class="control" data-item-remark="${i}" value="${esc(m.remark)}" maxlength="200" placeholder="请输入" aria-label="${esc(m.item)}备注">`:(esc(m.remark)||'—')}</td>
+            <td><button class="btn sm" type="button" data-upload="${i}" ${uploadDisabled?'disabled':''} title="${uploadTitle}">上传照片</button></td>
+          </tr>`;}).join('')}
+      </tbody></table></div>`;
+    }
+    function renderDetail(){
+      stage(detailActions());
+      $('form').innerHTML=`${detailGrid()}
+        <div class="section-head"><h2>检验结果</h2></div>${resultsTable()}
+        <div class="section-head"><h2>检验项目</h2></div>${itemsTable()}
+        <p class="error" id="error" role="alert"></p>`;
+      document.querySelectorAll('[data-stop-toggle]').forEach(el=>el.onclick=()=>{collect();const item=draft.items[+el.dataset.stopToggle];item.stop=!item.stop;syncDraft();renderDetail()});
+      document.querySelectorAll('[data-result-qty]').forEach(el=>el.oninput=()=>{collect();syncDraft()});
+      document.querySelectorAll('[data-result-remark]').forEach(el=>el.oninput=()=>{collect();syncDraft()});
+      document.querySelectorAll('[data-value]').forEach(el=>el.oninput=()=>{collect();syncDraft()});
+      document.querySelectorAll('[data-item-remark]').forEach(el=>el.oninput=()=>{collect();syncDraft()});
+      document.querySelectorAll('[data-upload]').forEach(el=>el.onclick=()=>{collect();draft.items[+el.dataset.upload].photoCount++;syncDraft();renderDetail()});
+      document.querySelectorAll('[data-photo]').forEach(el=>el.onclick=()=>openPhoto(+el.dataset.photo,+el.dataset.photoIndex));
+    }
+    function resultQtyError(){
+      if(draft.results.some(r=>r.qty===''||r.qty==null||Number.isNaN(Number(r.qty)))){return '请填写检验结果数量。'}
+      if(draft.results.some(r=>Number(r.qty)<0)){return '检验结果数量不能小于0。'}
+      return '';
+    }
+    function saveDraft(){
+      collect();
+      const qtyError=resultQtyError();
+      if(qtyError){$('error').textContent=qtyError;$('error').scrollIntoView({block:'center'});return}
+      draft.items.forEach(m=>{if(!m.stop)m.inspector=currentUser});
+      syncDraft();showList();
+    }
+    function submitInspection(){
+      collect();
+      if(draft.items.some(m=>!m.stop&&!String(m.value).trim())){$('error').textContent='请填写未停检项目的检验值。';$('error').scrollIntoView({block:'center'});return}
+      const qtyError=resultQtyError();
+      if(qtyError){$('error').textContent=qtyError;$('error').scrollIntoView({block:'center'});return}
+      const total=draft.results.reduce((sum,r)=>sum+(Number(r.qty)||0),0);
+      if(total!==Number(draft.receivedQty)){$('error').textContent=`检验结果数量合计必须等于点收数量（${draft.receivedQty}），当前合计 ${total}。`;$('error').scrollIntoView({block:'center'});return}
+      draft.status='已检验';draft.completedAt=now();
+      draft.items.forEach(m=>{if(!m.stop)m.inspector=currentUser});
+      syncDraft();showList();
+    }
+    function openDialog(title,body,foot,wide=false){
+      $('dialogTitle').textContent=title;
+      $('dialogBody').innerHTML=body;
+      $('dialogFoot').replaceChildren(...foot);
+      $('dialog').classList.toggle('wide',wide);
+      $('mask').hidden=false;$('dialog').hidden=false;
+    }
+    function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
+    function openOwner(){
+      collect();syncDraft();
+      ownerSelection=new Set(draft.owner||[]);
+      const body=`<div class="person-list">${OWNERS.map(name=>`<button type="button" class="person-option ${ownerSelection.has(name)?'selected':''}" data-owner="${esc(name)}">${esc(name)}</button>`).join('')}</div>`;
+      openDialog('检验负责人',body,[button('取消',closeDialog),button('确定',confirmOwner,'primary')]);
+      document.querySelectorAll('[data-owner]').forEach(el=>el.onclick=()=>{
+        const name=el.dataset.owner;
+        if(ownerSelection.has(name))ownerSelection.delete(name);else ownerSelection.add(name);
+        el.classList.toggle('selected',ownerSelection.has(name));
+      });
+    }
+    function confirmOwner(){draft.owner=[...ownerSelection];syncDraft();closeDialog()}
+    function openPhoto(index,photoIndex){
+      const total=draft.items[index].photoCount;
+      openDialog(`查看照片（${photoIndex+1}/${total}）`,`<div class="photo-large">${photoLargeSvg()}</div>`,[button('关闭',closeDialog)],true);
+    }
+    $('dialogClose').onclick=closeDialog;
+    $('mask').onclick=closeDialog;
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeDialog()});
+    $('search').onclick=()=>{query={id:$('q-id').value.trim(),status:$('q-status').value,code:$('q-code').value.trim(),name:$('q-name').value.trim(),wh:$('q-wh').value.trim(),source:$('q-source').value.trim(),owner:$('q-owner').value.trim(),start:$('q-start').value,end:$('q-end').value};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{['q-id','q-code','q-name','q-wh','q-source','q-owner','q-start','q-end'].forEach(id=>$(id).value='');$('q-status').value='';query={id:'',status:'',code:'',name:'',wh:'',source:'',owner:'',start:'',end:''};page=1;selected.clear();renderList()};
+    showList();
+  </script>
+</body>
+</html>
