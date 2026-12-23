@@ -38,7 +38,10 @@
        2026-12-14用户要求：增加实时告警样例（江陵污水厂 2026-12-14 共 8 条，其中 6 条待处理、2 条处理中分别关联工单与事件）。
        页面口径：实时告警展示尚未恢复的告警；告警仅可通过跟踪处理转事件／工单，条件恢复后由系统自动消除并转入历史告警。
        演示假设（待确认）：状态流转、事件与工单编号规则、趋势数据、设备信息及样例告警均为虚构演示数据；告警规则引用告警规则原型的演示规则；页面不触发真实告警、不连接生产系统。
-       告警恢复沿用告警规则原型口径：条件不再满足后自动恢复；恢复状态仅作展示，不作为处置完成依据。 -->
+       告警恢复沿用告警规则原型口径：条件不再满足后自动恢复；恢复状态仅作展示，不作为处置完成依据。
+       2026-12-22用户要求：跟踪处理弹窗改为页签“跟踪工单”“跟踪事件”；跟踪工单即新增故障报修，字段与故障报修新增一致（设备、紧急程度、是否停机、停机开始时间、故障描述），来源固定“告警触发”、来源单据为告警编号，生成 TB+YYMMDD+3位流水的报修工单；跟踪事件保留标题、优先级、处理人，后续再细化。
+       2026-12-22用户要求：设备编码改为弹窗选择（不放下拉）；现场照片字段放出来。设备选择弹窗按关键字匹配设备编码、名称、类型、位置，单击行或单选选中，确定回填；现场照片为本地演示预览，不接入附件服务。
+       2026-12-22用户要求：处理状态筛选增加“已处理”；选择设备弹窗与新增报修工单的设备选择保持一致（关键字＋重置／查询、单选、单击／双击选中、未选禁用确定）。 -->
   <link rel="stylesheet" href="../../assets/components/tokens.css">
   <link rel="stylesheet" href="../../assets/components/components.css">
   <style>
@@ -113,8 +116,45 @@
     .chart-legend .recover i{width:9px;height:9px;border-radius:50%;background:var(--ok);border:0}
     .chart-legend .band i{height:9px;border-radius:2px;background:var(--teal-l)}
     .modal-mask{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:var(--mask);padding:16px}
-    .modal{width:min(650px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
+    .modal{width:min(780px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
     .modal-head{display:flex;align-items:center;justify-content:space-between;padding:15px 20px;border-bottom:1px solid var(--line-soft)}
+    .m-tabs{display:flex;gap:26px;padding:0 20px;border-bottom:1px solid var(--line-soft);flex:none}
+    .m-tabs button{height:42px;padding:0;border:0;border-bottom:2px solid transparent;background:none;color:var(--gray);white-space:nowrap}
+    .m-tabs button:hover{color:var(--teal)}
+    .m-tabs button[aria-selected="true"]{color:var(--teal);border-bottom-color:var(--teal);font-weight:600}
+    .m-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);margin-bottom:4px}
+    .m-cell{display:grid;grid-template-columns:96px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .m-cell>span{display:flex;align-items:center;padding:6px 9px;background:var(--bg-soft);color:var(--gray);line-height:1.5}
+    .m-cell>.m-val{display:flex;align-items:center;min-width:0;padding:4px 6px;background:var(--panel-bg)}
+    .m-cell.wide{grid-column:1/-1}
+    .m-cell .control{height:30px}
+    .m-cell textarea.control{height:auto;min-height:74px;padding:7px 9px;resize:vertical;line-height:1.6}
+    .control.ro{background:var(--bg-soft);color:var(--gray);pointer-events:none}
+    .code-select{display:flex;align-items:center;gap:6px;width:100%;height:30px;padding:0 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);text-align:left}
+    .code-select .code-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .code-select .code-text.is-placeholder{color:var(--gray-l)}
+    .code-select svg{width:15px;height:15px;flex:none;color:var(--gray);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+    .photo-list{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+    .photo-item{position:relative;display:inline-flex;width:92px;height:92px;padding:0;border:1px solid var(--line-soft);border-radius:4px;overflow:hidden;background:var(--bg-soft)}
+    .photo-item img{display:block;width:100%;height:100%;object-fit:cover}
+    .photo-add{display:inline-flex;align-items:center;justify-content:center;width:92px;height:92px;border:1px dashed var(--line);border-radius:4px;background:var(--bg-soft);color:var(--gray-l);font-size:30px;font-weight:300;line-height:1}
+    .photo-add:hover{border-color:var(--teal);color:var(--teal)}
+    .photo-del{position:absolute;top:2px;right:2px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:rgba(22,40,66,.62);color:#fff;font-size:13px;line-height:18px;text-align:center}
+    .photo-del:hover{background:var(--err)}
+    .pick-mask{z-index:80}
+    .pick-modal{width:min(900px,100%)}
+    .pick-query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:14px 20px;margin-bottom:16px}
+    .pick-query label{display:flex;flex-direction:column;gap:6px;color:var(--gray)}
+    .pick-ops{grid-column:4/-1;display:flex;justify-content:flex-end;gap:8px}
+    .pick-table-wrap{max-height:46vh;overflow:auto;border:1px solid var(--line-soft);border-radius:4px;scrollbar-width:thin}
+    .pick-table{min-width:834px}
+    .pick-table-wrap th:first-child,.pick-table-wrap td:first-child{position:static}
+    .pick-table-wrap tbody tr{cursor:pointer}
+    .pick-table-wrap tbody tr.picked td{background:var(--teal-l)}
+    .pick-check{width:44px;text-align:center}
+    .pick-check input{margin:0;accent-color:var(--teal)}
+    .pick-empty{height:120px;text-align:center;color:var(--gray)}
+    @media(max-width:640px){.m-grid{grid-template-columns:1fr}.m-cell.wide{grid-column:auto}}
     .modal-head h2{margin:0;font-size:16px}
     .modal-body{padding:18px 20px;overflow:auto}
     .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 20px;border-top:1px solid var(--line-soft)}
@@ -152,7 +192,7 @@
       <label>告警规则<input class="control" id="q-name" placeholder="请输入"></label>
       <label>告警类型<select class="control" id="q-type"><option value="">全部</option><option>设备</option><option>工艺</option><option>水质</option><option>仪表与数据</option><option>安全环保</option><option>能耗物耗</option></select></label>
       <label>告警级别<select class="control" id="q-level"><option value="">全部</option><option>低</option><option>中</option><option>高</option><option>紧急</option></select></label>
-      <label>处理状态<select class="control" id="q-status"><option value="">全部</option><option>待处理</option><option>处理中</option></select></label>
+      <label>处理状态<select class="control" id="q-status"><option value="">全部</option><option>待处理</option><option>处理中</option><option>已处理</option></select></label>
       <label>关联单据<input class="control" id="q-linked" placeholder="请输入"></label>
       <div class="query-ops"><button class="btn" id="reset" type="button">重置</button><button class="btn primary" id="search" type="button">查询</button></div>
     </section>
@@ -171,8 +211,30 @@
   <div class="modal-mask" id="modalMask" hidden>
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <header class="modal-head"><h2 id="modalTitle"></h2><button class="icon-btn" id="modalClose" type="button" aria-label="关闭">×</button></header>
+      <nav class="m-tabs" id="modalTabs" role="tablist" hidden></nav>
       <div class="modal-body" id="modalBody"></div>
       <footer class="modal-foot"><button class="btn" id="modalCancel" type="button">取消</button><button class="btn primary" id="modalOk" type="button">确定</button></footer>
+    </section>
+  </div>
+
+  <div class="modal-mask pick-mask" id="pickMask" hidden>
+    <section class="modal pick-modal" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+      <header class="modal-head"><h2 id="pickTitle">选择设备</h2><button class="icon-btn" id="pickClose" type="button" aria-label="关闭">×</button></header>
+      <div class="modal-body">
+        <div class="pick-query">
+          <label>关键字<input class="control" id="pickKeyword" placeholder="请输入"></label>
+          <div class="pick-ops"><button class="btn" id="pickReset" type="button">重置</button><button class="btn primary" id="pickSearch" type="button">查询</button></div>
+        </div>
+        <div class="pick-table-wrap">
+          <table class="pick-table">
+            <colgroup><col style="width:44px"><col style="width:60px"><col style="width:150px"><col style="width:170px"><col style="width:130px"><col style="width:130px"><col style="width:150px"></colgroup>
+            <thead><tr><th class="pick-check">选择</th><th>序号</th><th>设备编码</th><th>设备名称</th><th>设备类型</th><th>设备位置</th><th>设备位置路径</th></tr></thead>
+            <tbody id="pickBody"></tbody>
+          </table>
+        </div>
+        <p class="error" id="pickError" role="alert"></p>
+      </div>
+      <footer class="modal-foot"><button class="btn" id="pickCancel" type="button">取消</button><button class="btn primary" id="pickApply" type="button">确定</button></footer>
     </section>
   </div>
 
@@ -199,7 +261,40 @@
     if(!PLANTS.includes(currentPlant))currentPlant=PLANTS[0];
     const TYPE_OPTIONS=['设备','工艺','水质','仪表与数据','安全环保','能耗物耗'];
     const LEVEL_OPTIONS=['低','中','高','紧急'];
-    const STATUS_OPTIONS=['待处理','处理中'];
+    const STATUS_OPTIONS=['待处理','处理中','已处理'];
+    // 报修设备候选：沿用故障报修／设备台账演示设备；unit 用于按告警工艺单元优先排序，实际应以设备台账为准。
+    const DEVICE_SAMPLES=[
+      {code:'W01-BIO2433',name:'粗格栅01',type:'格栅',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',unit:'粗格栅及提升泵房'},
+      {code:'W01-BIO2428',name:'提升泵02',type:'提升泵',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',unit:'粗格栅及提升泵房'},
+      {code:'W01-BIO2231',name:'电动阀门01',type:'电动阀门',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',unit:'粗格栅及提升泵房'},
+      {code:'W01-BIO2232',name:'电动阀门02',type:'电动阀门',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',unit:'粗格栅及提升泵房'},
+      {code:'W01-BIO2407',name:'在线COD仪',type:'在线分析仪表',locCode:'ZXJCF',loc:'在线监测房',path:'在线监测房',unit:'消毒接触池'},
+      {code:'W01-BIO2408',name:'在线氨氮仪',type:'在线分析仪表',locCode:'ZXJCF',loc:'在线监测房',path:'在线监测房',unit:'消毒接触池'},
+      {code:'W01-BIO2409',name:'在线溶解氧仪',type:'在线分析仪表',locCode:'ZXJCF',loc:'在线监测房',path:'在线监测房',unit:'好氧池'},
+      {code:'W01-BIO2410',name:'在线pH仪',type:'在线分析仪表',locCode:'ZXJCF',loc:'在线监测房',path:'在线监测房',unit:'消毒接触池'},
+      {code:'W01-BIO2221',name:'鼓风机01',type:'鼓风机',locCode:'YQPQC',loc:'一期曝气池',path:'一期曝气池',unit:'好氧池'},
+      {code:'W01-BIO2222',name:'鼓风机02',type:'鼓风机',locCode:'YQPQC',loc:'一期曝气池',path:'一期曝气池',unit:'好氧池'},
+      {code:'W01-BIO2223',name:'鼓风机03',type:'鼓风机',locCode:'EQPQC',loc:'二期曝气池',path:'二期曝气池',unit:'好氧池'},
+      {code:'W01-BIO2411',name:'加药泵01',type:'加药泵',locCode:'CHNJYJ',loc:'磁混凝加药间',path:'磁混凝加药间',unit:'加药间'},
+      {code:'W01-BIO2412',name:'计量泵01',type:'计量泵',locCode:'CHNJYJ',loc:'磁混凝加药间',path:'磁混凝加药间',unit:'加药间'},
+      {code:'W01-BIO1806',name:'PAM制备装置',type:'加药装置',locCode:'CHNJYJ',loc:'磁混凝加药间',path:'磁混凝加药间',unit:'加药间'},
+      {code:'W01-BIO2210',name:'叠螺机01',type:'叠螺机',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',unit:'污泥脱水机房'},
+      {code:'W01-BIO2211',name:'叠螺机02',type:'叠螺机',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',unit:'污泥脱水机房'},
+      {code:'W01-BIO2212',name:'叠螺机03',type:'叠螺机',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',unit:'污泥脱水机房'},
+      {code:'W01-BIO1647',name:'叠螺机',type:'叠螺机',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',unit:'污泥脱水机房'},
+      {code:'W01-BIO2431',name:'污泥泵01',type:'污泥泵',locCode:'WNC',loc:'污泥池',path:'污泥池',unit:'污泥脱水机房'},
+      {code:'W01-BIO2432',name:'污泥泵02',type:'污泥泵',locCode:'WNC',loc:'污泥池',path:'污泥池',unit:'污泥脱水机房'},
+      {code:'W01-BIO2253',name:'潜水搅拌推流器08',type:'搅拌设备',locCode:'YQYYC',loc:'一期厌氧池',path:'一期厌氧池',unit:'厌氧池'},
+      {code:'W01-BIO2103',name:'刮泥机02',type:'刮泥机',locCode:'YQESC',loc:'一期二沉池',path:'一期二沉池',unit:'二沉池'},
+      {code:'W01-BIO2201',name:'刮泥机01',type:'刮泥机',locCode:'YQCSC',loc:'一期初沉池',path:'一期初沉池',unit:'二沉池'},
+      {code:'W01-BIO2063',name:'刮泥机03',type:'刮泥机',locCode:'EQCSC',loc:'二期初沉池',path:'二期初沉池',unit:'二沉池'},
+      {code:'W01-BIO2268',name:'回流泵01',type:'污泥回流泵',locCode:'YQCSC',loc:'一期初沉池',path:'一期初沉池',unit:'二沉池'},
+      {code:'W01-BIO2419',name:'污泥回流泵01',type:'污泥回流泵',locCode:'YQESC',loc:'一期二沉池',path:'一期二沉池',unit:'二沉池'},
+      {code:'W01-BIO2418',name:'污泥回流泵02',type:'污泥回流泵',locCode:'EQESC',loc:'二期二沉池',path:'二期二沉池',unit:'二沉池'},
+      {code:'W01-BIO1857',name:'污泥回流泵03',type:'污泥回流泵',locCode:'EHCHN',loc:'二号磁混凝',path:'二号磁混凝',unit:''},
+      {code:'W01-BIO1901',name:'污泥回流泵02',type:'污泥回流泵',locCode:'YHCHN',loc:'一号磁混凝',path:'一号磁混凝',unit:''}
+    ];
+    const URGENCY_BY_LEVEL={'紧急':'急','高':'急','中':'一般','低':'一般'};
     let query={start:'',end:'',name:'',type:'',level:'',status:'',linked:''};
     let page=1,size=5;
 
@@ -212,7 +307,7 @@
     function linkedPlain(a){
       const parts=[];
       if(a.eventNo)parts.push('事件 '+a.eventNo);
-      if(a.workOrderNo)parts.push('工单 '+a.workOrderNo);
+      if(a.workOrderNo)parts.push((a.workOrderKind==='repair'?'报修 ':'工单 ')+a.workOrderNo);
       return parts.length?parts.join('；'):'—';
     }
     function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
@@ -497,7 +592,7 @@
       $('query').hidden=true;$('list').hidden=true;$('detail').hidden=false;
       refreshDetail(a);
     }
-    let modalAlarm=null,modalKind=null,lastFocusModal=null;
+    let modalAlarm=null,modalKind=null,lastFocusModal=null,trackTab='workorder',trackDevice=null,trackPhotos=[],pickSel='',pickKeyword='';
     function mErr(message){const el=$('m-error');if(el){el.textContent=message;el.scrollIntoView({block:'center'})}}
     function showModal(title,okLabel,html){
       $('modalTitle').textContent=title;
@@ -505,14 +600,16 @@
       $('modalOk').textContent=okLabel;
       lastFocusModal=document.activeElement;
       $('modalMask').hidden=false;
-      const first=$('modalBody').querySelector('input,select,textarea');
+      const first=$('modalBody').querySelector('select,textarea,input:not([readonly]):not([disabled])');
       if(first)first.focus();
     }
     function closeModal(restore=true){
       $('modalMask').hidden=true;
+      $('pickMask').hidden=true;
       $('modalBody').innerHTML='';
       $('modalOk').onclick=null;
-      modalAlarm=null;modalKind=null;
+      $('modalTabs').hidden=true;$('modalTabs').innerHTML='';
+      modalAlarm=null;modalKind=null;trackTab='workorder';trackDevice=null;trackPhotos=[];pickSel='';pickKeyword='';
       if(restore&&lastFocusModal&&typeof lastFocusModal.focus==='function')lastFocusModal.focus();
     }
     function nextBizNo(prefix){
@@ -524,37 +621,159 @@
       }while(alarms.some(a=>prefix==='YSJ'?a.eventNo===id:a.workOrderNo===id));
       return id;
     }
+    function nextRepairNo(){
+      const date=now().slice(2,10).replace(/-/g,'');
+      let n=1,no='';
+      do{
+        no='TB'+date+pad(n,3);n++;
+      }while(alarms.some(a=>a.workOrderNo===no));
+      return no;
+    }
+    function mc(label,content,o={}){
+      return `<div class="m-cell${o.wide?' wide':''}"><span>${o.req?'<span class="required">*</span>':''}${label}</span><div class="m-val">${content}</div></div>`;
+    }
+    function roInput(value){return `<input class="control ro" value="${esc(value??'')}" readonly tabindex="-1">`}
     function openTrack(a){
-      if(a.eventNo&&a.workOrderNo)return;
-      modalAlarm=a;modalKind='track';
+      if(a.eventNo||a.workOrderNo)return;
+      modalAlarm=a;modalKind='track';trackTab='workorder';trackDevice=null;trackPhotos=[];pickSel='';pickKeyword='';
+      showModal('跟踪处理','提交','');
+      $('modalTabs').innerHTML=`<button type="button" role="tab" data-tab="workorder" aria-selected="true">跟踪工单</button><button type="button" role="tab" data-tab="event" aria-selected="false">跟踪事件</button>`;
+      $('modalTabs').hidden=false;
+      $('modalTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>renderTrackTab(b.dataset.tab));
+      renderTrackTab('workorder');
+    }
+    function renderTrackTab(kind){
+      const a=modalAlarm;if(!a)return;
+      trackTab=kind;
+      $('modalTabs').querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===kind?'true':'false'));
+      if(kind==='event'){renderEventTab(a);return}
+      $('modalBody').innerHTML=`
+        <p class="m-note">跟踪工单即新增故障报修：提交后生成报修工单，来源“告警触发”、来源单据为告警编号，告警处理状态同步更新为“处理中”；维修处理人可在报修工单派单时指定。</p>
+        <div class="m-grid">
+          ${mc('报修工单',`<input class="control ro" value="保存后自动生成" readonly tabindex="-1">`)}
+          ${mc('所属工厂',roInput(a.plant))}
+          ${mc('设备编码',`<button type="button" class="code-select" id="m-pickDevice" aria-label="选择设备"><span class="code-text${trackDevice?'':' is-placeholder'}" id="m-deviceText">${trackDevice?esc(trackDevice.code):'请选择'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>`,{req:true,wide:true})}
+          ${mc('设备名称',`<input class="control ro" id="m-devName" value="${trackDevice?esc(trackDevice.name):''}" readonly tabindex="-1">`)}
+          ${mc('设备位置',`<input class="control ro" id="m-devLoc" value="${trackDevice?esc(trackDevice.loc):''}" readonly tabindex="-1">`)}
+          ${mc('报修人',roInput(currentUser))}
+          ${mc('报修时间',roInput(now()))}
+          ${mc('紧急程度',`<select class="control" id="m-urgency">${['急','一般'].map(v=>`<option value="${v}" ${v===(URGENCY_BY_LEVEL[a.level]||'一般')?'selected':''}>${v}</option>`).join('')}</select>`,{req:true})}
+          ${mc('是否停机',`<select class="control" id="m-stop"><option value="否">否</option><option value="是">是</option></select>`)}
+          ${mc('停机开始时间',`<input class="control" type="datetime-local" id="m-stopStart" disabled>`)}
+          ${mc('来源',roInput('告警触发'))}
+          ${mc('来源单据',roInput(a.id),{wide:true})}
+          ${mc('故障描述',`<textarea class="control" id="m-desc" maxlength="500" placeholder="请输入">${esc(`【告警】${a.ruleName}（${a.unit}）：${ruleOf(a).cond}；触发值 ${a.value}`)}</textarea>`,{req:true,wide:true})}
+          ${mc('现场照片',`<div class="photo-list" id="m-photoList"></div><input type="file" id="m-photoInput" accept="image/*" multiple hidden>`,{wide:true})}
+        </div>
+        <p class="error" id="m-error" role="alert"></p>`;
+      $('m-pickDevice').onclick=openPick;
+      renderPhotoField();bindPhotoInput();
+      $('m-stop').onchange=()=>{
+        const on=$('m-stop').value==='是',el=$('m-stopStart');
+        el.disabled=!on;
+        if(on&&!el.value)el.value=now().slice(0,16).replace(' ','T');
+        if(!on)el.value='';
+      };
+      $('modalOk').textContent='提交';
+      $('modalOk').onclick=()=>{
+        const device=trackDevice;
+        if(!device)return mErr('请选择设备。');
+        const desc=$('m-desc').value.trim();
+        if(!desc)return mErr('请输入故障描述。');
+        const stop=$('m-stop').value==='是';
+        if(stop&&!$('m-stopStart').value)return mErr('请选择停机开始时间。');
+        const no=nextRepairNo(),at=now();
+        a.repair={no,deviceCode:device.code,deviceName:device.name,locCode:device.locCode,loc:device.loc,plant:a.plant,reporter:currentUser,reportedAt:at,urgency:$('m-urgency').value,stop:stop?'是':'否',stopStart:stop?$('m-stopStart').value.replace('T',' '):'',desc,source:'告警触发',sourceNo:a.id,photos:trackPhotos.map(p=>p.name)};
+        a.workOrderNo=no;a.workOrderAt=at;a.workOrderKind='repair';
+        a.method='跟踪工单';a.status='处理中';
+        saveAction(a);
+        closeModal(false);refreshDetail(a);renderList();
+      };
+    }
+    function renderPhotoField(){
+      const box=$('m-photoList');if(!box)return;
+      box.innerHTML=trackPhotos.map((p,i)=>`<span class="photo-item"><img src="${esc(p.src)}" alt="${esc(p.name||'现场照片')}"><button class="photo-del" type="button" data-photo-del="${i}" aria-label="删除照片" title="删除照片">×</button></span>`).join('')+'<button class="photo-add" type="button" id="m-photoAdd" title="上传现场照片" aria-label="上传现场照片"><span>+</span></button>';
+      $('m-photoAdd').onclick=()=>$('m-photoInput').click();
+      box.querySelectorAll('[data-photo-del]').forEach(b=>b.onclick=()=>{trackPhotos.splice(+b.dataset.photoDel,1);renderPhotoField()});
+    }
+    function bindPhotoInput(){
+      const input=$('m-photoInput');if(!input)return;
+      input.onchange=e=>{
+        [...e.target.files].forEach(file=>{
+          if(!file.type.startsWith('image/'))return;
+          const reader=new FileReader();
+          reader.onload=()=>{trackPhotos.push({src:reader.result,name:file.name});renderPhotoField()};
+          reader.readAsDataURL(file);
+        });
+        input.value='';
+      };
+    }
+    function pickList(){
+      const kw=pickKeyword.trim().toLowerCase();
+      const unit=modalAlarm?modalAlarm.unit:'';
+      return DEVICE_SAMPLES.filter(d=>!kw||[d.code,d.name,d.type,d.loc,d.path].join(' ').toLowerCase().includes(kw))
+        .sort((a,b)=>(b.unit===unit?1:0)-(a.unit===unit?1:0));
+    }
+    function renderPick(){
+      const list=pickList();
+      $('pickBody').innerHTML=list.map((d,i)=>`<tr data-pick-row="${esc(d.code)}" class="${pickSel===d.code?'picked':''}">
+          <td class="pick-check"><input type="radio" name="pickDev" value="${esc(d.code)}" ${pickSel===d.code?'checked':''} aria-label="选择${esc(d.name)}"></td>
+          <td>${i+1}</td><td class="mono">${esc(d.code)}</td><td>${esc(d.name)}</td><td>${esc(d.type)}</td><td>${esc(d.loc)}</td><td>${esc(d.path)}</td>
+        </tr>`).join('')||'<tr><td colspan="7" class="pick-empty">暂无匹配设备</td></tr>';
+      $('pickBody').querySelectorAll('[data-pick-row]').forEach(tr=>{
+        tr.onclick=e=>{
+          if(e.target&&e.target.matches&&e.target.matches('input'))return;
+          setPick(tr.dataset.pickRow);
+        };
+        tr.ondblclick=e=>{
+          if(e.target&&e.target.matches&&e.target.matches('input'))return;
+          setPick(tr.dataset.pickRow);applyPick();
+        };
+      });
+      $('pickBody').querySelectorAll('input[name="pickDev"]').forEach(r=>r.onchange=()=>setPick(r.value));
+    }
+    function setPick(code){
+      pickSel=code;
+      $('pickBody').querySelectorAll('[data-pick-row]').forEach(tr=>tr.classList.toggle('picked',tr.dataset.pickRow===code));
+      $('pickBody').querySelectorAll('input[name="pickDev"]').forEach(r=>r.checked=r.value===code);
+      $('pickApply').disabled=!pickSel;
+    }
+    function openPick(){
+      pickSel=trackDevice?trackDevice.code:'';
+      pickKeyword='';$('pickKeyword').value='';$('pickError').textContent='';
+      renderPick();$('pickApply').disabled=!pickSel;
+      $('pickMask').hidden=false;$('pickKeyword').focus();
+    }
+    function closePick(){$('pickMask').hidden=true}
+    function applyPick(){
+      if(!pickSel){$('pickError').textContent='请选择设备。';return}
+      const d=DEVICE_SAMPLES.find(x=>x.code===pickSel);if(!d)return;
+      trackDevice=d;
+      const text=$('m-deviceText');
+      if(text){text.textContent=d.code;text.classList.remove('is-placeholder')}
+      if($('m-devName'))$('m-devName').value=d.name;
+      if($('m-devLoc'))$('m-devLoc').value=d.loc;
+      closePick();
+    }
+    function renderEventTab(a){
       const targets=Object.values(OWNER_PERSON);
       const target=OWNER_PERSON[a.assignee]||(targets.includes(a.assignee)?a.assignee:'王建军');
       const title=`【告警】${a.ruleName}（${a.unit}）`;
-      const kindOptions=[
-        `<option value="event" ${a.eventNo?'disabled':''} ${!a.eventNo?'selected':''}>转运营事件${a.eventNo?'（已转 '+esc(a.eventNo)+'）':''}</option>`,
-        `<option value="workorder" ${a.workOrderNo?'disabled':''} ${a.eventNo&&!a.workOrderNo?'selected':''}>转运营工单${a.workOrderNo?'（已转 '+esc(a.workOrderNo)+'）':''}</option>`
-      ].join('');
-      showModal('跟踪处理','提交',`
-        <p class="m-note">转运营事件或工单后，告警处理状态更新为“处理中”；监测条件恢复正常时，系统将自动消除告警并记录恢复时间。</p>
-        <label class="m-field"><span><span class="required">*</span>处置方式</span><select class="control" id="m-kind">${kindOptions}</select></label>
+      $('modalBody').innerHTML=`
+        <p class="m-note">跟踪事件用于转运营事件并跟踪处理：提交后告警处理状态更新为“处理中”；监测条件恢复正常时，系统将自动消除告警并记录恢复时间。事件处理流程后续细化。</p>
         <label class="m-field"><span><span class="required">*</span>标题</span><input class="control" id="m-title" value="${esc(title)}" placeholder="请输入"></label>
         <label class="m-field"><span>优先级</span><select class="control" id="m-priority">${LEVEL_OPTIONS.map(v=>`<option value="${esc(v)}" ${v===a.level?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
         <label class="m-field"><span><span class="required">*</span>处理人</span><select class="control" id="m-target">${targets.map(t=>`<option value="${esc(t)}" ${t===target?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
-        <p class="error" id="m-error" role="alert"></p>
-      `);
+        <p class="error" id="m-error" role="alert"></p>`;
+      $('modalOk').textContent='提交';
       $('modalOk').onclick=()=>{
-        const kind=$('m-kind').value,titleValue=$('m-title').value.trim(),targetValue=$('m-target').value;
-        if(kind==='event'&&a.eventNo)return mErr('该告警已转运营事件。');
-        if(kind==='workorder'&&a.workOrderNo)return mErr('该告警已转运营工单。');
+        const titleValue=$('m-title').value.trim(),targetValue=$('m-target').value;
         if(!titleValue)return mErr('请输入标题。');
         if(!targetValue)return mErr('请选择处理人。');
-        const no=nextBizNo(kind==='event'?'YSJ':'GD');
-        if(kind==='event'){a.eventNo=no;a.eventAt=now();a.eventTitle=titleValue;a.eventRecipient=targetValue}
-        else{a.workOrderNo=no;a.workOrderAt=now();a.workOrderTitle=titleValue;a.workOrderRecipient=targetValue}
-        a.assignee=targetValue;
-        a.handler=targetValue;
-        a.method=kind==='event'?'跟踪事件':'跟踪工单';
-        a.status='处理中';
+        const no=nextBizNo('YSJ');
+        a.eventNo=no;a.eventAt=now();a.eventTitle=titleValue;a.eventRecipient=targetValue;
+        a.assignee=targetValue;a.handler=targetValue;
+        a.method='跟踪事件';a.status='处理中';
         saveAction(a);
         closeModal(false);refreshDetail(a);renderList();
       };
@@ -584,8 +803,16 @@
     $('modalClose').onclick=()=>closeModal();
     $('modalCancel').onclick=()=>closeModal();
     $('modalMask').addEventListener('click',e=>{if(e.target.id==='modalMask')closeModal()});
+    $('pickClose').onclick=closePick;
+    $('pickCancel').onclick=closePick;
+    $('pickApply').onclick=applyPick;
+    $('pickMask').addEventListener('click',e=>{if(e.target.id==='pickMask')closePick()});
+    $('pickSearch').onclick=()=>{pickKeyword=$('pickKeyword').value.trim();renderPick()};
+    $('pickReset').onclick=()=>{$('pickKeyword').value='';pickKeyword='';renderPick()};
+    $('pickKeyword').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();pickKeyword=$('pickKeyword').value.trim();renderPick()}});
     document.addEventListener('keydown',e=>{
       if(e.key!=='Escape')return;
+      if(!$('pickMask').hidden){closePick();return}
       if(!$('modalMask').hidden)closeModal();
     });
     window.addEventListener('message',event=>{

@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>仪器仪表</title>
+  <!--
+    2026-12-21：依据用户提供的仪器仪表列表、编辑仪器仪表截图生成仪器仪表原型。
+    菜单依据：智驾_菜单页_V0.1.html「设备管理／仪表保障／仪器仪表」。
+    业务口径：
+    1. 左侧位置名称筛选（搜索位置名称、点击位置过滤），右侧查询与仪器仪表列表；点击位置按位置编码过滤。
+    2. 查询条件：仪器编码或名称、位置编码、仪器状态、下次计量日期（范围）。
+       2026-12-22 按用户要求：仪器编码与名称合并为一个关键字；增加下次计量日期时间范围；条件排成两行，重置／查询随末行右侧。
+    3. 列表列（按截图）：仪器编码、仪器名称、类型编码、类型名称、类型路径、位置编码、位置名称、位置路径、仪器状态、管理等级、上次计量日期、下次计量日期、操作（编辑、删除、生成校准工单）；仪器编码点击进入详情。
+    4. 新增、编辑、详情使用页面视图（截图中的编辑界面仅作字段参考）；标题行右侧为“返回列表、保存”，详情仅“返回列表”。
+    5. 表单分区：基础信息（左侧仪器图片上传＋三列字段）、计量信息（三列字段）；类型路径、位置路径选择后带出编码与名称；计量频次随计量周期、周期单位自动生成展示。
+       计量责任人为下拉多选；上次计量日期、计量结果由计量校准自动回写，新增／编辑不可填写（2026-12-22 用户确认）。
+    6. 列表页头按钮顺序按项目规则：导入、导出、批量删除、新增；勾选整行浅青高亮；分页默认5条，可选5/10/20/50；删除不二次确认、不提示成功。
+    7. 备注按项目规则使用单行输入框；输入框、下拉聚焦或输入时不显示高亮描边；只读字段不可点击、不可聚焦。
+    8. 左侧位置名称面板演示数据精简为 10 个位置，面板不出现纵向滚动条（2026-12-22 用户确认）。
+    演示假设（待确认）：仪器编码按“IS＋四位流水”保存后自动生成（截图可见 IS0003—IS0012）；仪器状态取在用／清洗／停用（2026-12-22 用户确认取消“维修中”）；
+    管理等级取 A／B／C；计量方式取内校／外校／免校；计量结果取合格／不合格；周期单位取日／月／年；计量频次按“计量周期＋周期单位＋1次”自动展示；
+    位置编码沿用设备位置原型演示编码，截图补充位置（清水消毒池、脱泥车间、鼓风机房等）的编码为演示取值；仪器类型字典、计量日期、责任人、制造厂商等为演示数据；
+    所属工厂取当前工厂（德清水厂）；“生成校准工单”、导入、导出仅作界面入口，计量校准页面未生成前不落库。
+    2026-12-21：参照设备台账、故障报修页面统一组件视觉；表单行高 42px、控件 30px，查询标签左对齐。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .workspace{flex:1;min-height:0;display:flex;gap:16px}
+    .side{width:238px;flex:none;min-height:0;display:flex;flex-direction:column;padding:16px;background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .side-head{margin:0 0 10px;color:var(--gray);font-size:13px;font-weight:600}
+    .side-search{position:relative;flex:none}
+    .side-search .vc-input{height:30px;line-height:28px;padding-right:26px}
+    .side-search .ico{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:14px;height:14px;fill:none;stroke:var(--gray-l);stroke-width:1.5;pointer-events:none}
+    .side-list{flex:1;min-height:0;overflow:auto;margin-top:10px;padding-right:2px}
+    .side-item{display:block;width:100%;padding:8px 10px;border:0;border-radius:4px;background:none;color:var(--ink);text-align:left;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .side-item:hover{background:var(--bg-soft)}
+    .side-item.is-active{background:var(--info-bg);color:var(--teal);font-weight:600}
+    .main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:16px}
+    .main>.vc-search{margin-bottom:0;flex:none;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px;background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .list .vc-table th.vc-table__ops,
+    .list .vc-table td.vc-table__ops{position:sticky;right:0;z-index:4;background:var(--table-sticky-bg);box-shadow:-1px 0 0 var(--panel-line)}
+    .list .vc-table th.vc-table__ops{z-index:6;background:var(--bg-soft);text-align:left}
+    .list .vc-table tbody tr:hover td.vc-table__ops{background:var(--table-sticky-hover)}
+    .list .vc-table tbody tr.is-selected td.vc-table__ops{background:var(--info-bg)}
+    .row-ops{display:flex;align-items:center;gap:12px;justify-content:flex-start}
+    .vc-table td.vc-table__ops .row-ops{justify-content:flex-end}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px;background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .form .vc-section-head{margin:24px 0 12px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .editor-layout{display:flex;align-items:stretch;gap:20px}
+    .photo-box{position:relative;width:180px;flex:none;min-height:220px;border:1px dashed var(--line);border-radius:4px;background:var(--bg-soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;color:var(--gray-l);font-size:13px;text-align:center;overflow:hidden;cursor:pointer}
+    .photo-box:hover{border-color:var(--teal)}
+    .photo-box.is-readonly{cursor:default}
+    .photo-box.is-readonly:hover{border-color:var(--line)}
+    .photo-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .photo-box .plus{font-size:32px;line-height:1;font-weight:300;color:var(--steel)}
+    .photo-hint{font-size:12px;line-height:1.7;color:var(--gray-l)}
+    .photo-remove{position:absolute;top:4px;right:4px;z-index:2;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:rgba(22,40,66,.62);color:#fff;font-size:14px;line-height:20px}
+    .photo-remove:hover{background:var(--err)}
+    .editor-grid{flex:1;min-width:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px}
+    .field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly]{pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    /* 计量责任人：多选下拉 */
+    .ms{position:relative;width:100%}
+    .ms-trigger{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;border:1px solid var(--line-soft);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-size:13px;text-align:left}
+    .ms-trigger:hover{border-color:var(--line)}
+    .ms-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ms-value.is-empty{color:var(--gray-l)}
+    .ms-caret{flex:none;width:6px;height:6px;margin-top:-3px;border-right:1.5px solid var(--gray-l);border-bottom:1.5px solid var(--gray-l);transform:rotate(45deg)}
+    .ms-trigger[aria-expanded="true"] .ms-caret{margin-top:3px;transform:rotate(-135deg)}
+    .ms-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;max-height:210px;overflow:auto;padding:4px;border:1px solid var(--line-soft);border-radius:4px;background:var(--panel-bg);box-shadow:0 6px 18px #14263d1f}
+    .ms-opt{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:3px;font-size:13px;cursor:pointer;white-space:nowrap}
+    .ms-opt:hover{background:var(--bg-soft)}
+    .chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+    .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);font-size:12px;color:var(--ink)}
+    .muted{color:var(--gray-l)}
+    .vc-error{margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-toast{margin:0}
+    @media(max-width:1100px){.side{width:210px}.workspace{gap:12px}}
+    @media(max-width:1000px){.main>.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.main>.vc-search .vc-search__ops,.main>.vc-search[data-ops-inline="true"][data-ops-start] .vc-search__ops{grid-column:1/-1}.main>.vc-search .vc-search__item.range{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span3{grid-column:1/-1}}
+    @media(max-width:900px){.workspace{flex-direction:column}.side{width:100%;max-height:220px}.side-list{max-height:140px}.editor-layout{flex-direction:column}.photo-box{width:100%;min-height:120px}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.main>.vc-search{grid-template-columns:1fr}.range-inputs{flex-wrap:wrap}.grid{grid-template-columns:1fr}.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">仪器仪表</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <div class="workspace">
+      <aside class="side" aria-label="位置名称筛选">
+        <div class="side-head">位置名称</div>
+        <div class="side-search"><input class="vc-input" id="locSearch" placeholder="请输入" aria-label="搜索位置名称"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 14 14"/></svg></div>
+        <div class="side-list" id="locList"></div>
+      </aside>
+
+      <div class="main">
+        <section class="vc-search" id="query" data-ops-inline="true" data-ops-start="3">
+          <div class="vc-search__item"><label for="q-keyword">仪器编码或名称</label><input class="vc-input" id="q-keyword" placeholder="请输入"></div>
+          <div class="vc-search__item"><label for="q-locCode">位置编码</label><input class="vc-input" id="q-locCode" placeholder="请输入"></div>
+          <div class="vc-search__item"><label for="q-status">仪器状态</label><select class="vc-select" id="q-status"><option value="">请选择</option><option>在用</option><option>清洗</option><option>停用</option></select></div>
+          <div class="vc-search__item range"><label>下次计量日期</label><span class="range-inputs"><input class="vc-input" type="date" id="q-nextStart" aria-label="下次计量开始日期"><span>至</span><input class="vc-input" type="date" id="q-nextEnd" aria-label="下次计量结束日期"></span></div>
+          <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+        </section>
+
+        <section class="list" id="list">
+          <div class="vc-table__wrap">
+            <table class="vc-table vc-table--freeze" style="--table-min:1820px;--id-min:110px">
+              <colgroup>
+                <col style="width:44px"><col style="width:110px"><col style="width:190px"><col style="width:96px"><col style="width:110px"><col style="width:130px"><col style="width:110px"><col style="width:150px"><col style="width:150px"><col style="width:100px"><col style="width:90px"><col style="width:170px"><col style="width:170px"><col style="width:200px">
+              </colgroup>
+              <thead>
+                <tr><th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th class="vc-table__id">仪器编码</th><th>仪器名称</th><th class="vc-table__mono">类型编码</th><th>类型名称</th><th>类型路径</th><th class="vc-table__mono">位置编码</th><th>位置名称</th><th>位置路径</th><th>仪器状态</th><th>管理等级</th><th>上次计量日期</th><th>下次计量日期</th><th class="vc-table__ops">操作</th></tr>
+              </thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+          <footer class="vc-pager" id="pager"></footer>
+        </section>
+      </div>
+    </div>
+
+    <section class="form" id="form" hidden></section>
+  </main>
+
+  <div class="vc-toast" id="toast" hidden></div>
+  <div class="vc-modal__mask" id="mask" hidden></div>
+  <div class="vc-modal" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="vc-modal__head"><h3 id="dialogTitle"></h3><button class="vc-modal__close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="vc-modal__body" id="dialogBody"></div>
+    <div class="vc-modal__foot" id="dialogFoot"></div>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT='德清水厂';
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+
+    // 位置：编码与名称沿用设备位置原型演示数据；为左侧位置面板不出现滚动条，演示数据精简为 10 个位置。
+    const LOCATIONS=[
+      ['QSXDC','清水消毒池'],['EQPQC','二期曝气池'],['YQPQC','一期曝气池'],['EQQYC','二期缺氧池'],['ZXJCF','在线监测房（出水）'],['TNCJ','脱泥车间'],['GFJF','鼓风机房'],['CHNJYJ','磁混凝加药间'],['XDJ','消毒间'],['TJC','调节池']
+    ];
+    // 仪器类型字典（演示）：S004 仪表取自截图（类型编码 S004、类型名称/路径 仪表）。
+    const TYPES=[
+      ['S004','仪表','仪表'],['S00401','分析仪表','仪表 / 分析仪表'],['S00402','物位仪表','仪表 / 物位仪表'],['S00403','压力仪表','仪表 / 压力仪表'],['S00404','流量仪表','仪表 / 流量仪表']
+    ];
+    const PEOPLE=['周凤坤','忻建章','周琦','张贵测试','陈国忠','沈华仙','杨忠英','任健忠','吴叶波'];
+    const STATUSES=['在用','清洗','停用'];
+    const GRADES=['A','B','C'];
+    const UNITS=['日','月','年'];
+    const MEASURE_UNITS=['mg/l','NTU','pH','mV','μS/cm','℃','%','无量纲'];
+    const MODES=['内校','外校','免校'];
+    const RESULTS=['合格','不合格'];
+
+    // 样例数据：仪器名称取自截图（IS0003—IS0012）；IS0001、IS0002 及计量日期、责任人、制造厂商等为演示数据。
+    const ROW_SEED=[
+      ['IS0012','污泥浓度在线检测仪01','YQPQC','清洗','A','','周琦,陈国忠','1','月','2026-11-27 13:52:27','2026-12-27 13:52:27','武汉俊德环保科技发展有限公司','0，7000','±0.0001','mg/l','内校','合格','张贵测试','2026-11-17 15:44:34'],
+      ['IS0011','溶解氧在线检测仪02','EQPQC','在用','A','LDO-200','周琦','1','月','2026-11-20 09:30:00','2026-12-20 09:30:00','哈希水质分析仪器（上海）有限公司','0~20','±0.1','mg/l','内校','合格','张贵测试','2026-11-16 10:22:18'],
+      ['IS0010','ORP在线检测仪04','EQPQC','在用','B','ORP-300','陈国忠','3','月','2026-10-18 14:05:11','2027-01-18 14:05:11','武汉俊德环保科技发展有限公司','-2000~2000','±1mV','mV','外校','合格','张贵测试','2026-11-15 16:08:45'],
+      ['IS0009','PH在线监测仪02','YQPQC','在用','A','PH-100','周琦,张贵测试','1','月','2026-11-25 08:42:10','2026-12-25 08:42:10','上海雷磁仪器有限公司','0~14','±0.01','pH','内校','合格','张贵测试','2026-11-14 09:12:36'],
+      ['IS0008','氨氮在线监测仪02','ZXJCF','在用','A','NH3N-200','陈国忠','1','月','2026-11-12 16:20:45','2026-12-12 16:20:45','武汉俊德环保科技发展有限公司','0~50','±0.05','mg/l','外校','不合格','张贵测试','2026-11-13 11:05:09'],
+      ['IS0007','亚硝氮在线检测仪01','EQQYC','在用','B','NO2-100','周琦','1','月','2026-11-22 10:15:30','2026-12-22 10:15:30','武汉俊德环保科技发展有限公司','0~20','±0.02','mg/l','内校','合格','张贵测试','2026-11-12 15:40:21'],
+      ['IS0006','亚硝氮在线检测仪02','EQQYC','停用','C','NO2-100','沈华仙','3','月','2026-09-15 09:00:12','2026-12-15 09:00:12','武汉俊德环保科技发展有限公司','0~20','±0.02','mg/l','内校','合格','张贵测试','2026-11-11 14:33:57'],
+      ['IS0005','污泥浓度在线检测仪02','EQPQC','在用','A','MLSS-700','周琦,陈国忠','1','月','2026-11-26 11:20:08','2026-12-26 11:20:08','武汉俊德环保科技发展有限公司','0，7000','±0.0001','mg/l','内校','合格','张贵测试','2026-11-10 10:05:42'],
+      ['IS0004','溶解氧在线检测仪04','EQPQC','在用','A','LDO-200','周琦','1','月','2026-11-21 13:45:19','2026-12-21 13:45:19','哈希水质分析仪器（上海）有限公司','0~20','±0.1','mg/l','内校','合格','张贵测试','2026-11-09 16:50:13'],
+      ['IS0003','ORP在线检测仪08','EQPQC','清洗','B','ORP-300','陈国忠','3','月','2026-11-19 15:10:26','2027-02-19 15:10:26','武汉俊德环保科技发展有限公司','-2000~2000','±1mV','mV','外校','合格','张贵测试','2026-11-08 09:28:54'],
+      ['IS0002','PH在线监测仪01','YQPQC','在用','B','PH-100','周琦','1','月','2026-11-17 08:55:40','2026-12-17 08:55:40','上海雷磁仪器有限公司','0~14','±0.01','pH','内校','合格','张贵测试','2026-11-07 14:16:33'],
+      ['IS0001','氨氮在线监测仪01','ZXJCF','在用','A','NH3N-200','陈国忠','1','月','2026-11-15 09:10:05','2026-12-15 09:10:05','武汉俊德环保科技发展有限公司','0~50','±0.05','mg/l','外校','合格','张贵测试','2026-11-06 10:40:27']
+    ];
+    let rows=ROW_SEED.map(([code,name,locationCode,status,grade,model,owners,cycle,unit,lastDate,nextDate,maker,range,accuracy,measureUnit,mode,result,creator,created])=>({
+      code,name,typeCode:'S004',locationCode,status,grade,model,owners:owners.split(','),cycle,unit,lastDate,nextDate,maker,range,accuracy,measureUnit,mode,result,creator,created,plant:PLANT,photo:'',remark:''
+    }));
+
+    let query={keyword:'',locCode:'',status:'',nextStart:'',nextEnd:''},locFilter='',locKeyword='',page=1,size=5,selected=new Set();
+    let draft=null,editingCode='',mode='list';
+
+    const typeOf=code=>TYPES.find(t=>t[0]===code)||['','',''];
+    const locOf=code=>LOCATIONS.find(l=>l[0]===code)||['',''];
+    const typeName=code=>typeOf(code)[1]||'';
+    const typePath=code=>typeOf(code)[2]||'';
+    const pathText=code=>typePath(code).replace(/\s*\/\s*/g,'/');
+    const locName=code=>locOf(code)[1]||'';
+    const locPath=code=>locName(code);
+    function statusTag(s){const cls=s==='在用'?'vc-tag--ok':s==='清洗'?'vc-tag--info':'vc-tag--muted';return `<span class="vc-tag ${cls}">${esc(s)}</span>`}
+    function resultTag(s){return `<span class="vc-tag ${s==='合格'?'vc-tag--ok':'vc-tag--err'}">${esc(s)}</span>`}
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function filtered(){
+      return rows.filter(d=>(!locFilter||d.locationCode===locFilter)
+        &&(!query.keyword||d.code.toLowerCase().includes(query.keyword.toLowerCase())||d.name.includes(query.keyword))
+        &&(!query.locCode||d.locationCode.toLowerCase().includes(query.locCode.toLowerCase()))
+        &&(!query.status||d.status===query.status)
+        &&(!query.nextStart||(d.nextDate&&d.nextDate.slice(0,10)>=query.nextStart))
+        &&(!query.nextEnd||(d.nextDate&&d.nextDate.slice(0,10)<=query.nextEnd)))
+        .sort((a,b)=>b.code.localeCompare(a.code));
+    }
+    function renderLocList(){
+      const kw=locKeyword.trim();
+      const items=LOCATIONS.filter(l=>!kw||l[1].includes(kw));
+      $('locList').innerHTML=`<button class="side-item ${locFilter?'':'is-active'}" type="button" data-loc="">全部位置</button>`+
+        items.map(l=>`<button class="side-item ${locFilter===l[0]?'is-active':''}" type="button" data-loc="${esc(l[0])}" title="${esc(l[1])}">${esc(l[1])}</button>`).join('');
+      document.querySelectorAll('[data-loc]').forEach(el=>el.onclick=()=>{locFilter=el.dataset.loc;page=1;selected.clear();renderLocList();renderList()});
+    }
+    function showList(targetCode){
+      closeDialog();
+      mode='list';draft=null;editingCode='';
+      const has=typeof targetCode==='string'&&!!targetCode;
+      if(has){const idx=filtered().findIndex(d=>d.code===targetCode);if(idx>=0)page=Math.floor(idx/size)+1}
+      document.querySelector('.workspace').hidden=false;
+      $('title').textContent='仪器仪表';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([button('导入',()=>{}),button('导出',()=>{}),button('批量删除',removeSelected,'batch-danger',!selected.size),button('新增',openCreate,'vc-btn--primary')]);
+      $('tbody').innerHTML=visible.map(d=>`<tr class="${selected.has(d.code)?'is-selected':''}">
+        <td class="vc-table__check"><input type="checkbox" data-check="${esc(d.code)}" ${selected.has(d.code)?'checked':''} aria-label="选择${esc(d.name)}"></td>
+        <td class="vc-table__id"><button class="vc-table__link" type="button" data-view="${esc(d.code)}">${esc(d.code)}</button></td>
+        <td>${esc(d.name)}</td>
+        <td class="vc-table__mono">${esc(d.typeCode)||'—'}</td>
+        <td>${esc(typeName(d.typeCode))||'—'}</td>
+        <td>${esc(pathText(d.typeCode))||'—'}</td>
+        <td class="vc-table__mono">${esc(d.locationCode)||'—'}</td>
+        <td>${esc(locName(d.locationCode))||'—'}</td>
+        <td>${esc(locPath(d.locationCode))||'—'}</td>
+        <td>${d.status?statusTag(d.status):'—'}</td>
+        <td>${esc(d.grade)||'—'}</td>
+        <td class="vc-table__mono">${esc(d.lastDate)||'—'}</td>
+        <td class="vc-table__mono">${esc(d.nextDate)||'—'}</td>
+        <td class="vc-table__ops"><span class="row-ops"><button class="vc-table__link" type="button" data-edit="${esc(d.code)}">编辑</button><button class="vc-table__link" type="button" data-delete="${esc(d.code)}">删除</button><button class="vc-table__link" type="button" data-calibrate="${esc(d.code)}">生成校准工单</button></span></td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="14">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(d=>selected.has(d.code));
+      $('all').onchange=e=>{visible.forEach(d=>e.target.checked?selected.add(d.code):selected.delete(d.code));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>openEdit(el.dataset.edit));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>removeOne(el.dataset.delete));
+      document.querySelectorAll('[data-calibrate]').forEach(el=>el.onclick=()=>{/* 生成校准工单：仅界面入口，计量校准页面未生成前不落库 */});
+      $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${page===pages?'disabled':''}>下一页</button></div>`;
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+      $('prevPage').onclick=()=>{page--;renderList()};
+      $('nextPage').onclick=()=>{page++;renderList()};
+    }
+    function removeOne(code){rows=rows.filter(r=>r.code!==code);selected.delete(code);renderList()}
+    function removeSelected(){if(!selected.size)return;rows=rows.filter(r=>!selected.has(r.code));selected.clear();renderList()}
+
+    // ── 表单与详情 ─────────────────────────────────────────
+    function field(label,content,o={}){return `<div class="field${o.span3?' span3':''}"><label>${o.req?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`}
+    const txt=v=>`<span class="mtext">${esc(v)||'—'}</span>`;
+    const roInput=(id,val,ph='')=>`<input class="vc-input" id="${id}" value="${esc(val)}" ${!val&&ph?`placeholder="${ph}"`:''} readonly tabindex="-1">`;
+    const inputHtml=(id,val,extra='')=>`<input class="vc-input" id="${id}" value="${esc(val)}" ${extra}>`;
+    function optionsHtml(id,items,value,placeholder='请选择'){return `<select class="vc-select" id="${id}"><option value="">${placeholder}</option>${items.map(v=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(v)}</option>`).join('')}</select>`}
+    function selectHtml(id,items,value,placeholder='请选择'){return `<select class="vc-select" id="${id}"><option value="">${placeholder}</option>${items.map(([v,t])=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(t)}</option>`).join('')}</select>`}
+    const dtValue=s=>s?String(s).replace(' ','T'):'';
+    const dtRead=v=>v?String(v).replace('T',' '):'';
+    const dtInput=(id,val)=>`<input class="vc-input" type="datetime-local" step="1" id="${id}" value="${esc(dtValue(val))}">`;
+    const freqText=()=>{const c=(draft?.cycle||'').trim(),u=draft?.unit||'';return c&&u?`${c}${u}1次`:''};
+
+    function ownerChips(){
+      if(!draft.owners.length)return '<span class="muted">—</span>';
+      return draft.owners.map(n=>`<span class="chip">${esc(n)}</span>`).join('');
+    }
+    function ownersField(ro){
+      if(ro)return `<span class="chips">${ownerChips()}</span>`;
+      return `<div class="ms" id="ownerMs">
+        <button class="ms-trigger" type="button" id="ownerTrigger" aria-haspopup="true" aria-expanded="false"><span class="ms-value is-empty" id="ownerValue">请选择</span><span class="ms-caret" aria-hidden="true"></span></button>
+        <div class="ms-menu" id="ownerMenu" hidden>${PEOPLE.map(n=>`<label class="ms-opt"><input type="checkbox" value="${esc(n)}" ${draft.owners.includes(n)?'checked':''}>${esc(n)}</label>`).join('')}</div>
+      </div>`;
+    }
+    function renderOwners(){
+      const v=$('ownerValue');if(!v)return;
+      v.textContent=draft.owners.length?draft.owners.join('、'):'请选择';
+      v.classList.toggle('is-empty',!draft.owners.length);
+      $('ownerMenu').querySelectorAll('input[type="checkbox"]').forEach(c=>c.checked=draft.owners.includes(c.value));
+    }
+    function bindOwnerPicker(){
+      const t=$('ownerTrigger'),m=$('ownerMenu');if(!t||!m)return;
+      t.onclick=e=>{e.stopPropagation();const open=m.hidden;m.hidden=!open;t.setAttribute('aria-expanded',String(open))};
+      m.onclick=e=>e.stopPropagation();
+      m.querySelectorAll('input[type="checkbox"]').forEach(c=>c.onchange=()=>{
+        const checked=new Set([...m.querySelectorAll('input[type="checkbox"]:checked')].map(x=>x.value));
+        draft.owners=PEOPLE.filter(n=>checked.has(n));renderOwners();
+      });
+    }
+
+    function photoBoxHtml(ro){
+      const photo=draft.photo;
+      if(ro)return `<div class="photo-box is-readonly">${photo?`<img src="${esc(photo)}" alt="仪器图片">`:'<span>暂无照片</span>'}</div>`;
+      return `<div class="photo-box" id="photoBox" role="button" tabindex="0" aria-label="${photo?'更换仪器图片':'上传仪器图片'}">
+        ${photo?`<img src="${esc(photo)}" alt="仪器图片"><button class="photo-remove" type="button" id="photoRemove" aria-label="删除图片" title="删除图片">×</button>`:'<span class="plus">+</span><span class="photo-hint">支持png、jpg图片格式，图片小于200KB</span>'}
+      </div><input type="file" id="photoInput" accept="image/png,image/jpeg" hidden>`;
+    }
+    function bindPhoto(){
+      const box=$('photoBox'),input=$('photoInput');if(!box||!input)return;
+      const pick=()=>input.click();
+      box.onclick=e=>{if(e.target.closest('#photoRemove'))return;pick()};
+      box.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};
+      input.onchange=()=>{
+        const file=input.files[0];input.value='';
+        if(!file)return;
+        if(!/^image\/(png|jpeg)$/.test(file.type)){toast('仅支持 png、jpg 图片格式。');return}
+        if(file.size>200*1024){toast('图片大小不能超过 200KB。');return}
+        const reader=new FileReader();
+        reader.onload=()=>{collectForm();draft.photo=reader.result;renderForm()};
+        reader.readAsDataURL(file);
+      };
+      const rm=$('photoRemove');if(rm)rm.onclick=e=>{e.stopPropagation();collectForm();draft.photo='';renderForm()};
+    }
+
+    function baseGrid(ro){
+      const codeField=ro?txt(draft.code):roInput('f-code',draft.code,'保存后自动生成');
+      const nameField=ro?txt(draft.name):inputHtml('f-name',draft.name,'maxlength="50" placeholder="请输入"');
+      const typeField=ro?txt(pathText(draft.typeCode)):selectHtml('f-type',TYPES.map(t=>[t[0],pathText(t[0])]),draft.typeCode,'请选择');
+      const locField=ro?txt(locPath(draft.locationCode)):selectHtml('f-loc',LOCATIONS,draft.locationCode,'请选择');
+      const statusField=ro?txt(draft.status):optionsHtml('f-status',STATUSES,draft.status,'请选择');
+      const gradeField=ro?txt(draft.grade):optionsHtml('f-grade',GRADES,draft.grade,'请选择');
+      const modelField=ro?txt(draft.model):inputHtml('f-model',draft.model,'maxlength="80" placeholder="请输入"');
+      const creatorField=ro?txt(draft.creator||currentUser):roInput('f-creator',draft.creator||currentUser);
+      const createdField=ro?txt(draft.created):roInput('f-created',draft.created);
+      const remarkField=ro?txt(draft.remark):inputHtml('f-remark',draft.remark,'maxlength="200" placeholder="请输入"');
+      return `<div class="editor-layout">${photoBoxHtml(ro)}<div class="editor-grid"><div class="grid">
+        ${field('仪器编码',codeField)}
+        ${field('仪器名称',nameField,{req:true})}
+        ${field('所属工厂',ro?txt(draft.plant||PLANT):roInput('f-plant',draft.plant||PLANT))}
+        ${field('类型路径',typeField,{req:true})}
+        ${field('类型编码',ro?txt(draft.typeCode):roInput('f-typeCode',draft.typeCode))}
+        ${field('类型名称',ro?txt(typeName(draft.typeCode)):roInput('f-typeName',typeName(draft.typeCode)))}
+        ${field('位置路径',locField,{req:true})}
+        ${field('位置编码',ro?txt(draft.locationCode):roInput('f-locCode',draft.locationCode))}
+        ${field('位置名称',ro?txt(locName(draft.locationCode)):roInput('f-locName',locName(draft.locationCode)))}
+        ${field('仪器状态',statusField,{req:true})}
+        ${field('管理等级',gradeField)}
+        ${field('规格型号',modelField)}
+        ${field('创建人',creatorField)}
+        ${field('创建时间',createdField)}
+        ${field('备注',remarkField,{span3:true})}
+      </div></div></div>`;
+    }
+    function meterGrid(ro){
+      const cycleField=ro?txt(draft.cycle):inputHtml('f-cycle',draft.cycle,'maxlength="4" inputmode="numeric" placeholder="请输入"');
+      const unitField=ro?txt(draft.unit):optionsHtml('f-unit',UNITS,draft.unit,'请选择');
+      const freqField=ro?txt(freqText()):roInput('f-freq',freqText());
+      // 上次计量日期、计量结果由计量校准自动回写，新增/编辑不可填写。
+      const lastField=ro?(draft.lastDate?txt(draft.lastDate):'<span class="muted">—</span>'):(draft.lastDate?`<span class="mtext">${esc(draft.lastDate)}</span>`:'<span class="muted">计量校准自动回写</span>');
+      const nextField=ro?txt(draft.nextDate):dtInput('f-nextDate',draft.nextDate);
+      const makerField=ro?txt(draft.maker):inputHtml('f-maker',draft.maker,'maxlength="100" placeholder="请输入"');
+      const rangeField=ro?txt(draft.range):inputHtml('f-range',draft.range,'maxlength="50" placeholder="请输入"');
+      const accuracyField=ro?txt(draft.accuracy):inputHtml('f-accuracy',draft.accuracy,'maxlength="30" placeholder="请输入"');
+      const measureUnitField=ro?txt(draft.measureUnit):optionsHtml('f-measureUnit',MEASURE_UNITS,draft.measureUnit,'请选择');
+      const modeField=ro?txt(draft.mode):optionsHtml('f-mode',MODES,draft.mode,'请选择');
+      const resultField=(draft.result?resultTag(draft.result):(ro?'<span class="muted">—</span>':'<span class="muted">计量校准自动回写</span>'));
+      return `<div class="grid">
+        ${field('计量责任人',ownersField(ro),{req:true})}
+        ${field('计量周期',cycleField,{req:true})}
+        ${field('周期单位',unitField,{req:true})}
+        ${field('计量频次',freqField)}
+        ${field('上次计量日期',lastField)}
+        ${field('下次计量日期',nextField,{req:true})}
+        ${field('制造厂商',makerField)}
+        ${field('量程范围',rangeField)}
+        ${field('仪器精度',accuracyField)}
+        ${field('计量单位',measureUnitField)}
+        ${field('计量方式',modeField,{req:true})}
+        ${field('计量结果',resultField)}
+      </div>`;
+    }
+    function stage(title,actions){closeDialog();document.querySelector('.workspace').hidden=true;$('form').hidden=false;$('title').textContent=title;setActions(actions);$('form').scrollTop=0}
+    function renderForm(){
+      const ro=mode==='detail';
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div>${baseGrid(ro)}
+        <div class="vc-section-head"><h2>计量信息</h2></div>${meterGrid(ro)}<p class="vc-error" id="error" role="alert"></p>`;
+      if(ro)return;
+      if($('f-type'))$('f-type').onchange=()=>{draft.typeCode=$('f-type').value;updateDerived()};
+      if($('f-loc'))$('f-loc').onchange=()=>{draft.locationCode=$('f-loc').value;updateDerived()};
+      if($('f-cycle'))$('f-cycle').oninput=()=>{draft.cycle=$('f-cycle').value.trim();if($('f-freq'))$('f-freq').value=freqText()};
+      if($('f-unit'))$('f-unit').onchange=()=>{draft.unit=$('f-unit').value;if($('f-freq'))$('f-freq').value=freqText()};
+      if($('ownerTrigger'))bindOwnerPicker();
+      if($('ownerMenu'))renderOwners();
+      bindPhoto();
+    }
+    function updateDerived(){
+      if($('f-typeCode'))$('f-typeCode').value=draft.typeCode||'';
+      if($('f-typeName'))$('f-typeName').value=typeName(draft.typeCode);
+      if($('f-locCode'))$('f-locCode').value=draft.locationCode||'';
+      if($('f-locName'))$('f-locName').value=locName(draft.locationCode);
+      if($('f-freq'))$('f-freq').value=freqText();
+    }
+    function collectForm(){
+      if(!draft||(mode!=='create'&&mode!=='edit'))return;
+      const g=id=>{const el=$(id);return el?el.value:''};
+      draft.name=g('f-name').trim();
+      draft.typeCode=g('f-type');
+      draft.locationCode=g('f-loc');
+      draft.status=g('f-status');
+      draft.grade=g('f-grade');
+      draft.model=g('f-model').trim();
+      draft.remark=g('f-remark').trim();
+      draft.cycle=g('f-cycle').trim();
+      draft.unit=g('f-unit');
+      draft.nextDate=dtRead(g('f-nextDate'));
+      draft.maker=g('f-maker').trim();
+      draft.range=g('f-range').trim();
+      draft.accuracy=g('f-accuracy').trim();
+      draft.measureUnit=g('f-measureUnit');
+      draft.mode=g('f-mode');
+    }
+    function openCreate(){
+      mode='create';editingCode='';
+      draft={code:'',name:'',typeCode:'',locationCode:locFilter||'',status:'在用',grade:'',model:'',plant:PLANT,creator:currentUser,created:'',remark:'',photo:'',owners:[],cycle:'',unit:'',lastDate:'',nextDate:'',maker:'',range:'',accuracy:'',measureUnit:'',mode:'',result:''};
+      stage('新增仪器仪表',[button('返回列表',()=>showList()),button('保存',save,'vc-btn--primary')]);
+      renderForm();
+    }
+    function openEdit(code){
+      const r=rows.find(x=>x.code===code);if(!r)return;
+      mode='edit';editingCode=code;draft=structuredClone(r);
+      stage('编辑仪器仪表',[button('返回列表',()=>showList()),button('保存',save,'vc-btn--primary')]);
+      renderForm();
+    }
+    function openDetail(code){
+      const r=rows.find(x=>x.code===code);if(!r)return;
+      mode='detail';editingCode=code;draft=structuredClone(r);
+      stage('仪器仪表详情',[button('返回列表',()=>showList())]);
+      renderForm();
+    }
+    function nextCode(){
+      const max=rows.reduce((m,r)=>Math.max(m,+(String(r.code).replace(/\D/g,''))||0),0);
+      return `IS${String(max+1).padStart(4,'0')}`;
+    }
+    function fail(message,id){
+      const err=$('error');if(err){err.textContent=message;err.scrollIntoView({block:'center'})}
+      const el=id?$(id):null;if(el&&el.focus)try{el.focus()}catch(e){}
+    }
+    function save(){
+      if(mode!=='create'&&mode!=='edit')return;
+      collectForm();
+      if(!draft.name)return fail('请输入仪器名称。','f-name');
+      if(!draft.typeCode)return fail('请选择类型路径。','f-type');
+      if(!draft.locationCode)return fail('请选择位置路径。','f-loc');
+      if(!draft.status)return fail('请选择仪器状态。','f-status');
+      if(!draft.owners.length)return fail('请选择计量责任人。','ownerTrigger');
+      if(!draft.cycle)return fail('请输入计量周期。','f-cycle');
+      if(!/^[1-9]\d*$/.test(draft.cycle))return fail('计量周期应为正整数。','f-cycle');
+      if(!draft.unit)return fail('请选择周期单位。','f-unit');
+      if(!draft.nextDate)return fail('请选择下次计量日期。','f-nextDate');
+      if(!draft.mode)return fail('请选择计量方式。','f-mode');
+      if(mode==='create'){
+        const code=nextCode();
+        rows.push({...draft,code,created:draft.created||now(),owners:[...draft.owners]});
+        selected.clear();showList(code);
+      }else{
+        const i=rows.findIndex(r=>r.code===editingCode);if(i<0)return;
+        rows[i]={...rows[i],...draft,code:editingCode,owners:[...draft.owners]};
+        selected.clear();showList(editingCode);
+      }
+    }
+    function openDialog(title,body,foot){
+      $('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;$('dialogFoot').replaceChildren(...foot);
+      $('mask').hidden=false;$('dialog').hidden=false;
+    }
+    function closeDialog(){if($('mask'))$('mask').hidden=true;if($('dialog'))$('dialog').hidden=true}
+
+    $('locSearch').oninput=()=>{locKeyword=$('locSearch').value;renderLocList()};
+    $('search').onclick=()=>{query={keyword:$('q-keyword').value.trim(),locCode:$('q-locCode').value.trim(),status:$('q-status').value,nextStart:$('q-nextStart').value,nextEnd:$('q-nextEnd').value};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{['q-keyword','q-locCode','q-nextStart','q-nextEnd'].forEach(id=>$(id).value='');$('q-status').value='';query={keyword:'',locCode:'',status:'',nextStart:'',nextEnd:''};page=1;selected.clear();renderList()};
+    $('dialogClose').onclick=()=>closeDialog();
+    $('mask').onclick=()=>closeDialog();
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeDialog()});
+    // 多选下拉：点击页面其他区域收起
+    document.addEventListener('click',()=>{document.querySelectorAll('.ms-menu').forEach(m=>{if(!m.hidden){m.hidden=true;const t=m.parentElement.querySelector('.ms-trigger');if(t)t.setAttribute('aria-expanded','false')}})});
+    renderLocList();renderList();
+  </script>
+</body>
+</html>

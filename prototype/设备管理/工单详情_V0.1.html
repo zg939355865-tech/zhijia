@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>工单详情</title>
+  <!--
+    2026-12-18：设备台账「设备履历」的工单详情支撑页。
+    当前设备台账履历暂不支持点击，本页保留待用；正式「设备维修／故障报修、故障维修」页面生成后，
+    可将设备台账履历的工单编号/查看指向对应工单详情页。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px}
+    .panel{flex:1;min-height:0;overflow:auto;padding:24px;background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .vc-tabs{margin-bottom:20px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray)}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;line-height:1.8;white-space:pre-wrap}
+    .vc-tag{font-size:12px}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.grid{grid-template-columns:1fr}.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1>工单详情</h1>
+      <div class="actions"><button class="vc-btn" type="button" id="back">返回</button></div>
+    </header>
+    <section class="panel">
+      <div class="vc-section-head" style="margin-top:0"><h2>工单信息</h2></div>
+      <div class="grid" id="details"></div>
+    </section>
+  </main>
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const p=new URLSearchParams(location.search);
+    const get=k=>p.get(k)||'—';
+    const type=get('type');
+    $('details').innerHTML=[
+      ['工单编号',`<span class="mtext">${esc(get('code'))}</span>`],
+      ['工单类型',`<span class="vc-tag vc-tag--muted">${esc(type)}</span>`],
+      ['工单名称',`<span class="mtext">${esc(get('name'))}</span>`],
+      ['设备编码',`<span class="mtext">${esc(get('device'))}</span>`],
+      ['创建时间',`<span class="mtext">${esc(get('time'))}</span>`],
+      ['工单状态',`<span class="vc-tag vc-tag--ok">已处理</span>`],
+      ['处理人',`<span class="mtext">张贵测试</span>`],
+      ['处理时间',`<span class="mtext">2026-12-14 11:20:00</span>`],
+      ['处理说明',`<span class="mtext">现场检查并完成处理，设备复测正常。</span>`]
+    ].map(([label,value],i)=>`<div class="field${i===8?' span3':''}"><label>${label}</label><div class="value">${value}</div></div>`).join('');
+    $('back').onclick=()=>{if(history.length>1)history.back();else location.href='设备台账_V0.1.html'};
+  </script>
+</body>
+</html>

@@ -144,7 +144,7 @@
     function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions)}
     function view(row){
       stage('审计日志详情',[button('返回列表',showList)]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('日志编号',esc(row.id))}
         ${field('操作时间',esc(row.time))}
         ${field('操作人',esc(row.operator))}

@@ -141,7 +141,7 @@
     function edit(row){
       draft=row?{...structuredClone(row),originalId:row.id}:{id:'',name:'',precision:0,status:'启用',enterprise:currentEnterprise,remark:'',creator:currentUser,created:'',originalId:null};
       stage(row?'编辑单位':'新增单位',[button('返回列表',showList),button('保存',save,'primary')]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">${field('单位编码',input('id',draft.id),{required:true})}${field('单位名称',input('name',draft.name),{required:true})}${field('精度',`<input class="control" id="f-precision" type="number" min="0" max="6" step="1" value="${esc(draft.precision)}">`,{required:true})}${field('状态',`<div class="status-switch ${draft.status==='启用'?'on':''}" id="status-wrap"><button class="switch ${draft.status==='启用'?'on':''}" id="switch" type="button" role="switch" aria-checked="${draft.status==='启用'}" aria-label="状态"></button><span id="status-text">${draft.status}</span></div>`)}${field('所属企业',input('enterprise',draft.enterprise,true))}${field('创建人',input('creator',draft.creator,true))}${field('创建时间',input('created',draft.created||'',true))}${field('备注',`<input class="control" id="f-remark" value="${esc(draft.remark)}" placeholder="请输入">`)}</div><p class="error" id="error" role="alert"></p>`;
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">${field('单位编码',input('id',draft.id),{required:true})}${field('单位名称',input('name',draft.name),{required:true})}${field('精度',`<input class="control" id="f-precision" type="number" min="0" max="6" step="1" value="${esc(draft.precision)}">`,{required:true})}${field('状态',`<div class="status-switch ${draft.status==='启用'?'on':''}" id="status-wrap"><button class="switch ${draft.status==='启用'?'on':''}" id="switch" type="button" role="switch" aria-checked="${draft.status==='启用'}" aria-label="状态"></button><span id="status-text">${draft.status}</span></div>`)}${field('所属企业',input('enterprise',draft.enterprise,true))}${field('创建人',input('creator',draft.creator,true))}${field('创建时间',input('created',draft.created||'',true))}${field('备注',`<input class="control" id="f-remark" value="${esc(draft.remark)}" placeholder="请输入">`)}</div><p class="error" id="error" role="alert"></p>`;
       $('switch').onclick=()=>{
         draft.status=draft.status==='启用'?'停用':'启用';
         const on=draft.status==='启用';
@@ -164,7 +164,7 @@
     function view(row){
       stage('单位详情',[button('返回列表',showList)]);
       const fields=[['单位编码',row.id],['单位名称',row.name],['精度',row.precision],['状态',row.status],['所属企业',row.enterprise||'—'],['创建人',row.creator],['创建时间',row.created],['备注',row.remark||'—']];
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">${fields.map(([label,value])=>field(label,esc(value))).join('')}</div>`;
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">${fields.map(([label,value])=>field(label,esc(value))).join('')}</div>`;
     }
     $('search').onclick=()=>{query={code:$('q-code').value.trim(),name:$('q-name').value.trim(),status:$('q-status').value};page=1;selected.clear();renderList()};
     $('reset').onclick=()=>{document.querySelectorAll('#query input,#query select').forEach(x=>x.value='');query={code:'',name:'',status:''};page=1;selected.clear();renderList()};

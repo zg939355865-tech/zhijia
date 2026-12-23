@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>故障维修</title>
+  <!--
+    2026-12-21：依据用户截图生成故障维修原型。
+    菜单依据：智驾_菜单页_V0.1.html「设备管理／设备维修／故障维修」。
+    业务口径：
+    1. 维修工单关联已派单的报修工单；列表字段：维修工单、状态、紧急程度、设备编码、设备名称、设备位置编码、设备位置、设备位置路径、维修责任人、接单人、接单时间、完成时间、报修工单、报修时间；列表不设操作列。
+    2. 查询条件：维修工单、设备名称或编码、状态、接单人、维修责任人、报修工单、报修时间范围。2026-12-21优化：设备编码与设备名称合并为“设备名称或编码”并按名称或编码模糊匹配，查询字段两行铺满，重置／查询按钮位于末行右侧。
+    3. 维修工单号点击进入详情；详情使用页面视图，“报修信息”常驻只读展示，其下用页签切换“维修信息”“备件消耗”。待接单可在详情右上角接单；维修中可编辑维修信息并使用保存、提交，报修信息中的现场照片可继续上传补充；已完成只读。维修责任人不展示在维修信息表格中，详情右上角提供“维修责任人”按钮，点击弹窗只读查看。
+    10. 2026-12-22 用户要求：备件消耗页签只展示本维修工单的领料结果，领料出库单由库存管理／领料出库发起；本页不提供创建、修改、撤回，也不展示领料出库单卡片与单据信息。
+    11. 备件消耗按领料出库单逐行展示已出库物料，字段：序号、物料编码、物料名称、规格、单位、出库数量、出库单号、备注；不显示“物料明细”分区标题及统计数量；草稿未出库的单据不计入。
+    13. 2026-12-22 用户要求：维修信息新增“故障原因”字段，必填，位于停机信息之后并独占一行；维修中为单行文本输入，提交时校验非空，已完成只读。
+    4. 状态流转：待接单→接单（写入接单人、接单时间）→维修中→提交（填写维修级别、故障类型、故障原因、处理措施、维修照片，写入完成时间）→已完成；已完成只读。
+    5. 列表不设行内操作；接单与维修处理均在详情内完成：待接单详情可接单，接单写入接单人与接单时间；维修中详情可填写维修信息并保存、提交，提交写入完成时间；已完成只读。不设置新增、删除、导入、导出。
+    8. 维修信息的“是否停机、停机开始时间”自关联报修单带出，维修中可修改；可填写停机结束时间；是否停机为否时两个时间禁用并清空，为是时提交需填写停机开始时间与停机结束时间。
+    9. “停机时长（h）”为只读计算字段，按停机结束时间减停机开始时间自动换算（保留 2 位小数），随两个时间输入实时刷新；任一时间为空、未停机或结束早于开始时显示“—”。2026-12-22 用户要求增加，小数位按用户要求取 2 位。
+    6. 列表提供行勾选与当前页全选，勾选后整行浅青高亮；勾选列与维修工单列固定左侧；分页默认 5 条，可选 5/10/20/50。
+    7. 输入框、下拉、多行文本聚焦/输入不显示高亮描边；接单、保存、提交不弹成功提示，结果由列表与详情状态表达。
+    演示假设（待确认）：维修工单号按「WO+YYMMDD+三位流水」（每日从001起，如 WO261221001）、报修工单号按「TB+YYMMDD+三位流水」（如 TB261221001）演示；2026-12-21 按用户要求调整，覆盖此前 YYYYMMDD+5位流水口径；
+    状态取待接单/维修中/已完成；紧急程度取急/一般；来源取人工提报/告警触发（与故障报修原型一致）；维修级别取小修/中修/大修；故障类型取电气故障/机械故障/仪表故障/管道故障/其他；故障原因为单行文本输入；
+    所属工厂按设备管理模块演示口径取“德清水厂”；报修工单状态统一为已派单；第 1–10 条取自截图并与故障报修原型报修单数据对应（第 1 条故障描述、处理措施取截图），第 11–12 条待接单及维修信息为演示数据；照片为原型占位图，查看大图仅作演示，上传不接入附件服务；支持 ?code= 参数定位维修工单。
+    备件消耗演示假设（待确认）：领料出库单与物料消耗为页面内存演示数据，与库存管理／领料出库页未做跨页联动；仅统计状态为“已出库”的领料出库单，草稿单不计入；按领料出库单逐行展示，备注取物料行备注，物料主数据为演示映射。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px}
+    .field.span3{grid-column:1/-1}
+    .field>.value>textarea.vc-textarea{min-height:76px;padding:8px 10px;line-height:1.65}
+    .required{color:var(--err);margin-right:3px}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .thumbs{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .thumb{width:120px;height:90px;padding:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--bg-soft);display:inline-flex}
+    .thumb svg{width:100%;height:100%;display:block}
+    .chips{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .chip{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);color:var(--ink);font-size:13px}
+    .vc-error{margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .mask{position:fixed;inset:0;z-index:20;background:var(--mask)}
+    .dialog{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 32px));max-height:86vh;display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
+    .dialog.wide{width:min(820px,calc(100vw - 32px))}
+    .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-bottom:1px solid var(--line-soft);flex:none}
+    .dialog-head h3{margin:0;font-size:16px;font-weight:600}
+    .dialog-close{display:flex;padding:2px;border:0;background:none;color:var(--gray)}
+    .dialog-close:hover{color:var(--teal)}
+    .dialog-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+    .dialog-body{padding:20px;overflow:auto}
+    .dialog-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line-soft);flex:none}
+    .photo-large{display:flex;justify-content:center}
+    .photo-large svg{width:min(680px,100%);height:auto;border:1px solid var(--line-soft);border-radius:4px}
+    .form .vc-tabs{margin:22px 0 16px}
+    .vc-tabs__item{letter-spacing:0}
+    .vc-table-block{max-width:100%}
+    .vc-table-block .parts-table{table-layout:fixed;min-width:0}
+    .vc-table-block .parts-table th,.vc-table-block .parts-table td{height:38px;padding:6px 8px}
+    .vc-table-block .parts-table td{white-space:normal;line-height:1.5}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search .vc-search__ops,.vc-search[data-ops-inline="true"][data-ops-start] .vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.range-inputs{flex-wrap:wrap}.grid{grid-template-columns:1fr}.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">故障维修</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="vc-search" id="query" data-ops-inline="true" data-ops-start="4">
+      <div class="vc-search__item"><label for="q-code">维修工单</label><input class="vc-input" id="q-code" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-deviceKeyword">设备名称或编码</label><input class="vc-input" id="q-deviceKeyword" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-status">状态</label><select class="vc-select" id="q-status"><option value="">请选择</option><option>待接单</option><option>维修中</option><option>已完成</option></select></div>
+      <div class="vc-search__item"><label for="q-receiver">接单人</label><input class="vc-input" id="q-receiver" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-owner">维修责任人</label><input class="vc-input" id="q-owner" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-tbCode">报修工单</label><input class="vc-input" id="q-tbCode" placeholder="请输入"></div>
+      <div class="vc-search__item range"><label>报修时间</label><span class="range-inputs"><input class="vc-input" type="date" id="q-start" aria-label="报修开始日期"><span>至</span><input class="vc-input" type="date" id="q-end" aria-label="报修结束日期"></span></div>
+      <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" style="--table-min:2009px">
+          <colgroup>
+            <col style="width:44px"><col style="width:175px"><col style="width:90px"><col style="width:90px"><col style="width:125px"><col style="width:170px"><col style="width:125px"><col style="width:130px"><col style="width:130px"><col style="width:140px"><col style="width:90px"><col style="width:175px"><col style="width:175px"><col style="width:175px"><col style="width:175px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th>
+              <th class="vc-table__id">维修工单</th>
+              <th>状态</th>
+              <th>紧急程度</th>
+              <th class="vc-table__mono">设备编码</th>
+              <th>设备名称</th>
+              <th class="vc-table__mono">设备位置编码</th>
+              <th>设备位置</th>
+              <th>设备位置路径</th>
+              <th>维修责任人</th>
+              <th>接单人</th>
+              <th>接单时间</th>
+              <th>完成时间</th>
+              <th class="vc-table__mono">报修工单</th>
+              <th>报修时间</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+
+    <section class="panel form" id="form" hidden></section>
+  </main>
+
+  <div class="mask" id="mask" hidden></div>
+  <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="dialog-head">
+      <h3 id="dialogTitle"></h3>
+      <button class="dialog-close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body" id="dialogBody"></div>
+    <div class="dialog-foot" id="dialogFoot"></div>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT='德清水厂';
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+
+    const REPAIR_LEVELS=['小修','中修','大修'];
+    const FAULT_TYPES=['电气故障','机械故障','仪表故障','管道故障','其他'];
+    // 备件消耗物料样例：物料编码、名称、规格、单位为演示映射。
+    const MATERIALS=[
+      {code:'PJ716',name:'PAC',spec:'',unit:'kg'},
+      {code:'PJ708',name:'聚合硫酸铁（水剂）',spec:'',unit:'kg'},
+      {code:'PJ883',name:'纳氏试剂',spec:'500g',unit:'瓶'},
+      {code:'HYS001',name:'玻璃珠',spec:'3-4cm',unit:'公斤'},
+      {code:'BJ001',name:'潜水泵机械密封',spec:'配套型',unit:'套'},
+      {code:'BJ002',name:'碳刷',spec:'25×32×60',unit:'个'},
+      {code:'BJ003',name:'传动链条',spec:'08B-1',unit:'条'},
+      {code:'BJ004',name:'PVC-U 给水管',spec:'DN50',unit:'米'},
+      {code:'GJ001',name:'活动扳手',spec:'12寸',unit:'把'},
+      {code:'LB001',name:'耐酸碱手套',spec:'加长型',unit:'双'}
+    ];
+    const materialItem=(code,qty,remark='')=>({...MATERIALS.find(m=>m.code===code),qty,remark});
+
+    function mk(o){
+      return {
+        code:'',status:'待接单',urgency:'一般',
+        deviceCode:'',deviceName:'',locCode:'',locName:'',locPath:'',
+        owners:'',receiver:'',receivedAt:'',completedAt:'',
+        stop:'否',stopStart:'',stopEnd:'',
+        tbCode:'',tbTime:'',tbStatus:'已派单',
+        reporter:'',source:'人工提报',faultDesc:'',scenePhotos:0,
+        repairLevel:'',faultType:'',faultCause:'',repairContent:'',repairPhotos:0,
+        ...o
+      };
+    }
+
+    // 样例数据：第 1–10 条取自用户截图（列表与详情）；第 11–12 条为补充的待接单演示数据；故障描述、处理措施与照片数量为演示假设。
+    const ORDERS=[
+      mk({code:'WO261215002',status:'已完成',urgency:'急',deviceCode:'W01-BIO1647',deviceName:'叠螺机',locCode:'TNCJ',locName:'脱泥车间',locPath:'脱泥车间',owners:'周凤坤,忻建章',receiver:'忻建章',receivedAt:'2026-12-16 09:27:24',completedAt:'2026-12-16 09:28:53',stop:'是',stopStart:'2026-12-15 11:42:00',stopEnd:'2026-12-16 09:25:00',tbCode:'TB261215002',tbTime:'2026-12-15 11:45:54',reporter:'周琦',source:'人工提报',faultDesc:'水管破裂',scenePhotos:1,repairLevel:'小修',faultType:'电气故障',faultCause:'设备老化',repairContent:'水管',repairPhotos:1}),
+      mk({code:'WO261215001',status:'已完成',urgency:'急',deviceCode:'W01-BIO2063',deviceName:'刮泥机03',locCode:'EQCSC',locName:'二期初沉池',locPath:'二期初沉池',owners:'周凤坤,忻建章',receiver:'忻建章',receivedAt:'2026-12-16 09:17:31',completedAt:'2026-12-16 09:26:58',tbCode:'TB261215001',tbTime:'2026-12-15 11:44:32',reporter:'周琦',source:'人工提报',faultDesc:'碳刷老化',scenePhotos:1,repairLevel:'小修',faultType:'电气故障',faultCause:'设备老化',repairContent:'更换碳刷并清理换向器',repairPhotos:1}),
+      mk({code:'WO261214002',status:'维修中',urgency:'急',deviceCode:'W01-BIO2433',deviceName:'粗格栅01',locCode:'TFSB',locName:'提升泵房',locPath:'提升泵房',owners:'周凤坤,忻建章',receiver:'德清威德',receivedAt:'2026-12-14 09:08:06',completedAt:'',tbCode:'TB261214002',tbTime:'2026-12-14 09:01:54',reporter:'德清威德',source:'人工提报',faultDesc:'栅条传动链条松动，运行时抖动。',scenePhotos:0,repairLevel:'',faultType:'',repairContent:'',repairPhotos:0}),
+      mk({code:'WO261214001',status:'维修中',urgency:'急',deviceCode:'W01-BIO2428',deviceName:'提升泵02',locCode:'TFSB',locName:'提升泵房',locPath:'提升泵房',owners:'周凤坤,忻建章',receiver:'德清威德',receivedAt:'2026-12-14 09:03:18',completedAt:'',tbCode:'TB261214001',tbTime:'2026-12-14 09:01:27',reporter:'德清威德',source:'人工提报',faultDesc:'泵体密封渗漏。',scenePhotos:0,repairLevel:'小修',faultType:'机械故障',faultCause:'密封失效',repairContent:'更换机械密封',repairPhotos:1}),
+      mk({code:'WO261130001',status:'已完成',urgency:'一般',deviceCode:'W01-BIO2103',deviceName:'刮泥机02',locCode:'YQESC',locName:'一期二沉池',locPath:'一期二沉池',owners:'周凤坤,忻建章',receiver:'忻建章',receivedAt:'2026-11-30 08:40:50',completedAt:'2026-12-04 13:53:28',tbCode:'TB261130001',tbTime:'2026-11-30 08:40:34',reporter:'忻建章',source:'人工提报',faultDesc:'刮板磨损，池面浮渣清理不彻底。',scenePhotos:0,repairLevel:'中修',faultType:'机械故障',faultCause:'部件磨损',repairContent:'更换刮板并调整刮板间隙',repairPhotos:1}),
+      mk({code:'WO261127001',status:'已完成',urgency:'一般',deviceCode:'W01-BIO2268',deviceName:'回流泵01',locCode:'YQCSC',locName:'一期初沉池',locPath:'一期初沉池',owners:'忻建章',receiver:'忻建章',receivedAt:'2026-11-27 09:03:25',completedAt:'2026-11-27 09:05:56',tbCode:'TB261127001',tbTime:'2026-11-27 08:36:45',reporter:'SCADA',source:'告警触发',faultDesc:'泵体振动值偏高，疑似叶轮缠绕异物。',scenePhotos:0,repairLevel:'小修',faultType:'机械故障',faultCause:'异物卡阻',repairContent:'清理叶轮缠绕物，复测振动值',repairPhotos:1}),
+      mk({code:'WO261103001',status:'已完成',urgency:'一般',deviceCode:'W01-BIO2253',deviceName:'潜水搅拌推流器08',locCode:'YQYYC',locName:'一期厌氧池',locPath:'一期厌氧池',owners:'忻建章',receiver:'忻建章',receivedAt:'2026-11-03 09:48:58',completedAt:'2026-11-03 09:49:54',tbCode:'TB261103001',tbTime:'2026-11-03 09:37:47',reporter:'周琦',source:'人工提报',faultDesc:'设备无法启动，现场检查无响应。',scenePhotos:0,repairLevel:'小修',faultType:'电气故障',faultCause:'设备老化',repairContent:'检查供电回路并更换接触器',repairPhotos:1}),
+      mk({code:'WO260516001',status:'已完成',urgency:'急',deviceCode:'W01-BIO1857',deviceName:'污泥回流泵03',locCode:'EHCHN',locName:'二号磁混凝',locPath:'二号磁混凝',owners:'周凤坤',receiver:'忻建章',receivedAt:'2026-05-16 14:04:51',completedAt:'2026-05-16 14:05:35',tbCode:'TB260516001',tbTime:'2026-05-16 08:08:00',reporter:'周琦',source:'人工提报',faultDesc:'轴承温度偏高。',scenePhotos:0,repairLevel:'中修',faultType:'机械故障',faultCause:'润滑不良',repairContent:'更换轴承并加注润滑脂',repairPhotos:1}),
+      mk({code:'WO260514001',status:'已完成',urgency:'一般',deviceCode:'W01-BIO1901',deviceName:'污泥回流泵02',locCode:'YHCHN',locName:'一号磁混凝',locPath:'一号磁混凝',owners:'忻建章',receiver:'忻建章',receivedAt:'2026-05-14 08:46:16',completedAt:'2026-05-14 08:47:57',tbCode:'TB260514001',tbTime:'2026-05-14 08:11:00',reporter:'周琦',source:'人工提报',faultDesc:'机械密封渗漏。',scenePhotos:0,repairLevel:'小修',faultType:'机械故障',faultCause:'密封失效',repairContent:'更换机械密封并试运行',repairPhotos:1}),
+      mk({code:'WO260511001',status:'已完成',urgency:'一般',deviceCode:'W01-BIO1806',deviceName:'PAM制备装置',locCode:'CHNJYJ',locName:'磁混凝加药间',locPath:'磁混凝加药间',owners:'忻建章',receiver:'忻建章',receivedAt:'2026-05-11 15:30:21',completedAt:'2026-05-11 15:32:01',tbCode:'TB260511001',tbTime:'2026-05-11 14:36:49',reporter:'吴叶波',source:'人工提报',faultDesc:'螺杆泵供料不足，出料不稳定。',scenePhotos:0,repairLevel:'小修',faultType:'机械故障',faultCause:'部件磨损',repairContent:'检修螺杆泵，疏通供料管路',repairPhotos:1}),
+      mk({code:'WO260508001',status:'待接单',urgency:'急',deviceCode:'W01-BIO2429',deviceName:'提升泵01',locCode:'TFSB',locName:'提升泵房',locPath:'提升泵房',owners:'周凤坤,忻建章',tbCode:'TB260508001',tbTime:'2026-05-08 10:24:16',reporter:'周琦',source:'人工提报',faultDesc:'提升泵01运行电流波动，现场有异响。',scenePhotos:1}),
+      mk({code:'WO260507001',status:'待接单',urgency:'一般',deviceCode:'W01-BIO2419',deviceName:'污泥泵01',locCode:'WNC',locName:'污泥池',locPath:'污泥池',owners:'周凤坤,忻建章',tbCode:'TB260507001',tbTime:'2026-05-07 15:42:09',reporter:'张贵测试',source:'人工提报',faultDesc:'污泥泵出口管路渗漏。',scenePhotos:0})
+    ];
+
+    // 备件消耗样例：与维修工单关联的领料出库单；单据、物料与审核信息为演示数据，仅本页内存保存。
+    const ISSUE_ORDERS=[
+      {id:'MSO26121601',woCode:'WO261215001',deviceCode:'W01-BIO2063',deviceName:'刮泥机03',status:'已出库',date:'2026-12-16',wh:'备件仓库',recipient:'忻建章',creator:'德清威德',created:'2026-12-16 09:40:12',reviewer:'德清威德',reviewed:'2026-12-16 10:12:30',remark:'更换碳刷',items:[materialItem('BJ002',2,'更换两组碳刷')]},
+      {id:'MSO26121602',woCode:'WO261215002',deviceCode:'W01-BIO1647',deviceName:'叠螺机',status:'已出库',date:'2026-12-16',wh:'备件仓库',recipient:'忻建章',creator:'德清威德',created:'2026-12-16 09:22:41',reviewer:'德清威德',reviewed:'2026-12-16 09:50:18',remark:'更换破损水管',items:[materialItem('BJ004',3,'更换破损管段')]},
+      {id:'MSO26121701',woCode:'WO261214002',deviceCode:'W01-BIO2433',deviceName:'粗格栅01',status:'已出库',date:'2026-12-17',wh:'备件仓库',recipient:'德清威德',creator:'德清威德',created:'2026-12-17 14:08:20',reviewer:'德清威德',reviewed:'2026-12-17 15:02:00',remark:'首次领用链条',items:[materialItem('BJ003',1,'更换松动链条')]},
+      {id:'MSO26122201',woCode:'WO261214002',deviceCode:'W01-BIO2433',deviceName:'粗格栅01',status:'草稿',date:'2026-12-22',wh:'备件仓库',recipient:'德清威德',creator:'德清威德',created:'2026-12-22 10:20:00',reviewer:'',reviewed:'',remark:'补充领用',items:[materialItem('BJ003',1,'补充领用'),materialItem('BJ001',1,'')]}
+    ];
+
+    let query={code:'',deviceKeyword:'',status:'',receiver:'',owner:'',start:'',end:'',tbCode:''};
+    let page=1,size=5,selected=new Set(),draft=null;
+    let activeTab='repair';
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function statusTag(s){const cls=s==='已完成'?'vc-tag--ok':s==='维修中'?'vc-tag--info':'vc-tag--warn';return `<span class="vc-tag ${cls}">${esc(s)}</span>`}
+    function urgencyTag(u){return `<span class="vc-tag ${u==='急'?'vc-tag--warn':'vc-tag--info'}">${esc(u)}</span>`}
+    function tbStatusTag(s){return `<span class="vc-tag vc-tag--info">${esc(s)}</span>`}
+    function sourceTag(s){return `<span class="vc-tag ${s==='告警触发'?'vc-tag--muted':'vc-tag--info'}">${esc(s)}</span>`}
+    function stopTag(v){return `<span class="vc-tag ${v==='是'?'vc-tag--warn':'vc-tag--muted'}">${esc(v||'否')}</span>`}
+    function fmtQty(v){const n=Number(v);return Number.isFinite(n)?String(Math.round(n*1000)/1000):'—'}
+
+    function filtered(){
+      return ORDERS.filter(o=>
+        (!query.code||o.code.toLowerCase().includes(query.code.toLowerCase()))&&
+        (!query.deviceKeyword||o.deviceCode.toLowerCase().includes(query.deviceKeyword.toLowerCase())||o.deviceName.toLowerCase().includes(query.deviceKeyword.toLowerCase()))&&
+        (!query.status||o.status===query.status)&&
+        (!query.receiver||o.receiver.includes(query.receiver))&&
+        (!query.owner||o.owners.includes(query.owner))&&
+        (!query.start||o.tbTime.slice(0,10)>=query.start)&&
+        (!query.end||o.tbTime.slice(0,10)<=query.end)&&
+        (!query.tbCode||o.tbCode.toLowerCase().includes(query.tbCode.toLowerCase()))
+      ).sort((a,b)=>b.tbTime.localeCompare(a.tbTime)||b.code.localeCompare(a.code));
+    }
+
+    function showList(targetCode){
+      draft=null;activeTab='repair';
+      const has=typeof targetCode==='string'&&!!targetCode;
+      if(has){const idx=filtered().findIndex(o=>o.code===targetCode);if(idx>=0)page=Math.floor(idx/size)+1}
+      $('title').textContent='故障维修';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([]);
+      $('tbody').innerHTML=visible.map(o=>`<tr class="${selected.has(o.code)?'is-selected':''}">
+        <td class="vc-table__check"><input type="checkbox" data-check="${esc(o.code)}" ${selected.has(o.code)?'checked':''} aria-label="选择${esc(o.code)}"></td>
+        <td class="vc-table__id"><button class="vc-table__link" type="button" data-view="${esc(o.code)}">${esc(o.code)}</button></td>
+        <td>${statusTag(o.status)}</td>
+        <td>${urgencyTag(o.urgency)}</td>
+        <td class="vc-table__mono">${esc(o.deviceCode)}</td>
+        <td>${esc(o.deviceName)}</td>
+        <td class="vc-table__mono">${esc(o.locCode)}</td>
+        <td>${esc(o.locName)}</td>
+        <td>${esc(o.locPath)}</td>
+        <td>${esc(o.owners)||'—'}</td>
+        <td>${esc(o.receiver)||'—'}</td>
+        <td>${esc(o.receivedAt)||'—'}</td>
+        <td>${esc(o.completedAt)||'—'}</td>
+        <td class="vc-table__mono">${esc(o.tbCode)}</td>
+        <td>${esc(o.tbTime)||'—'}</td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="15">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(o=>selected.has(o.code));
+      $('all').onchange=e=>{visible.forEach(o=>e.target.checked?selected.add(o.code):selected.delete(o.code));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
+      $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${page===pages?'disabled':''}>下一页</button></div>`;
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+      $('prevPage').onclick=()=>{page--;renderList()};
+      $('nextPage').onclick=()=>{page++;renderList()};
+    }
+
+    // ── 详情与维修处理 ─────────────────────────────────────
+    function field(label,content,o={}){
+      if(o.empty)return '<div class="field field--empty" aria-hidden="true"><label></label><div class="value"></div></div>';
+      return `<div class="field${o.span3?' span3':''}"><label>${o.req?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`;
+    }
+    const txt=v=>`<span class="mtext">${esc(v)||'—'}</span>`;
+    const monoTxt=v=>`<span class="mtext vc-table__mono">${esc(v)||'—'}</span>`;
+    const dtInputValue=v=>v?String(v).replace(' ','T').slice(0,16):'';
+    const dtStoreValue=v=>v?String(v).replace('T',' ')+':00':'';
+    // 停机时长（h）：结束减开始，保留 2 位小数；无效或逆序返回空。
+    function stopHours(a,b){
+      const ms=s=>{const d=new Date(String(s||'').replace(' ','T'));return isNaN(d)?NaN:d.getTime()};
+      const t1=ms(a),t2=ms(b);
+      if(!isFinite(t1)||!isFinite(t2)||t2<t1)return '';
+      return ((t2-t1)/3600000).toFixed(2);
+    }
+    function updateStopDuration(){
+      const ss=$('f-stopStart'),se=$('f-stopEnd'),out=$('f-stopDuration');
+      if(!out)return;
+      out.textContent=stopHours(ss?ss.value:'',se?se.value:'')||'—';
+    }
+    function selectHtml(id,items,value){return `<select class="vc-select" id="${id}"><option value="">请选择</option>${items.map(v=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(v)}</option>`).join('')}</select>`}
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions);$('form').scrollTop=0}
+    function syncDraft(){const i=ORDERS.findIndex(o=>o.code===draft.code);if(i>=0)ORDERS[i]=structuredClone(draft)}
+
+    function thumbSvg(){return '<svg viewBox="0 0 88 64" aria-hidden="true"><rect width="88" height="64" fill="#E8EEF5"/><circle cx="70" cy="16" r="7" fill="#CFE4ED"/><path d="M0 54l22-18 14 11 18-15 24 20v12H0z" fill="#A9BFD4"/><rect width="88" height="64" fill="none" stroke="#D9E2EC"/></svg>'}
+    function photoLargeSvg(label){return `<svg viewBox="0 0 960 540" role="img" aria-label="${esc(label)}演示图"><defs><linearGradient id="phg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCE6F1"/><stop offset="1" stop-color="#EEF3F9"/></linearGradient></defs><rect width="960" height="540" fill="url(#phg)"/><circle cx="760" cy="120" r="54" fill="#CFE4ED"/><path d="M0 420l210-170 140 110 180-150 430 250v80H0z" fill="#A9BFD4"/><text x="480" y="285" text-anchor="middle" font-size="24" fill="#54697F" font-family="sans-serif">${esc(label)}（原型演示）</text></svg>`}
+    function photoThumb(kind,i,label){return `<button class="thumb" type="button" data-photo="${kind}" data-index="${i}" title="查看照片" aria-label="查看${label}${i+1}">${thumbSvg()}</button>`}
+    function photoThumbs(count,kind){
+      if(!count)return '<span class="vc-muted">—</span>';
+      const label=kind==='scene'?'现场照片':'维修照片';
+      return `<span class="thumbs">${Array.from({length:count},(_,i)=>photoThumb(kind,i,label)).join('')}</span>`;
+    }
+    function photoEditor(kind='repair'){
+      const count=kind==='scene'?draft.scenePhotos:draft.repairPhotos;
+      const label=kind==='scene'?'现场照片':'维修照片';
+      const thumbs=count?Array.from({length:count},(_,i)=>photoThumb(kind,i,label)).join(''):'';
+      return `<span class="thumbs">${thumbs}<button class="vc-btn vc-btn--sm" type="button" data-upload="${kind}">上传照片</button></span>`;
+    }
+
+    function reportGrid(){
+      const rows=[
+        ['报修工单',monoTxt(draft.tbCode)],
+        ['状态',tbStatusTag(draft.tbStatus)],
+        ['设备编码',monoTxt(draft.deviceCode)],
+        ['设备名称',txt(draft.deviceName)],
+        ['设备位置路径',txt(draft.locPath)],
+        ['设备位置编码',monoTxt(draft.locCode)],
+        ['设备位置',txt(draft.locName)],
+        ['所属工厂',txt(PLANT)],
+        ['报修人',txt(draft.reporter)],
+        ['报修时间',txt(draft.tbTime)],
+        ['紧急程度',urgencyTag(draft.urgency)],
+        ['来源',sourceTag(draft.source)],
+        ['故障描述',txt(draft.faultDesc),{span3:true}],
+        ['现场照片',draft.status==='维修中'?photoEditor('scene'):photoThumbs(draft.scenePhotos,'scene'),{span3:true}]
+      ];
+      return `<div class="grid">${rows.map(([l,v,o])=>field(l,v,o||{})).join('')}</div>`;
+    }
+    function repairGrid(){
+      const editable=draft.status==='维修中';
+      const rows=[
+        ['维修工单',monoTxt(draft.code)],
+        ['状态',statusTag(draft.status)],
+        ['维修级别',editable?selectHtml('f-repairLevel',REPAIR_LEVELS,draft.repairLevel):txt(draft.repairLevel),editable?{req:true}:null],
+        ['故障类型',editable?selectHtml('f-faultType',FAULT_TYPES,draft.faultType):txt(draft.faultType),editable?{req:true}:null],
+        ['接单人',txt(draft.receiver)],
+        ['接单时间',txt(draft.receivedAt)],
+        ['完成时间',txt(draft.completedAt)],
+        ['是否停机',editable?selectHtml('f-stop',['否','是'],draft.stop):stopTag(draft.stop)],
+        ['停机开始时间',editable?`<input class="vc-input" type="datetime-local" id="f-stopStart" value="${dtInputValue(draft.stopStart)}" ${draft.stop==='是'?'':'disabled'}>`:txt(draft.stopStart)],
+        ['停机结束时间',editable?`<input class="vc-input" type="datetime-local" id="f-stopEnd" value="${dtInputValue(draft.stopEnd)}" ${draft.stop==='是'?'':'disabled'}>`:txt(draft.stopEnd)],
+        ['停机时长（h）',`<span class="mtext" id="f-stopDuration">${stopHours(draft.stopStart,draft.stopEnd)||'—'}</span>`]
+      ];
+      let html=rows.map(([l,v,o])=>field(l,v,o||{})).join('');
+      html+=editable
+        ? field('故障原因',`<input class="vc-input" id="f-faultCause" maxlength="200" placeholder="请输入" value="${esc(draft.faultCause)}">`,{span3:true,req:true})
+        : field('故障原因',txt(draft.faultCause),{span3:true});
+      html+=editable
+        ? field('处理措施',`<textarea class="vc-textarea" id="f-repairContent" maxlength="500" placeholder="请输入">${esc(draft.repairContent)}</textarea>`,{span3:true,req:true})
+        : field('处理措施',txt(draft.repairContent),{span3:true});
+      html+=editable
+        ? field('维修照片',photoEditor(),{span3:true})
+        : field('维修照片',photoThumbs(draft.repairPhotos,'repair'),{span3:true});
+      return `<div class="grid">${html}</div>`;
+    }
+
+    function openOwners(){
+      const names=(draft.owners||'').split(/[,，、]/).map(s=>s.trim()).filter(Boolean);
+      const body=names.length?`<div class="chips">${names.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:'<span class="vc-muted">—</span>';
+      openDialog('维修责任人',body,[button('关闭',closeDialog)]);
+    }
+    function detailActions(){
+      const btns=[button('返回列表',()=>showList()),button('维修责任人',openOwners)];
+      if(draft.status==='待接单')btns.push(button('接单',accept,'vc-btn--primary'));
+      if(draft.status==='维修中'){btns.push(button('保存',saveDraft));btns.push(button('提交',complete,'vc-btn--primary'))}
+      return btns;
+    }
+    function renderDetail(){
+      stage('维修工单详情',detailActions());
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>报修信息</h2></div>${reportGrid()}
+        <div class="vc-tabs">
+          <button class="vc-tabs__item ${activeTab==='repair'?'vc-tabs__item--active':''}" type="button" data-tab="repair">维修信息</button>
+          <button class="vc-tabs__item ${activeTab==='parts'?'vc-tabs__item--active':''}" type="button" data-tab="parts">备件消耗</button>
+        </div>
+        <div id="tab-repair" ${activeTab==='repair'?'':'hidden'}><div id="repairBox">${repairGrid()}</div></div>
+        <div id="tab-parts" ${activeTab==='parts'?'':'hidden'}>${partsPanel()}</div>
+        <p class="vc-error" id="error" role="alert"></p>`;
+      bindRepair();
+      bindTabs();
+    }
+    function bindTabs(){
+      document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+        activeTab=b.dataset.tab;
+        document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('vc-tabs__item--active',x.dataset.tab===activeTab));
+        $('tab-repair').hidden=activeTab!=='repair';
+        $('tab-parts').hidden=activeTab!=='parts';
+      });
+    }
+    function bindRepair(){
+      document.querySelectorAll('#form [data-photo]').forEach(el=>el.onclick=()=>{
+        const kind=el.dataset.photo,total=kind==='scene'?draft.scenePhotos:draft.repairPhotos;
+        openPhoto(kind,+el.dataset.index,total);
+      });
+      document.querySelectorAll('#form [data-upload]').forEach(el=>el.onclick=()=>{
+        collectRepair();
+        if(el.dataset.upload==='scene'){draft.scenePhotos++;renderDetail()}
+        else{draft.repairPhotos++;renderRepairBox()}
+      });
+      const st=$('f-stop');
+      if(st)st.onchange=()=>{
+        draft.stop=st.value;
+        const on=draft.stop==='是';
+        ['f-stopStart','f-stopEnd'].forEach(id=>{const el=$(id);if(el){el.disabled=!on;if(!on)el.value=''}});
+        updateStopDuration();
+      };
+      ['f-stopStart','f-stopEnd'].forEach(id=>{const el=$(id);if(el)el.oninput=updateStopDuration});
+    }
+    function renderRepairBox(){
+      const box=$('repairBox');if(!box)return;
+      box.innerHTML=repairGrid();bindRepair();
+    }
+
+    // ── 备件消耗：按领料出库单列出已出库物料 ─────────────
+    const woIssues=code=>ISSUE_ORDERS.filter(o=>o.woCode===code);
+    function partsPanel(){
+      const rows=[];
+      woIssues(draft.code).filter(o=>o.status==='已出库').sort((a,b)=>b.created.localeCompare(a.created))
+        .forEach(o=>o.items.forEach(it=>rows.push({...it,orderId:o.id})));
+      const body=rows.map((m,i)=>`<tr>
+        <td>${i+1}</td>
+        <td class="vc-table__mono">${esc(m.code)}</td>
+        <td>${esc(m.name)}</td>
+        <td>${esc(m.spec)||'—'}</td>
+        <td>${esc(m.unit)}</td>
+        <td class="vc-table__num">${fmtQty(m.qty)}</td>
+        <td class="vc-table__mono">${esc(m.orderId)}</td>
+        <td>${esc(m.remark)||'—'}</td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="8">暂无备件消耗</td></tr>';
+      return `<div class="vc-table-block"><table class="vc-table parts-table">
+        <colgroup><col style="width:6%"><col style="width:13%"><col style="width:19%"><col style="width:13%"><col style="width:7%"><col style="width:10%"><col style="width:16%"><col style="width:16%"></colgroup>
+        <thead><tr><th>序号</th><th>物料编码</th><th>物料名称</th><th>规格</th><th>单位</th><th class="vc-table__num">出库数量</th><th>出库单号</th><th>备注</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table></div>`;
+    }
+    function collectRepair(){
+      const lv=$('f-repairLevel'),ft=$('f-faultType'),fc=$('f-faultCause'),rc=$('f-repairContent');
+      if(lv)draft.repairLevel=lv.value;
+      if(ft)draft.faultType=ft.value;
+      if(fc)draft.faultCause=fc.value;
+      if(rc)draft.repairContent=rc.value;
+      const st=$('f-stop');if(st)draft.stop=st.value;
+      const ss=$('f-stopStart');if(ss)draft.stopStart=dtStoreValue(ss.value);
+      const se=$('f-stopEnd');if(se)draft.stopEnd=dtStoreValue(se.value);
+      if(draft.stop!=='是'){draft.stopStart='';draft.stopEnd=''}
+    }
+    function fail(message,id){
+      const err=$('error');if(!err)return;
+      err.textContent=message;
+      const el=id?$(id):null;
+      if(el&&el.focus)el.focus();
+    }
+    function openDetail(code,tab='repair'){
+      const o=ORDERS.find(x=>x.code===code);if(!o)return;
+      draft=structuredClone(o);activeTab=tab;
+      renderDetail();
+    }
+    function accept(){
+      if(draft.status!=='待接单')return;
+      draft.status='维修中';draft.receiver=currentUser;draft.receivedAt=now();
+      syncDraft();renderDetail();
+    }
+    function saveDraft(){
+      if(draft.status!=='维修中')return;
+      collectRepair();
+      draft.repairContent=(draft.repairContent||'').trim();
+      draft.faultCause=(draft.faultCause||'').trim();
+      syncDraft();showList(draft.code);
+    }
+    function complete(){
+      if(draft.status!=='维修中')return;
+      collectRepair();
+      draft.repairContent=(draft.repairContent||'').trim();
+      draft.faultCause=(draft.faultCause||'').trim();
+      if(!draft.repairLevel){renderDetail();return fail('请选择维修级别。','f-repairLevel')}
+      if(!draft.faultType){renderDetail();return fail('请选择故障类型。','f-faultType')}
+      if(!draft.faultCause){renderDetail();return fail('请输入故障原因。','f-faultCause')}
+      if(!draft.repairContent){renderDetail();return fail('请输入处理措施。','f-repairContent')}
+      if(draft.stop==='是'&&!draft.stopStart){renderDetail();return fail('请选择停机开始时间。','f-stopStart')}
+      if(draft.stop==='是'&&!draft.stopEnd){renderDetail();return fail('请选择停机结束时间。','f-stopEnd')}
+      draft.status='已完成';draft.completedAt=now();
+      syncDraft();showList(draft.code);
+    }
+
+    // ── 查看照片弹窗（仅查看类辅助交互） ───────────────────
+    function openDialog(title,body,foot,size=''){
+      $('dialogTitle').textContent=title;
+      $('dialogBody').innerHTML=body;
+      $('dialogFoot').replaceChildren(...foot);
+      $('dialog').className='dialog'+(size?' '+size:'');
+      $('mask').hidden=false;$('dialog').hidden=false;
+    }
+    function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
+    function openPhoto(kind,index,total){
+      const label=kind==='scene'?'现场照片':'维修照片';
+      openDialog(`查看${label}（${index+1}/${total}）`,`<div class="photo-large">${photoLargeSvg(label)}</div>`,[button('关闭',closeDialog)],'wide');
+    }
+    $('dialogClose').onclick=closeDialog;
+    $('mask').onclick=closeDialog;
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeDialog()});
+
+    $('search').onclick=()=>{query={code:$('q-code').value.trim(),deviceKeyword:$('q-deviceKeyword').value.trim(),status:$('q-status').value,receiver:$('q-receiver').value.trim(),owner:$('q-owner').value.trim(),start:$('q-start').value,end:$('q-end').value,tbCode:$('q-tbCode').value.trim()};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{['q-code','q-deviceKeyword','q-receiver','q-owner','q-start','q-end','q-tbCode'].forEach(id=>$(id).value='');$('q-status').value='';query={code:'',deviceKeyword:'',status:'',receiver:'',owner:'',start:'',end:'',tbCode:''};page=1;selected.clear();renderList()};
+
+    (function init(){
+      const p=new URLSearchParams(location.search),code=p.get('code');
+      if(code&&ORDERS.some(o=>o.code===code))openDetail(code);else showList();
+    })();
+  </script>
+</body>
+</html>

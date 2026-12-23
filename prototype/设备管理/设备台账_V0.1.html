@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>设备台账</title>
+  <!--
+    2026-12-18：依据用户提供的设备台账列表、编辑设备（设备信息/附件/履历）截图生成设备台账原型。
+    菜单依据：智驾_菜单页_V0.1.html「设备管理／设备基础／设备台账」。
+    业务口径：
+    1. 左侧设备位置筛选，右侧查询与台账列表；点击位置按位置编码过滤，搜索位置名称过滤左侧列表。
+    2. 查询条件：设备编码、设备名称、设备状态、设备类型；列表列为设备编码、设备名称、设备类型编码、设备类型、设备类型路径、设备位置编码、操作。
+    3. 新增、编辑、详情使用页面视图；编辑页签：设备信息、设备附件、设备履历。设备信息含基础信息、设备信息两段，厂家编码/名称并入设备信息。
+    4. 设备类型、设备位置下拉选择后带出编码与名称，编码/名称只读；维修责任人支持多选标签；所属工厂、创建人、创建时间只读。
+    5. 列表页头按钮顺序按项目规则：导入、导出、批量删除、新增；默认5条/页，可切5/10/20/50；删除不二次确认、不提示成功。
+    6. 备注按项目规则使用单行输入框；输入框聚焦/输入不高亮；只读字段不可点击、不可聚焦。
+    演示假设（待确认）：设备编码按 W01-BIO+四位流水演示；样例设备、类型、位置、责任人、工单及附件均为演示数据；
+    设备类型/位置编码分别取自设备类型、设备位置原型的演示数据；设备状态取在用/保养/故障/停用；工艺设备、核心工艺设备取是/否，非必填；工艺单元在设备状态前，由所选设备位置带出工艺单元并支持修改，非必填；附件新增为演示数据，工单暂不支持点击，仅展示履历。
+    照片上传格式/大小提示：支持 PNG、JPG 图片格式，图片小于 200KB（按用户 2026-12-23 要求）。
+    2026-12-18：参照设备类型、设备位置、物料分组、物料类型页面统一组件视觉；表单行高 42px、控件 30px，查询标签左对齐。
+    2026-12-18：按用户反馈精简左侧位置与设备样例（位置 9 条、设备 14 条）、压缩列表列宽与查询区；履历补至 5 条、附件补 2 条；工单暂不支持点击。
+    2026-12-18：按截图补齐列表字段（设备位置、位置路径、状态、规格型号、所属工厂），查询条件改为每行 3 个；设备类型/位置选择显示完整路径；厂家信息并入设备信息。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .workspace{flex:1;min-height:0;display:flex;gap:16px}
+    .side{width:238px;flex:none;min-height:0;display:flex;flex-direction:column;padding:16px;background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .side-head{margin:0 0 10px;color:var(--gray);font-size:13px;font-weight:600}
+    .side-search{position:relative;flex:none}
+    .side-search .vc-input{height:30px;line-height:28px;padding-right:26px}
+    .side-search .ico{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:14px;height:14px;fill:none;stroke:var(--gray-l);stroke-width:1.5;pointer-events:none}
+    .side-list{flex:1;min-height:0;overflow:auto;margin-top:10px;padding-right:2px}
+    .side-item{display:block;width:100%;padding:8px 10px;border:0;border-radius:4px;background:none;color:var(--ink);text-align:left;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .side-item:hover{background:var(--bg-soft)}
+    .side-item.is-active{background:var(--info-bg);color:var(--teal);font-weight:600}
+    .main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:16px}
+    .main>.vc-search{margin-bottom:0;flex:none;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px;background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .list .vc-table th.vc-table__ops,
+    .list .vc-table td.vc-table__ops{position:sticky;right:0;z-index:4;background:var(--table-sticky-bg);box-shadow:-1px 0 0 var(--panel-line)}
+    .list .vc-table th.vc-table__ops{z-index:6;background:var(--bg-soft);text-align:left}
+    .list .vc-table tbody tr:hover td.vc-table__ops{background:var(--table-sticky-hover)}
+    .list .vc-table tbody tr.is-selected td.vc-table__ops{background:var(--info-bg)}
+    .row-ops{display:flex;align-items:center;gap:12px;justify-content:flex-start}
+    .vc-table td.vc-table__ops .row-ops{justify-content:flex-end}
+    .vc-table__link.is-danger{color:var(--err)}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px;background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .form .vc-tabs{margin-bottom:20px}
+    .vc-tabs__item{cursor:pointer;letter-spacing:0}
+    .tab-panel[hidden]{display:none}
+    .form-section{margin-top:24px}
+    .form-section:first-of-type{margin-top:0}
+    .form-section>h2{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--ink)}
+    .editor-layout{display:flex;align-items:stretch;gap:20px}
+    .photo-box{width:180px;flex:none;min-height:220px;border:1px dashed var(--line);border-radius:4px;background:var(--bg-soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;color:var(--gray-l);font-size:13px;text-align:center}
+    .photo-box .plus{font-size:32px;line-height:1;font-weight:300;color:var(--steel)}
+    .photo-hint{font-size:12px;line-height:1.7;color:var(--gray-l)}
+    .editor-grid{flex:1;min-width:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px}
+    .field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly]{pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    .owner-picker{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
+    .chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+    .ms{position:relative;width:100%}
+    .ms-btn{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden}
+    .ms-btn .ms-val{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ms-ico{flex:none;width:14px;height:14px;fill:none;stroke:var(--gray-l);stroke-width:1.5}
+    .ms-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:15;max-height:220px;overflow:auto;padding:4px 0;background:var(--panel-bg);border:1px solid var(--line);border-radius:4px;box-shadow:var(--sh-pop)}
+    .ms-opt{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:13px;color:var(--ink);cursor:pointer}
+    .ms-opt:hover{background:var(--bg-soft)}
+    .ms-opt input{width:14px;height:14px;margin:0;accent-color:var(--teal)}
+    .field .vc-select:disabled{background:var(--bg-soft);color:var(--gray-l);cursor:not-allowed}
+    .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);font-size:12px;color:var(--ink)}
+    .chip button{padding:0;border:0;background:none;color:var(--gray-l);font-size:14px;line-height:1}
+    .chip button:hover{color:var(--err)}
+    .muted{color:var(--gray-l)}
+    .table-block{overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    .table-block .vc-table{width:100%;table-layout:fixed;min-width:760px}
+    .table-block .vc-table th,.table-block .vc-table td{height:42px;padding:6px 10px}
+    .sub-ops{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 12px}
+    .work-empty{height:180px;text-align:center;color:var(--gray)}
+    .vc-error{margin-bottom:0}
+    .mask{position:fixed;inset:0;z-index:20;background:var(--mask)}
+    .dialog{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 32px));max-height:86vh;display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
+    .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-bottom:1px solid var(--line-soft);flex:none}
+    .dialog-head h3{margin:0;font-size:16px;font-weight:600}
+    .dialog-close{display:flex;padding:2px;border:0;background:none;color:var(--gray)}
+    .dialog-close:hover{color:var(--teal)}
+    .dialog-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+    .dialog-body{padding:20px;overflow:auto}
+    .dialog-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line-soft);flex:none}
+    .person-list{display:flex;gap:12px;flex-wrap:wrap}
+    .person-option{padding:7px 18px;border:1px solid var(--line-soft);border-radius:4px;background:var(--panel-bg);color:var(--ink);font-size:13px}
+    .person-option:hover{border-color:var(--teal)}
+    .person-option.selected{border-color:var(--teal);background:var(--info-bg);color:var(--teal)}
+    .order-grid{display:grid;grid-template-columns:110px minmax(0,1fr);border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .order-grid>span{padding:8px 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg-soft);color:var(--gray)}
+    .order-grid>b{padding:8px 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-weight:400;color:var(--ink);overflow-wrap:anywhere}
+    @media(max-width:1100px){.side{width:210px}.workspace{gap:12px}}
+    @media(max-width:1000px){.main>.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.main>.vc-search .vc-search__ops{grid-column:1/-1}}
+    @media(max-width:900px){.workspace{flex-direction:column}.side{width:100%;max-height:220px}.side-list{max-height:140px}.editor-layout{flex-direction:column}.photo-box{width:100%;min-height:120px}}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.main>.vc-search{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">设备台账</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <div class="workspace">
+      <aside class="side" aria-label="设备位置筛选">
+        <div class="side-head">设备位置</div>
+        <div class="side-search"><input class="vc-input" id="locSearch" placeholder="请输入" aria-label="搜索设备位置"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 14 14"/></svg></div>
+        <div class="side-list" id="locList"></div>
+      </aside>
+
+      <div class="main">
+        <section class="vc-search" id="query" data-ops-inline="true" data-ops-start="2">
+          <div class="vc-search__item"><label for="q-code">设备编码</label><input class="vc-input" id="q-code" placeholder="请输入"></div>
+          <div class="vc-search__item"><label for="q-name">设备名称</label><input class="vc-input" id="q-name" placeholder="请输入"></div>
+          <div class="vc-search__item"><label for="q-status">设备状态</label><select class="vc-select" id="q-status"><option value="">全部状态</option><option>在用</option><option>保养</option><option>故障</option><option>停用</option></select></div>
+          <div class="vc-search__item"><label for="q-type">设备类型</label><select class="vc-select" id="q-type"><option value="">全部类型</option></select></div>
+          <div class="vc-search__item"><label for="q-keyDevice">工艺设备</label><select class="vc-select" id="q-keyDevice"><option value="">全部</option><option>是</option><option>否</option></select></div>
+          <div class="vc-search__item"><label for="q-coreDevice">核心工艺设备</label><select class="vc-select" id="q-coreDevice"><option value="">全部</option><option>是</option><option>否</option></select></div>
+          <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+        </section>
+
+        <section class="list" id="list">
+          <div class="vc-table__wrap">
+            <table class="vc-table vc-table--freeze" style="--table-min:1560px">
+              <colgroup>
+                <col style="width:44px"><col style="width:140px"><col style="width:160px"><col style="width:100px"><col style="width:150px"><col style="width:150px"><col style="width:150px"><col style="width:90px"><col style="width:90px"><col style="width:110px"><col style="width:120px"><col style="width:100px"><col style="width:110px">
+              </colgroup>
+              <thead>
+                <tr><th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th class="vc-table__id">设备编码</th><th>设备名称</th><th>设备类型</th><th>设备类型路径</th><th>设备位置</th><th>设备位置路径</th><th>设备状态</th><th>工艺设备</th><th>核心工艺设备</th><th>规格型号</th><th>所属工厂</th><th class="vc-table__ops">操作</th></tr>
+              </thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+          <footer class="vc-pager" id="pager"></footer>
+        </section>
+      </div>
+    </div>
+
+    <section class="form" id="form" hidden></section>
+  </main>
+
+  <div class="vc-toast" id="toast" hidden></div>
+  <div class="mask" id="mask" hidden></div>
+  <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="dialog-head"><h3 id="dialogTitle"></h3><button class="dialog-close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dialog-body" id="dialogBody"></div>
+    <div class="dialog-foot" id="dialogFoot"></div>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT='德清水厂';
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+
+    // 设备位置：编码/名称取自设备位置原型的演示数据，并补足台账左侧筛选项。
+    // 设备位置及其工艺单元（工艺单元与设备位置原型字典一致，演示赋值）
+    const PROCESS_UNITS=['预处理单元','生化处理单元','深度处理单元','污泥处理单元','加药消毒单元','辅助生产单元','其他'];
+    const LOCATIONS=[
+      ['TFSB','提升泵房','预处理单元'],['YQCSC','一期初沉池','预处理单元'],['YQESC','一期二沉池','生化处理单元'],['EQCSC','二期初沉池','预处理单元'],['CHNJYJ','磁混凝加药间','加药消毒单元'],['WNC','污泥池','污泥处理单元'],['TNCJ','脱泥车间','污泥处理单元'],['ZXJCF','在线监测房（出水）','辅助生产单元'],['TJC','调节池','预处理单元']
+    ];
+    // 设备类型：取自设备类型原型（S002/S00304/S00402 等）。
+    const TYPES=[
+      ['S001','非标','非标'],['S002','泵类','泵类'],['S00201','污泥回流泵','泵类 / 污泥回流泵'],['S00202','计量泵','泵类 / 计量泵'],['S00203','加药泵','泵类 / 加药泵'],['S00204','污泥泵','泵类 / 污泥泵'],['S00301','刮泥机','电器 / 刮泥机'],['S00302','鼓风机','电器 / 鼓风机'],['S00303','叠螺机','电器 / 叠螺机'],['S00304','格栅','电器 / 格栅'],['S00401','手动阀门','管道阀门类 / 手动阀门'],['S00402','电动阀门','管道阀门类 / 电动阀门'],['S00501','压力仪表','仪表类 / 压力仪表'],['S00502','在线分析仪表','仪表类 / 在线分析仪表'],['S00601','输送机','起重输送类 / 输送机'],['S00602','电动葫芦','起重输送类 / 电动葫芦'],['S00701','PLC柜','电箱类 / PLC柜'],['S00702','电控箱','电箱类 / 电控箱']
+    ];
+    const PEOPLE=['周凤坤','忻建章','张贵测试','沈华仙','杨忠英','任健忠'];
+    const DEVICE_SEED=[
+      ['W01-BIO2433','粗格栅01','S00304','TFSB','故障','是'],['W01-BIO2432','粗格栅02','S00304','TFSB','在用','是'],['W01-BIO2431','排泥泵01','S002','YQCSC','在用'],['W01-BIO2430','排泥泵02','S002','YQESC','在用'],['W01-BIO2429','提升泵01','S002','TFSB','故障','是'],['W01-BIO2428','提升泵02','S002','TFSB','在用','是'],['W01-BIO2427','提升泵03','S002','TFSB','在用','是'],['W01-BIO2426','提升泵04','S002','TFSB','故障','是'],['W01-BIO2425','排泥泵03','S002','EQCSC','在用'],['W01-BIO2424','PAC电动阀门01','S00402','CHNJYJ','在用'],
+      ['W01-BIO2419','污泥泵01','S00204','WNC','保养'],['W01-BIO2413','叠螺机01','S00303','TNCJ','停用'],['W01-BIO2407','在线COD仪','S00502','ZXJCF','在用'],['W01-BIO2400','非标设备01','S001','TJC','在用']
+    ];
+    const DEVICES=DEVICE_SEED.map(([code,name,typeCode,locationCode,status,keyDevice])=>({
+      code,name,typeCode,locationCode,status,unit:(LOCATIONS.find(l=>l[0]===locationCode)||[])[2]||'',processDevice:keyDevice||'否',coreDevice:'否',model:'',owners:['周凤坤','忻建章'],factoryCode:'',factoryName:'',
+      inDate:'',bookDate:'',outDate:'',outCode:'',useDate:'',lifeYears:'',assetCode:'',originalValue:'',accessories:'',owner:'',
+      creator:'张贵测试',created:'2026-03-17 10:13:42',remark:'',attachments:[{name:'设备说明书.pdf',creator:'张贵测试',remark:'厂家随机资料'},{name:'设备铭牌照片.jpg',creator:'张贵测试',remark:'现场拍摄'}]
+    }));
+    const typeOf=code=>TYPES.find(t=>t[0]===code)||['','',''];
+    const locOf=code=>LOCATIONS.find(l=>l[0]===code)||['','',''];
+    const locUnit=code=>locOf(code)[2]||'';
+    const typePath=code=>typeOf(code)[2]||'';
+    const typeName=code=>typeOf(code)[1]||'';
+    const locName=code=>locOf(code)[1]||'';
+    const locPath=code=>locName(code);
+    const pathText=code=>typePath(code).replace(/\s*\/\s*/g,'/');
+    function statusTag(s){const cls=s==='在用'?'vc-tag--ok':s==='故障'?'vc-tag--err':s==='保养'?'vc-tag--warn':'vc-tag--muted';return `<span class="vc-tag ${cls}">${esc(s)}</span>`}
+
+    // 设备附件与履历演示数据：附件为空；履历按设备生成两条工单。
+    const WORK_ORDERS=[
+      ['TB2026121400024','报修工单','2026-12-14 09:02:12'],
+      ['WO2026121400016','维修工单','2026-12-14 09:02:12'],
+      ['WO2026121300012','维修工单','2026-12-13 15:40:33'],
+      ['TB2026121000008','报修工单','2026-12-10 08:21:05'],
+      ['WO2026120900003','维修工单','2026-12-09 11:15:47']
+    ];
+
+    let query={code:'',name:'',status:'',type:'',keyDevice:'',coreDevice:''},locFilter='',locKeyword='',page=1,size=5,selected=new Set();
+    let draft=null,editingCode='',mode='list';
+    let ownerSel=new Set();
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function filtered(){
+      return DEVICES.filter(d=>(!locFilter||d.locationCode===locFilter)
+        &&(!query.code||d.code.toLowerCase().includes(query.code.toLowerCase()))
+        &&(!query.name||d.name.includes(query.name))
+        &&(!query.status||d.status===query.status)
+        &&(!query.type||d.typeCode===query.type||d.typeCode.startsWith(query.type))
+        &&(!query.keyDevice||(d.processDevice||'否')===query.keyDevice)
+        &&(!query.coreDevice||(d.coreDevice||'否')===query.coreDevice))
+        .sort((a,b)=>b.code.localeCompare(a.code));
+    }
+    function renderLocList(){
+      const kw=locKeyword.trim();
+      const items=LOCATIONS.filter(l=>!kw||l[1].includes(kw));
+      $('locList').innerHTML=`<button class="side-item ${locFilter?'':'is-active'}" type="button" data-loc="">全部位置</button>`+
+        items.map(l=>`<button class="side-item ${locFilter===l[0]?'is-active':''}" type="button" data-loc="${esc(l[0])}" title="${esc(l[1])}">${esc(l[1])}</button>`).join('');
+      document.querySelectorAll('[data-loc]').forEach(el=>el.onclick=()=>{locFilter=el.dataset.loc;page=1;selected.clear();renderLocList();renderList()});
+    }
+    function showList(targetCode){
+      mode='list';draft=null;editingCode='';
+      const has=typeof targetCode==='string'&&!!targetCode;
+      if(has){const idx=filtered().findIndex(d=>d.code===targetCode);if(idx>=0)page=Math.floor(idx/size)+1}
+      document.querySelector('.workspace').hidden=false;
+      $('title').textContent='设备台账';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([button('导入',()=>{}),button('导出',()=>{}),button('批量删除',removeSelected,'batch-danger',!selected.size),button('新增',openCreate,'vc-btn--primary')]);
+      $('tbody').innerHTML=visible.map(d=>`<tr class="${selected.has(d.code)?'is-selected':''}">
+        <td class="vc-table__check"><input type="checkbox" data-check="${esc(d.code)}" ${selected.has(d.code)?'checked':''} aria-label="选择${esc(d.name)}"></td>
+        <td class="vc-table__id"><button class="vc-table__link" type="button" data-view="${esc(d.code)}">${esc(d.code)}</button></td>
+        <td>${esc(d.name)}</td>
+        <td>${esc(typeName(d.typeCode))||'—'}</td>
+        <td>${esc(pathText(d.typeCode))||'—'}</td>
+        <td>${esc(locName(d.locationCode))||'—'}</td>
+        <td>${esc(locPath(d.locationCode))||'—'}</td>
+        <td>${statusTag(d.status)}</td>
+        <td>${esc(d.processDevice)||'—'}</td>
+        <td>${esc(d.coreDevice)||'—'}</td>
+        <td>${esc(d.model)||'—'}</td>
+        <td>${esc(PLANT)}</td>
+        <td class="vc-table__ops"><span class="row-ops"><button class="vc-table__link" type="button" data-edit="${esc(d.code)}">编辑</button><button class="vc-table__link" type="button" data-delete="${esc(d.code)}">删除</button></span></td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="13">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(d=>selected.has(d.code));
+      $('all').onchange=e=>{visible.forEach(d=>e.target.checked?selected.add(d.code):selected.delete(d.code));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>openEdit(el.dataset.edit));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>removeOne(el.dataset.delete));
+      $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${page===pages?'disabled':''}>下一页</button></div>`;
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+      $('prevPage').onclick=()=>{page--;renderList()};
+      $('nextPage').onclick=()=>{page++;renderList()};
+    }
+    function removeOne(code){
+      const idx=DEVICES.findIndex(d=>d.code===code);if(idx<0)return;
+      DEVICES.splice(idx,1);selected.delete(code);renderList();
+    }
+    function removeSelected(){
+      const codes=[...selected];if(!codes.length)return;
+      codes.forEach(c=>{const i=DEVICES.findIndex(d=>d.code===c);if(i>=0)DEVICES.splice(i,1)});
+      selected.clear();renderList();
+    }
+
+    // ── 表单与详情 ─────────────────────────────────────────
+    let attSel=new Set();
+    function selectHtml(id,items,value,placeholder){return `<select class="vc-select" id="${id}"><option value="">${placeholder}</option>${items.map(([v,t])=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(t)}</option>`).join('')}</select>`}
+    const inputHtml=(id,val,extra='')=>`<input class="vc-input" id="${id}" value="${esc(val)}" ${extra}>`;
+    const roHtml=(id,val)=>`<input class="vc-input" id="${id}" value="${esc(val)}" readonly tabindex="-1">`;
+    const txt=v=>`<span class="mtext">${esc(v)||'—'}</span>`;
+    function F(label,content,o={}){return `<div class="field${o.span3?' span3':''}"><label>${o.req?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`}
+    function ownerChips(){return draft.owners.map(n=>`<span class="chip">${esc(n)}<button type="button" data-owner-remove="${ esc(n)}" aria-label="移除${esc(n)}">×</button></span>`).join('')||'<span class="muted">未选择</span>'}
+    function ownersField(){
+      if(mode==='detail')return draft.owners.length?draft.owners.map(n=>`<span class="chip">${esc(n)}</span>`).join(''):'<span class="muted">—</span>';
+      const val=draft.owners.length?draft.owners.map(esc).join('、'):'<span class="muted">未选择</span>';
+      return `<div class="ms" id="ownerMs">
+        <button type="button" class="vc-input ms-btn" id="ownerBtn" aria-haspopup="listbox" aria-expanded="false"><span class="ms-val" id="ownerVal">${val}</span><svg class="ms-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="ms-panel" id="ownerPanel" hidden>${PEOPLE.map(n=>`<label class="ms-opt"><input type="checkbox" data-owner="${esc(n)}" ${draft.owners.includes(n)?'checked':''}><span>${esc(n)}</span></label>`).join('')}</div>
+      </div>`;
+    }
+    function stage(title,actions){document.querySelector('.workspace').hidden=true;$('form').hidden=false;$('title').textContent=title;setActions(actions);$('form').scrollTop=0}
+    function openCreate(){
+      mode='create';editingCode='';attSel=new Set();ownerSel=new Set();
+      draft={code:'',name:'',typeCode:'',locationCode:'',status:'在用',model:'',owners:[],factoryCode:'',factoryName:'',inDate:'',bookDate:'',outDate:'',outCode:'',useDate:'',lifeYears:'',assetCode:'',originalValue:'',accessories:'',owner:'',creator:currentUser,created:'',unit:'',processDevice:'否',coreDevice:'否',remark:'',attachments:[]};
+      stage('新增设备台账',[button('返回列表',()=>showList()),button('保存',save,'vc-btn--primary')]);
+      renderForm();
+    }
+    function openEdit(code){
+      const d=DEVICES.find(x=>x.code===code);if(!d)return;
+      mode='edit';editingCode=code;attSel=new Set();ownerSel=new Set();
+      draft={...d,owners:[...(d.owners||[])],attachments:[...(d.attachments||[])]};
+      stage('编辑设备台账',[button('返回列表',()=>showList()),button('保存',save,'vc-btn--primary')]);
+      renderForm();
+    }
+    function openDetail(code){
+      const d=DEVICES.find(x=>x.code===code);if(!d)return;
+      mode='detail';editingCode=code;attSel=new Set();
+      draft={...d,owners:[...(d.owners||[])],attachments:[...(d.attachments||[])]};
+      stage('设备台账详情',[button('返回列表',()=>showList())]);
+      renderForm();
+    }
+    function formHtml(){
+      const ro=mode==='detail';
+      const codeField=ro?txt(draft.code):(mode==='edit'?roHtml('f-code',draft.code):inputHtml('f-code',draft.code,'maxlength="30" placeholder="请输入"'));
+      const nameField=ro?txt(draft.name):inputHtml('f-name',draft.name,'maxlength="50" placeholder="请输入"');
+      const typeField=ro?txt(pathText(draft.typeCode)):selectHtml('f-type',TYPES.map(t=>[t[0],pathText(t[0])]),draft.typeCode,'请选择');
+      const locField=ro?txt(locPath(draft.locationCode)):selectHtml('f-loc',LOCATIONS,draft.locationCode,'请选择');
+      const statusField=ro?txt(draft.status):selectHtml('f-status',[['在用','在用'],['保养','保养'],['故障','故障'],['停用','停用']],draft.status,'请选择');
+      const modelField=ro?txt(draft.model):inputHtml('f-model',draft.model,'maxlength="80" placeholder="请输入"');
+      const photo=ro?`<div class="photo-box"><span>暂无照片</span></div>`:`<div class="photo-box"><span class="plus">+</span><span class="photo-hint">支持 PNG、JPG 图片格式，图片小于 200KB</span></div>`;
+      const info=`<div class="form-section"><h2>基础信息</h2><div class="editor-layout">${photo}<div class="editor-grid"><div class="grid">
+        ${F('设备编码',codeField,{req:mode==='create'})}
+        ${F('设备名称',nameField,{req:true})}
+        ${F('所属工厂',ro?txt(PLANT):roHtml('f-plant',PLANT))}
+        ${F('设备类型',typeField,{req:true})}
+        ${F('设备类型编码',ro?txt(draft.typeCode):roHtml('f-typeCode',draft.typeCode))}
+        ${F('设备类型名称',ro?txt(typeName(draft.typeCode)):roHtml('f-typeName',typeName(draft.typeCode)))}
+        ${F('设备位置',locField,{req:true})}
+        ${F('设备位置编码',ro?txt(draft.locationCode):roHtml('f-locCode',draft.locationCode))}
+        ${F('设备位置名称',ro?txt(locName(draft.locationCode)):roHtml('f-locName',locName(draft.locationCode)))}
+        ${F('工艺单元',ro?txt(draft.unit):selectHtml('f-unit',PROCESS_UNITS.map(u=>[u,u]),draft.unit,'请选择'))}
+        ${F('设备状态',statusField,{req:true})}
+        ${F('规格型号',modelField)}
+        ${F('维修责任人',ownersField(),{req:true})}
+        ${F('创建人',ro?txt(draft.creator||currentUser):roHtml('f-creator',draft.creator||currentUser))}
+        ${F('创建时间',ro?txt(draft.created):roHtml('f-created',draft.created))}
+        ${F('工艺设备',ro?txt(draft.processDevice):selectHtml('f-processDevice',[['是','是'],['否','否']],draft.processDevice||'否','请选择'))}
+        ${F('核心工艺设备',ro?txt(draft.coreDevice):selectHtml('f-coreDevice',[['是','是'],['否','否']],draft.coreDevice||'否','请选择'))}
+        ${F('备注',ro?txt(draft.remark):inputHtml('f-remark',draft.remark,'maxlength="200" placeholder="请输入"'),{span3:true})}
+      </div></div></div></div>
+      <div class="form-section"><h2>设备信息</h2><div class="grid">
+        ${F('厂家编码',ro?txt(draft.factoryCode):inputHtml('f-factoryCode',draft.factoryCode,'maxlength="50" placeholder="请输入"'))}
+        ${F('厂家名称',ro?txt(draft.factoryName):inputHtml('f-factoryName',draft.factoryName,'maxlength="100" placeholder="请输入"'))}
+        ${dateField('进厂日期','f-inDate',draft.inDate,ro)}
+        ${dateField('入账日期','f-bookDate',draft.bookDate,ro)}
+        ${dateField('出厂日期','f-outDate',draft.outDate,ro)}
+        ${F('出厂编码',ro?txt(draft.outCode):inputHtml('f-outCode',draft.outCode,'maxlength="50" placeholder="请输入"'))}
+        ${dateField('使用日期','f-useDate',draft.useDate,ro)}
+        ${F('使用年限',ro?txt(draft.lifeYears):inputHtml('f-lifeYears',draft.lifeYears,'maxlength="20" placeholder="请输入"'))}
+        ${F('资产编码',ro?txt(draft.assetCode):inputHtml('f-assetCode',draft.assetCode,'maxlength="50" placeholder="请输入"'))}
+        ${F('设备原值',ro?txt(draft.originalValue):inputHtml('f-originalValue',draft.originalValue,'maxlength="20" placeholder="请输入"'))}
+        ${F('配套设备',ro?txt(draft.accessories):inputHtml('f-accessories',draft.accessories,'maxlength="100" placeholder="请输入"'))}
+        ${F('责任人',ro?txt(draft.owner):inputHtml('f-owner',draft.owner,'maxlength="30" placeholder="请输入"'))}
+      </div></div>
+      <p class="vc-error" id="error" role="alert"></p>`;
+      return `<div class="vc-tabs">
+        <button class="vc-tabs__item vc-tabs__item--active" type="button" data-tab="info">设备信息</button>
+        <button class="vc-tabs__item" type="button" data-tab="files">设备附件</button>
+        <button class="vc-tabs__item" type="button" data-tab="history">设备履历</button>
+      </div>
+      <div class="tab-panel" id="tab-info">${info}</div>
+      <div class="tab-panel" id="tab-files" hidden>${attachmentsPanel()}</div>
+      <div class="tab-panel" id="tab-history" hidden>${historyPanel()}</div>`;
+    }
+    function dateField(label,id,value,ro){return F(label,ro?txt(value):`<input class="vc-input" type="date" id="${id}" value="${esc(value)}">`)}
+    function renderForm(){
+      $('form').innerHTML=formHtml();
+      document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+      if($('f-type'))$('f-type').onchange=()=>{draft.typeCode=$('f-type').value;updateDerived()};
+      if($('f-loc'))$('f-loc').onchange=()=>{draft.locationCode=$('f-loc').value;if($('f-unit'))$('f-unit').value=locUnit(draft.locationCode)||'';updateDerived()};
+      if($('ownerBtn'))bindOwnerDropdown();
+      if($('f-processDevice')){draft.processDevice=$('f-processDevice').value||'否';$('f-processDevice').onchange=()=>{draft.processDevice=$('f-processDevice').value;syncCoreState()};syncCoreState();}
+      bindAttachments();bindHistory();
+    }
+    function updateDerived(){
+      if($('f-typeCode'))$('f-typeCode').value=draft.typeCode||'';
+      if($('f-typeName'))$('f-typeName').value=typeName(draft.typeCode);
+      if($('f-locCode'))$('f-locCode').value=draft.locationCode||'';
+      if($('f-locName'))$('f-locName').value=locName(draft.locationCode);
+    }
+    function ownerText(){return draft.owners.length?draft.owners.map(esc).join('、'):'<span class="muted">未选择</span>'}
+    function bindOwnerDropdown(){
+      const btn=$('ownerBtn'),panel=$('ownerPanel');
+      btn.onclick=()=>{const open=panel.hidden;panel.hidden=!open;btn.setAttribute('aria-expanded',String(open))};
+      panel.querySelectorAll('[data-owner]').forEach(cb=>cb.onchange=()=>{
+        const n=cb.dataset.owner;
+        if(cb.checked){if(!draft.owners.includes(n))draft.owners.push(n)}else{draft.owners=draft.owners.filter(x=>x!==n)}
+        $('ownerVal').innerHTML=ownerText();
+      });
+    }
+    function syncCoreState(){
+      const core=$('f-coreDevice');if(!core)return;
+      const on=draft.processDevice==='是';
+      core.disabled=!on;
+      if(!on)core.value='否';
+    }
+    function collectForm(){
+      if(!draft||mode==='detail')return;
+      const g=id=>{const el=$(id);return el?el.value:''};
+      draft.code=g('f-code');draft.name=g('f-name');draft.typeCode=g('f-type');draft.locationCode=g('f-loc');
+      draft.status=g('f-status');draft.model=g('f-model');draft.factoryCode=g('f-factoryCode');draft.factoryName=g('f-factoryName');
+      draft.inDate=g('f-inDate');draft.bookDate=g('f-bookDate');draft.outDate=g('f-outDate');draft.outCode=g('f-outCode');
+      draft.useDate=g('f-useDate');draft.lifeYears=g('f-lifeYears');draft.assetCode=g('f-assetCode');draft.originalValue=g('f-originalValue');
+      draft.accessories=g('f-accessories');draft.owner=g('f-owner');draft.remark=g('f-remark');draft.unit=g('f-unit');draft.processDevice=g('f-processDevice')||'否';draft.coreDevice=draft.processDevice==='是'?(g('f-coreDevice')||'否'):'否';
+    }
+    function save(){
+      collectForm();
+      const fail=m=>{switchTab('info');const e=$('error');if(e){e.textContent=m;e.scrollIntoView({block:'center'})}};
+      if(!draft.name||!draft.name.trim())return fail('请输入设备名称。');
+      if(!draft.typeCode)return fail('请选择设备类型。');
+      if(!draft.locationCode)return fail('请选择设备位置。');
+      if(!draft.status)return fail('请选择设备状态。');
+      if(!draft.owners.length)return fail('请选择维修责任人。');
+      const code=(draft.code||'').trim();
+      if(mode==='create'&&!code)return fail('请输入设备编码。');
+      if(mode==='create'&&DEVICES.some(d=>d.code===code))return fail('设备编码已存在。');
+      if(mode==='create'){const rec={...draft,code,created:draft.created||now()};DEVICES.push(rec);selected.clear();showList(code);}
+      else{const i=DEVICES.findIndex(d=>d.code===editingCode);if(i>=0)DEVICES[i]={...draft,code:editingCode};selected.clear();showList(editingCode);}
+    }
+    function attachmentsPanel(){
+      const ro=mode==='detail';
+      const ops=ro?'':`<div class="sub-ops"><button class="vc-btn batch-danger" type="button" id="attBatch" ${attSel.size?'':'disabled'}>批量删除</button><button class="vc-btn vc-btn--primary" type="button" id="attAdd">新增</button></div>`;
+      const rows=(draft.attachments||[]).map((a,i)=>`<tr>
+        <td>${ro?'':`<input type="checkbox" data-att="${i}" ${attSel.has(i)?'checked':''} aria-label="选择${esc(a.name)}">`}</td>
+        <td>${i+1}</td><td>${esc(a.name)}</td><td>${esc(a.creator)}</td><td>${esc(a.remark)||'—'}</td>
+        <td>${ro?'—':`<button class="vc-table__link" type="button" data-att-del="${i}">删除</button>`}</td>
+        <td></td>
+      </tr>`).join('')||`<tr><td class="work-empty" colspan="7">暂无数据</td></tr>`;
+      return ops+`<div class="table-block"><table class="vc-table"><colgroup><col style="width:44px"><col style="width:60px"><col style="width:240px"><col style="width:120px"><col><col style="width:90px"><col></colgroup><thead><tr><th>${ro?'':'<input type="checkbox" id="attAll" aria-label="当前页全选">'}</th><th>序号</th><th>附件名称</th><th>创建人</th><th>备注</th><th>操作</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+    function bindAttachments(){
+      const add=$('attAdd');
+      if(add)add.onclick=()=>{draft.attachments=draft.attachments||[];draft.attachments.push({name:'设备说明书.pdf',creator:currentUser,remark:''});refreshAttachments()};
+      const batch=$('attBatch');
+      if(batch)batch.onclick=()=>{draft.attachments=(draft.attachments||[]).filter((_,i)=>!attSel.has(i));attSel.clear();refreshAttachments()};
+      document.querySelectorAll('[data-att]').forEach(el=>el.onchange=()=>{const i=+el.dataset.att;el.checked?attSel.add(i):attSel.delete(i);const b=$('attBatch');if(b)b.disabled=!attSel.size});
+      const all=$('attAll');
+      if(all)all.onchange=e=>{attSel=new Set();if(e.target.checked)(draft.attachments||[]).forEach((_,i)=>attSel.add(i));const p=$('tab-files');if(p)p.innerHTML=attachmentsPanel();bindAttachments()};
+      document.querySelectorAll('[data-att-del]').forEach(el=>el.onclick=()=>{draft.attachments=draft.attachments.filter((_,i)=>i!==+el.dataset.attDel);attSel.clear();refreshAttachments()});
+    }
+    function refreshAttachments(){const p=$('tab-files');if(!p)return;p.innerHTML=attachmentsPanel();bindAttachments()}
+    function historyPanel(){
+      const rows=mode==='create'?'':WORK_ORDERS.map(([no,type,time],i)=>`<tr>
+        <td>${i+1}</td>
+        <td><span class="mtext">${esc(no)}</span></td>
+        <td>${esc(draft.name)}</td>
+        <td><span class="vc-tag vc-tag--muted">${esc(type)}</span></td>
+        <td class="vc-table__mono">${esc(draft.code)}</td>
+        <td>${esc(time)}</td>
+        <td><span class="muted">查看</span></td>
+        <td></td>
+      </tr>`).join('')||'<tr><td class="work-empty" colspan="8">暂无数据</td></tr>';
+      return `<div class="table-block"><table class="vc-table"><colgroup><col style="width:54px"><col style="width:180px"><col style="width:220px"><col style="width:110px"><col style="width:150px"><col style="width:170px"><col style="width:70px"><col></colgroup><thead><tr><th>序号</th><th>工单编号</th><th>工单名称</th><th>工单类型</th><th>设备编码</th><th>创建时间</th><th>操作</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+    function bindHistory(){/* 工单暂不支持点击，仅展示履历 */}
+    function switchTab(name){
+      if(name==='history'&&mode!=='detail'){collectForm();const p=$('tab-history');if(p){p.innerHTML=historyPanel();bindHistory()}}
+      document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('vc-tabs__item--active',b.dataset.tab===name));
+      ['info','files','history'].forEach(k=>{const p=$('tab-'+k);if(p)p.hidden=k!==name});
+    }
+    function openDialog(title,body,foot){
+      $('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;$('dialogFoot').replaceChildren(...foot);
+      $('mask').hidden=false;$('dialog').hidden=false;
+    }
+    function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
+
+    (function initQueryTypes(){
+      const sel=$('q-type');
+      TYPES.forEach(([code,name])=>{const o=document.createElement('option');o.value=code;o.textContent=name;sel.append(o)});
+    })();
+    $('locSearch').oninput=()=>{locKeyword=$('locSearch').value;renderLocList()};
+    $('search').onclick=()=>{query={code:$('q-code').value.trim(),name:$('q-name').value.trim(),status:$('q-status').value,type:$('q-type').value,keyDevice:$('q-keyDevice').value,coreDevice:$('q-coreDevice').value};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{$('q-code').value='';$('q-name').value='';$('q-status').value='';$('q-type').value='';$('q-keyDevice').value='';$('q-coreDevice').value='';query={code:'',name:'',status:'',type:'',keyDevice:'',coreDevice:''};page=1;selected.clear();renderList()};
+        $('dialogClose').onclick=()=>closeDialog();
+    $('mask').onclick=()=>closeDialog();
+    document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('dialog').hidden){closeDialog();return}const p=$('ownerPanel');if(p&&!p.hidden){p.hidden=true;$('ownerBtn').setAttribute('aria-expanded','false')}});
+    document.addEventListener('click',e=>{const root=$('ownerMs');if(!root||root.contains(e.target))return;const p=$('ownerPanel');if(p&&!p.hidden){p.hidden=true;$('ownerBtn').setAttribute('aria-expanded','false')}});
+    renderLocList();renderList();
+  </script>
+</body>
+</html>

@@ -110,11 +110,10 @@
     .dialog-close{display:flex;padding:2px;border:0;background:none;color:var(--gray)}
     .dialog-close:hover{color:var(--teal)}
     .dialog-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
-    .dialog-body{padding:22px 20px;overflow:auto}
+    .dialog-body{padding:20px;overflow:auto}
     .dialog-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line-soft);flex:none}
-    .person-list{display:flex;gap:12px;flex-wrap:wrap}
-    .person-option{padding:7px 24px;border:1px solid var(--gold-l);border-radius:4px;background:var(--bg-callout);color:var(--gold);font-size:13px;cursor:pointer}
-    .person-option.selected{border-color:var(--gold-d);background:#FBE6BF;color:var(--gold-d);font-weight:600}
+    .chips{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .chip{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);color:var(--ink);font-size:13px}
     .photo-large{display:flex;justify-content:center}
     .photo-large svg{width:min(680px,100%);height:auto;border:1px solid var(--line-soft);border-radius:4px}
     .analysis-layout{display:flex;align-items:flex-start;gap:20px}
@@ -325,7 +324,7 @@
       mkRow({id:'WW261217015',status:'待接单',type:'手动生成',point:'加药间',planName:'加药间临时检测',planCode:'WP00032',submitter:'任健忠',submittedAt:'2026-12-17 11:20:00',owner:['沈华仙'],planCompletedAt:'2026-12-17 15:20:00',reason:'药剂批次更换，抽检',sampleId:'',ph:'',sv30:''})
     ];
     let query={id:'',point:'',plan:'',status:'',submitter:'',receiver:'',owner:'',type:'',start:'',end:'',code:''};
-    let page=1,size=5,draft=null,ownerSelection=new Set(),selected=new Set(),currentVisible=[];
+    let page=1,size=5,draft=null,selected=new Set(),currentVisible=[];
 
     function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
     function statusTag(status){const cls=status==='待接单'?'wait':status==='已检验'?'done':'';return `<span class="status ${cls}">${esc(status)}</span>`}
@@ -393,7 +392,7 @@
       return '<span class="muted">—</span>';
     }
     function detailGrid(){
-      return `<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      return `<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('检验单号',`<span class="mtext">${esc(draft.id)}</span>`)}
         ${field('状态',statusTag(draft.status))}
         ${field('类型',typeTag(draft.type))}
@@ -493,17 +492,10 @@
     }
     function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
     function openOwner(){
-      collect();syncDraft();
-      ownerSelection=new Set(draft.owner||[]);
-      const body=`<div class="person-list">${OWNERS.map(name=>`<button type="button" class="person-option ${ownerSelection.has(name)?'selected':''}" data-owner="${esc(name)}">${esc(name)}</button>`).join('')}</div>`;
-      openDialog('检验责任人',body,[button('取消',closeDialog),button('确定',confirmOwner,'primary')]);
-      document.querySelectorAll('[data-owner]').forEach(el=>el.onclick=()=>{
-        const name=el.dataset.owner;
-        if(ownerSelection.has(name))ownerSelection.delete(name);else ownerSelection.add(name);
-        el.classList.toggle('selected',ownerSelection.has(name));
-      });
+      const owners=draft.owner||[];
+      const body=owners.length?`<div class="chips">${owners.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:'<span class="muted">—</span>';
+      openDialog('检验责任人',body,[button('关闭',closeDialog)]);
     }
-    function confirmOwner(){draft.owner=[...ownerSelection];syncDraft();closeDialog()}
     function openPhoto(index,photoIndex){
       const total=draft.items[index].photoCount;
       openDialog(`查看照片（${photoIndex+1}/${total}）`,`<div class="photo-large">${photoLargeSvg()}</div>`,[button('关闭',closeDialog)],'wide');

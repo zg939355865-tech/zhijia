@@ -282,7 +282,7 @@
     function edit(row){
       draft=row?{...row,originalId:row.id}:{id:'',paramName:'',unit:'',order:nextOrder(),name:'',analysis:'是',overview:'否',unitLabel:'',plant:currentPlant,gatewayId:'',gatewayName:'',creator:currentUser,created:'',remark:'',originalId:null};
       stage(row?'编辑测点':'新增测点',[button('返回列表',showList),button('保存',save,'primary')]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('参数名',input('paramName',draft.paramName),{required:true})}
         ${field('单位',`<select class="control" id="f-unitLabel">${unitOptions(draft.unitLabel)}</select>`)}
         ${field('工艺单元',unitSelect(draft.unit),{required:true})}
@@ -317,7 +317,7 @@
     }
     function view(row){
       stage('测点详情',[button('返回列表',showList)]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('参数名',esc(row.paramName))}
         ${field('单位',esc(row.unitLabel||'—'))}
         ${field('工艺单元',esc(unitName(row.unit)))}

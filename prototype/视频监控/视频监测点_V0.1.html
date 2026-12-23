@@ -313,7 +313,7 @@
     function editRow(r,parentId){
       draft=r?{...r}:{id:'',parentId:parentId||'',name:'',gb:'',password:'',plant:currentPlant,creator:currentUser,created:'',remark:''};
       stage(r?'编辑视频监测点':'新增视频监测点',[button('返回列表',showList),button('保存',saveRow,'primary')]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('上级',`<select class="control" id="f-parent">${parentOptions(draft.parentId,draft.id)}</select>`)}
         ${field('监测点名称',input('f-name',draft.name),{required:true})}
         ${field('国标设备',input('f-gb',draft.gb))}
@@ -343,7 +343,7 @@
       if(!r)return;
       const parent=r.parentId?recById(r.parentId):null;
       stage('视频监测点详情',[button('返回列表',showList)]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('上级',parent?esc(parent.name):'—')}
         ${field('监测点名称',esc(r.name))}
         ${field('国标设备',r.gb?`<span class="code">${esc(r.gb)}</span>`:'—')}

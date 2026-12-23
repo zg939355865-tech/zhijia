@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>计划工单</title>
+  <!--
+    2026-12-22：依据 requirements/运行管理/计划工单.md（SW-REQ-2026-050）生成 V0.1 原型草稿。
+    菜单依据：智驾_菜单页_V0.1.html「运行管理／计划任务／计划工单」。
+    业务口径：
+    1. 计划工单是运营工单中心 12 类工单中的第 1 类；业务类型为运行计划、计划检修、清淤清通、更换/技改、停产/外委施工、临时计划性作业。
+    2. 状态：待派发、待接单、执行中、待验收、已完成、已过期、已取消。待接单超期由系统置为已过期；执行中、待验收超期显示“超期”标识。
+    3. 列表字段：工单编号、工单名称、业务类型、来源、关联对象、优先级、责任班组、责任人、计划完成时间、状态、操作。
+    4. 详情页签：基础信息、执行与验收、流转记录；执行反馈为页面视图；派发、验收、取消为弹窗。
+    5. 工单不删除，误建或不再执行统一走取消；验收人不得为责任人。
+    演示假设（待确认）：工单编号 RW+YYMMDD+三位流水；样例数据、班组、人员、设备与日期为虚构演示；
+    派发、验收、取消均设确认门；成功操作不弹居中提示，结果由页面状态表达。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .vc-search__ops{grid-column:4/5;display:flex;justify-content:flex-end;gap:8px}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .list .vc-table__id{left:0}
+    .row-ops{display:flex;align-items:center;gap:8px;justify-content:flex-start;white-space:nowrap}
+    .list .vc-table th.vc-table__ops,.list .vc-table td.vc-table__ops{position:sticky;right:0;z-index:3;min-width:210px;background:var(--panel-bg);box-shadow:-2px 0 3px #14263d12}
+    .list .vc-table th.vc-table__ops{z-index:5;background:var(--bg-soft);text-align:left}
+    .list .vc-table tbody tr:hover td.vc-table__ops{background:#f8fbfc}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:20px 0 10px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .vc-tabs{margin-bottom:20px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field>.value.wrap{flex-wrap:wrap;gap:6px}
+    .field.span2{grid-column:span 2}.field.span3{grid-column:span 3}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px}
+    textarea.vc-input{height:auto;min-height:64px;padding:6px 8px;line-height:1.6;resize:vertical}
+    .field>.value>.vc-input[readonly]{pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .required{color:var(--err)}
+    .vc-error{margin-bottom:0}
+    .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:3px;background:var(--info-bg);color:var(--teal)}
+    .chip button{padding:0;border:0;background:none;color:var(--teal);font-size:14px;line-height:1}
+    .radio-group{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+    .radio-group label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+    .vc-table-block .vc-table th.ops-col,.vc-table-block .vc-table td.ops-col{position:sticky;right:0;z-index:3;min-width:110px;background:var(--panel-bg);box-shadow:-2px 0 3px #14263d12}
+    .vc-table-block .vc-table th.ops-col{z-index:5;background:var(--bg-soft)}
+    .vc-table-block .vc-table tbody tr:hover td.ops-col{background:#f8fbfc}
+    .modal-mask{position:fixed;inset:0;background:#0f1f2e55;display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+    .modal-card{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;background:var(--panel-bg);border-radius:6px;box-shadow:0 18px 44px #14263d33;padding:20px 24px}
+    .modal-card h3{margin:0 0 14px;font-size:16px;line-height:1.5}
+    .modal-card .modal-body{color:var(--ink)}
+    .modal-card .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+    .modal-card .grid{grid-template-columns:1fr}
+    .modal-card .field.span2,.modal-card .field.span3{grid-column:auto}
+    .modal-card .modal-search{width:100%;margin-bottom:12px}
+    .modal-card .vc-table__wrap{max-height:320px;overflow:auto;border:1px solid var(--line-soft);border-radius:4px}
+    #toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:80;margin:0}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-search__item>label{text-align:left}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.range-inputs{flex-wrap:wrap}.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">计划工单</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="vc-search" id="query">
+      <div class="vc-search__item"><label for="q-keyword">工单编号或名称</label><input class="vc-input" id="q-keyword" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-bizType">业务类型</label><select class="vc-select" id="q-bizType"><option value="">请选择</option></select></div>
+      <div class="vc-search__item"><label for="q-source">来源类型</label><select class="vc-select" id="q-source"><option value="">请选择</option><option>计划生成</option><option>手动创建</option></select></div>
+      <div class="vc-search__item"><label for="q-object">关联对象</label><input class="vc-input" id="q-object" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-status">状态</label><select class="vc-select" id="q-status"><option value="">请选择</option></select></div>
+      <div class="vc-search__item"><label for="q-owner">责任人</label><select class="vc-select" id="q-owner"><option value="">请选择</option></select></div>
+      <div class="vc-search__item range"><label>计划完成时间</label><span class="range-inputs"><input class="vc-input" type="date" id="q-start" aria-label="计划完成时间起"><span>至</span><input class="vc-input" type="date" id="q-end" aria-label="计划完成时间止"></span></div>
+      <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" style="--table-min:1660px">
+          <colgroup>
+            <col style="width:160px"><col style="width:210px"><col style="width:115px"><col style="width:100px"><col style="width:190px"><col style="width:85px"><col style="width:130px"><col style="width:110px"><col style="width:165px"><col style="width:150px"><col style="width:210px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="vc-table__id">工单编号</th>
+              <th>工单名称</th>
+              <th>业务类型</th>
+              <th>来源</th>
+              <th>关联对象</th>
+              <th>优先级</th>
+              <th>责任班组</th>
+              <th>责任人</th>
+              <th>计划完成时间</th>
+              <th>状态</th>
+              <th class="vc-table__ops">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div id="modal" hidden></div>
+  <div class="vc-toast" id="toast" role="alert" hidden></div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT='德清水厂';
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    const pad=n=>String(n).padStart(2,'0');
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    function today(){return now().slice(0,10)}
+    function toInput(s){return s?s.replace(' ','T').slice(0,16):''}
+    function fromInput(s){return s?s.replace('T',' '):''}
+
+    const BIZ_TYPES=['运行计划','计划检修','清淤清通','更换/技改','停产/外委施工','临时计划性作业'];
+    const MANUAL_TYPES=['计划检修','清淤清通','更换/技改','停产/外委施工','临时计划性作业'];
+    const STATUSES=['待派发','待接单','执行中','待验收','已完成','已过期','已取消'];
+    const PRIORITIES=['低','中','高','紧急'];
+    const TEAMS=['运行一班','运行二班','运行三班','污泥班','设备班','工艺班'];
+    const USERS=['德清威德','周琦','陈国忠','李敏','王强','张贵'];
+    const TEAM_USERS={
+      '运行一班':['德清威德','周琦','张贵'],'运行二班':['德清威德','王强'],'运行三班':['德清威德','周琦'],
+      '污泥班':['德清威德','陈国忠'],'设备班':['德清威德','陈国忠','王强'],'工艺班':['德清威德','李敏']
+    };
+    const UNITS=['生化池','初沉池','提升泵房','鼓风机房','加药间','二沉池','滤池','脱水机房','沉砂池','污泥泵房','进水泵房','全厂','在线仪表','配电室'];
+    const LOCS=['一期曝气池','二期曝气池','一期初沉池','二期初沉池','提升泵房','鼓风机房','磁混凝加药间','一期二沉池','二期二沉池','深度处理','脱泥车间','沉砂池','污泥泵房','进水泵房','消毒渠','全厂'];
+    const DEVICES=[
+      {code:'W01-BIO2221',name:'鼓风机01',loc:'一期曝气池',unit:'鼓风机房'},
+      {code:'W01-BIO2222',name:'鼓风机02',loc:'一期曝气池',unit:'鼓风机房'},
+      {code:'W01-BIO2429',name:'提升泵01',loc:'提升泵房',unit:'提升泵房'},
+      {code:'W01-BIO2428',name:'提升泵02',loc:'提升泵房',unit:'提升泵房'},
+      {code:'W01-BIO2210',name:'叠螺机01',loc:'脱泥车间',unit:'脱水机房'},
+      {code:'W01-BIO2201',name:'刮泥机01',loc:'一期二沉池',unit:'二沉池'},
+      {code:'W01-BIO2419',name:'污泥回流泵01',loc:'一期二沉池',unit:'二沉池'},
+      {code:'W01-BIO2411',name:'加药泵01',loc:'磁混凝加药间',unit:'加药间'},
+      {code:'W01-BIO2433',name:'粗格栅01',loc:'提升泵房',unit:'提升泵房'},
+      {code:'W01-BIO2434',name:'细格栅01',loc:'提升泵房',unit:'提升泵房'},
+      {code:'W01-BIO2440',name:'砂水分离器01',loc:'沉砂池',unit:'沉砂池'},
+      {code:'W01-BIO2450',name:'滤池01',loc:'深度处理',unit:'滤池'},
+      {code:'W01-BIO2460',name:'紫外消毒设备01',loc:'消毒渠',unit:'消毒间'},
+      {code:'W01-BIO2470',name:'PAM制备装置',loc:'磁混凝加药间',unit:'加药间'},
+      {code:'W01-BIO2480',name:'污泥泵01',loc:'污泥泵房',unit:'污泥泵房'},
+      {code:'W01-BIO2490',name:'进水提升泵01',loc:'进水泵房',unit:'进水泵房'}
+    ];
+    const DOWNTIME=[
+      {code:'TJ20261224001',name:'鼓风机01计划检修',device:'W01-BIO2221',start:'2026-12-24 08:00',end:'2026-12-24 18:00'},
+      {code:'TJ20261223002',name:'提升泵01计划保养',device:'W01-BIO2429',start:'2026-12-23 09:00',end:'2026-12-23 13:00'},
+      {code:'TJ20261225003',name:'生化池曝气系统停水检修',device:'W01-BIO2221',start:'2026-12-25 08:00',end:'2026-12-25 18:00'}
+    ];
+    const deviceOf=code=>DEVICES.find(d=>d.code===code);
+    const flow=(time,action,user,note='')=>({time,action,user,note});
+    function mkOrder(o){return {code:'',name:'',category:'计划工单',bizType:'计划检修',source:'手动创建',planCode:'',planName:'',unit:'',devices:[],loc:'',downtimeCode:'',content:'',priority:'中',team:'',owner:'',planStart:'',planEnd:'',actualStart:'',actualEnd:'',status:'待派发',executor:'',execNote:'',checkResult:'',exception:'',measure:'',hours:'',attachments:[],verifier:'',verifyResult:'',verifyNote:'',verifyTime:'',cancelReason:'',cancelNote:'',creator:'张贵',created:'2026-12-18 09:00:00',flow:[],...o}}
+
+    let ORDERS=[
+      mkOrder({code:'RW261222001',name:'鼓风机年度检修',bizType:'计划检修',unit:'鼓风机房',devices:['W01-BIO2221','W01-BIO2222'],loc:'一期曝气池',downtimeCode:'TJ20261224001',content:'解体检查轴承、叶轮与联轴器，更换润滑油及磨损件，完成后试运行并记录振动、温度。',priority:'高',team:'设备班',owner:'',planStart:'2026-12-24 08:00',planEnd:'2026-12-24 18:00',creator:'陈国忠',created:'2026-12-20 09:10:00',flow:[flow('2026-12-20 09:10:00','创建','陈国忠','手动创建')]}),
+      mkOrder({code:'RW261222002',name:'初沉池清淤',bizType:'清淤清通',unit:'初沉池',devices:[],loc:'一期初沉池',content:'排空池体、清理池底淤泥，检查刮泥机轨道，作业前办理有限空间许可。',priority:'高',team:'设备班',owner:'德清威德',planStart:'2026-12-23 08:00',planEnd:'2026-12-25 18:00',creator:'陈国忠',created:'2026-12-20 09:40:00',flow:[flow('2026-12-20 09:40:00','创建','陈国忠','手动创建'),flow('2026-12-20 10:05:00','派发','陈国忠','已通知设备班')]}),
+      mkOrder({code:'RW261222003',name:'进水管清通',bizType:'清淤清通',unit:'进水泵房',devices:['W01-BIO2490'],loc:'进水泵房',content:'封堵进水管、抽水后清通管壁附着物，恢复前检查阀门与法兰。',priority:'中',team:'设备班',owner:'德清威德',planStart:'2026-12-22 08:00',planEnd:'2026-12-21 18:00',actualStart:'2026-12-22 08:15:00',status:'执行中',creator:'王强',created:'2026-12-20 10:20:00',flow:[flow('2026-12-20 10:20:00','创建','王强','手动创建'),flow('2026-12-20 13:10:00','派发','王强','设备班执行'),flow('2026-12-22 08:15:00','接单','德清威德','已到现场')]}),
+      mkOrder({code:'RW261222004',name:'滤池滤料更换',bizType:'更换/技改',unit:'滤池',devices:['W01-BIO2450'],loc:'深度处理',content:'更换滤池上层滤料，检查承托层与配水系统，冲洗后检测出水浊度。',priority:'高',team:'设备班',owner:'周琦',planStart:'2026-12-20 08:00',planEnd:'2026-12-21 18:00',actualStart:'2026-12-20 08:10:00',actualEnd:'2026-12-21 17:20:00',status:'待验收',executor:'周琦',execNote:'完成滤料更换与冲洗，承托层无移位，出水浊度检测正常。',checkResult:'滤池冲洗后出水浊度 0.8 NTU，符合运行要求。',hours:'16',attachments:['滤料更换现场.jpg'],creator:'陈国忠',created:'2026-12-19 15:00:00',flow:[flow('2026-12-19 15:00:00','创建','陈国忠','手动创建'),flow('2026-12-19 15:20:00','派发','陈国忠','设备班执行'),flow('2026-12-20 08:10:00','接单','周琦','已到现场'),flow('2026-12-21 17:20:00','执行反馈','周琦','提交验收')]}),
+      mkOrder({code:'RW261222005',name:'停产检修',bizType:'停产/外委施工',unit:'全厂',devices:[],loc:'全厂',content:'全厂停产，检修提升泵、鼓风机及配电设备，完成管线接驳与试运行。',priority:'紧急',team:'设备班',owner:'陈国忠',planStart:'2026-12-18 08:00',planEnd:'2026-12-19 18:00',actualStart:'2026-12-18 08:05:00',actualEnd:'2026-12-19 17:40:00',status:'已完成',executor:'陈国忠',execNote:'完成全厂停产检修与管线接驳，设备试运行正常。',checkResult:'提升泵、鼓风机、配电设备试运行正常。',hours:'20',attachments:['停产检修记录.pdf'],verifier:'李敏',verifyResult:'通过',verifyNote:'检修记录完整，试运行正常。',verifyTime:'2026-12-19 18:30:00',creator:'陈国忠',created:'2026-12-15 09:00:00',flow:[flow('2026-12-15 09:00:00','创建','陈国忠','手动创建'),flow('2026-12-15 09:30:00','派发','陈国忠','设备班执行'),flow('2026-12-18 08:05:00','接单','陈国忠','已到现场'),flow('2026-12-19 17:40:00','执行反馈','陈国忠','提交验收'),flow('2026-12-19 18:30:00','验收通过','李敏','检修记录完整')]}),
+      mkOrder({code:'RW261222006',name:'在线仪表厂家维保',bizType:'停产/外委施工',unit:'在线仪表',devices:[],loc:'全厂',content:'厂家对在线 DO、COD、氨氮仪表进行年度维保与比对，提交维保报告。',priority:'中',team:'设备班',owner:'王强',planStart:'2026-12-20 09:00',planEnd:'2026-12-20 17:00',status:'已过期',creator:'王强',created:'2026-12-17 14:00:00',flow:[flow('2026-12-17 14:00:00','创建','王强','手动创建'),flow('2026-12-17 14:20:00','派发','王强','厂家外委'),flow('2026-12-20 17:05:00','系统置为已过期','系统','超过计划完成时间')]}),
+      mkOrder({code:'RW261222007',name:'临时格栅清理',bizType:'临时计划性作业',unit:'提升泵房',devices:['W01-BIO2433'],loc:'提升泵房',content:'清理粗格栅栅条缠绕物，检查链条张紧度。',priority:'低',team:'运行一班',owner:'周琦',planStart:'2026-12-21 10:00',planEnd:'2026-12-21 12:00',status:'已取消',cancelReason:'计划变更',cancelNote:'已并入当日巡检处理。',creator:'周琦',created:'2026-12-21 08:30:00',flow:[flow('2026-12-21 08:30:00','创建','周琦','手动创建'),flow('2026-12-21 08:35:00','派发','周琦','运行一班执行'),flow('2026-12-21 09:10:00','取消','周琦','已并入当日巡检处理')]}),
+      mkOrder({code:'RW261222008',name:'曝气头更换',bizType:'更换/技改',unit:'生化池',devices:['W01-BIO2221'],loc:'一期曝气池',downtimeCode:'TJ20261225003',content:'更换一期曝气池损坏曝气头，停水后作业，完成后进行曝气均匀性检查。',priority:'高',team:'设备班',owner:'',planStart:'2026-12-25 08:00',planEnd:'2026-12-26 18:00',creator:'陈国忠',created:'2026-12-21 10:15:00',flow:[flow('2026-12-21 10:15:00','创建','陈国忠','手动创建')]}),
+      mkOrder({code:'RW261222009',name:'配电室预防性试验',bizType:'计划检修',unit:'配电室',devices:[],loc:'全厂',content:'按年度计划完成高低压柜绝缘测试、继电保护校验，出具试验报告。',priority:'高',team:'设备班',owner:'王强',planStart:'2026-12-23 08:00',planEnd:'2026-12-23 18:00',creator:'王强',created:'2026-12-21 11:00:00',flow:[flow('2026-12-21 11:00:00','创建','王强','手动创建'),flow('2026-12-21 11:10:00','派发','王强','设备班执行')]}),
+      mkOrder({code:'RW261222010',name:'脱水机大修',bizType:'计划检修',unit:'脱水机房',devices:['W01-BIO2210'],loc:'脱泥车间',content:'解体脱水机，更换螺旋轴、滤布与轴承，完成空载及负载试运行。',priority:'高',team:'设备班',owner:'德清威德',planStart:'2026-12-21 08:00',planEnd:'2026-12-23 18:00',actualStart:'2026-12-21 08:20:00',status:'执行中',creator:'陈国忠',created:'2026-12-19 16:00:00',flow:[flow('2026-12-19 16:00:00','创建','陈国忠','手动创建'),flow('2026-12-19 16:20:00','派发','陈国忠','设备班执行'),flow('2026-12-21 08:20:00','接单','德清威德','已到现场')]}),
+      mkOrder({code:'RW261222011',name:'二沉池刮泥机检修',bizType:'计划检修',unit:'二沉池',devices:['W01-BIO2201'],loc:'一期二沉池',content:'检修刮泥机驱动装置、刮板与轨道，调整刮板间隙并试运行。',priority:'中',team:'设备班',owner:'周琦',planStart:'2026-12-19 08:00',planEnd:'2026-12-20 18:00',actualStart:'2026-12-19 08:05:00',actualEnd:'2026-12-20 16:30:00',status:'待验收',executor:'周琦',execNote:'完成驱动装置与刮板检修，轨道清理，试运行正常。',checkResult:'空载、负载试运行均正常，刮板间隙符合要求。',hours:'12',creator:'陈国忠',created:'2026-12-18 14:00:00',flow:[flow('2026-12-18 14:00:00','创建','陈国忠','手动创建'),flow('2026-12-18 14:10:00','派发','陈国忠','设备班执行'),flow('2026-12-19 08:05:00','接单','周琦','已到现场'),flow('2026-12-20 16:30:00','执行反馈','周琦','提交验收')]}),
+      mkOrder({code:'RW261222012',name:'滤池反冲洗（第51周期）',bizType:'运行计划',source:'计划生成',planCode:'RP26122206',planName:'滤池反冲洗',unit:'滤池',devices:['W01-BIO2450'],loc:'深度处理',content:'按计划完成滤池反冲洗，记录反冲洗时间与水头损失。',priority:'中',team:'运行三班',owner:'周琦',planStart:'2026-12-22 08:00',planEnd:'2026-12-22 08:30',actualStart:'2026-12-22 08:05:00',actualEnd:'2026-12-22 08:28:00',status:'已完成',executor:'周琦',execNote:'完成滤池反冲洗，反冲洗时间 22 分钟，水头损失恢复正常。',checkResult:'反冲洗后水头损失 0.35 m，正常。',hours:'0.5',verifier:'李敏',verifyResult:'通过',verifyNote:'记录完整。',verifyTime:'2026-12-22 09:00:00',creator:'系统',created:'2026-12-22 08:00:04',flow:[flow('2026-12-22 08:00:04','系统生成','系统','由计划任务 RP26122206 生成'),flow('2026-12-22 08:05:00','接单','周琦','已到现场'),flow('2026-12-22 08:28:00','执行反馈','周琦','提交验收'),flow('2026-12-22 09:00:00','验收通过','李敏','记录完整')]})
+    ];
+
+    let query={keyword:'',bizType:'',source:'',object:'',status:'',owner:'',start:'',end:''};
+    let page=1,size=5,mode='list',editingCode='',draft=null,activeTab='info';
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function toast(msg){const el=$('toast');el.textContent=msg;el.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>el.hidden=true,3500)}
+    function statusTag(s){return `<span class="vc-tag ${s==='已完成'?'vc-tag--ok':s==='已过期'?'vc-tag--err':s==='已取消'?'vc-tag--muted':s==='待验收'||s==='待派发'?'vc-tag--warn':'vc-tag--info'}">${esc(s)}</span>`}
+    function sourceTag(v){return `<span class="vc-tag ${v==='计划生成'?'vc-tag--info':'vc-tag--muted'}">${esc(v)}</span>`}
+    function priorityTag(v){return `<span class="vc-tag ${v==='紧急'?'vc-tag--err':v==='高'?'vc-tag--warn':v==='中'?'vc-tag--info':'vc-tag--muted'}">${esc(v)}</span>`}
+    function isOverdue(o){return ['执行中','待验收'].includes(o.status)&&o.planEnd&&now()>o.planEnd}
+    function statusCell(o){return statusTag(o.status)+(isOverdue(o)?' <span class="vc-tag vc-tag--err">超期</span>':'')}
+    function objectLabel(o){const parts=[];if(o.unit)parts.push(o.unit);(o.devices||[]).forEach(c=>parts.push(deviceOf(c)?.name||c));if(!parts.length&&o.loc)parts.push(o.loc);const first=parts[0]||'—';return parts.length>1?`${first} 等${parts.length}项`:first}
+    function deviceNames(o){return (o.devices||[]).map(c=>deviceOf(c)?.name||c).join('、')||'—'}
+    function planLabel(o){return o.planCode?`${o.planCode} ${o.planName||''}`.trim():'—'}
+    function downtimeLabel(o){const d=DOWNTIME.find(x=>x.code===o.downtimeCode);return d?`${d.code} ${d.name}`:'—'}
+
+    function filtered(){
+      const kw=query.keyword.toLowerCase();
+      return ORDERS.filter(o=>
+        (!kw||o.code.toLowerCase().includes(kw)||o.name.includes(query.keyword))&&
+        (!query.bizType||o.bizType===query.bizType)&&
+        (!query.source||o.source===query.source)&&
+        (!query.object||objectLabel(o).includes(query.object)||(o.unit||'').includes(query.object)||deviceNames(o).includes(query.object))&&
+        (!query.status||o.status===query.status)&&
+        (!query.owner||o.owner===query.owner)&&
+        (!query.start||(o.planEnd||'').slice(0,10)>=query.start)&&
+        (!query.end||(o.planEnd||'').slice(0,10)<=query.end)
+      ).sort((a,b)=>(b.planEnd||'').localeCompare(a.planEnd||'')||b.created.localeCompare(a.created)||b.code.localeCompare(a.code));
+    }
+
+    function showList(targetCode){
+      mode='list';draft=null;activeTab='info';
+      if(typeof targetCode==='string'&&targetCode){const idx=filtered().findIndex(o=>o.code===targetCode);if(idx>=0)page=Math.floor(idx/size)+1}
+      $('title').textContent='计划工单';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([button('导出',exportCsv),button('新增',openCreate,'vc-btn--primary')]);
+      $('tbody').innerHTML=visible.map(o=>`<tr>
+        <td class="vc-table__id"><button class="vc-table__link" type="button" data-view="${esc(o.code)}">${esc(o.code)}</button></td>
+        <td>${esc(o.name)}</td>
+        <td>${esc(o.bizType)}</td>
+        <td>${sourceTag(o.source)}</td>
+        <td>${esc(objectLabel(o))}</td>
+        <td>${priorityTag(o.priority)}</td>
+        <td>${esc(o.team)||'—'}</td>
+        <td>${esc(o.owner)||'—'}</td>
+        <td class="vc-table__mono">${esc(o.planEnd)||'—'}</td>
+        <td>${statusCell(o)}</td>
+        <td class="vc-table__ops"><span class="row-ops">${rowActions(o)}</span></td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="11">暂无数据</td></tr>';
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
+      document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>{const o=ORDERS.find(x=>x.code===el.dataset.code);if(o)act(o,el.dataset.act,true)});
+      $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${page===pages?'disabled':''}>下一页</button></div>`;
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+      $('prevPage').onclick=()=>{page--;renderList()};
+      $('nextPage').onclick=()=>{page++;renderList()};
+    }
+
+    function actionDefs(o){
+      const a=[];
+      if(o.status==='待派发'){if(o.source==='手动创建')a.push({label:'修改',kind:'edit'});a.push({label:'派发',kind:'dispatch',primary:true});a.push({label:'取消',kind:'cancel'})}
+      if(o.status==='待接单'){if(o.owner===currentUser)a.push({label:'接单',kind:'accept',primary:true});a.push({label:'改派',kind:'reassign'});a.push({label:'取消',kind:'cancel'})}
+      if(o.status==='执行中'&&o.owner===currentUser)a.push({label:'执行反馈',kind:'execute',primary:true});
+      if(o.status==='待验收'&&o.owner!==currentUser)a.push({label:'验收',kind:'verify',primary:true});
+      if(o.status==='已过期'){a.push({label:'重新派发',kind:'redispatch',primary:true});a.push({label:'取消',kind:'cancel'})}
+      return a;
+    }
+    function rowActions(o){return actionDefs(o).map(d=>`<button class="vc-table__link" type="button" data-act="${d.kind}" data-code="${esc(o.code)}">${d.label}</button>`).join('')||'<span class="vc-muted">—</span>'}
+
+    function field(label,content,o={}){return `<div class="field${o.span2?' span2':''}${o.span3?' span3':''}"${o.only?` data-only="${o.only}"`:''}><label>${o.req?'<span class="required">*</span>':''}${label}</label><div class="value${o.wrap?' wrap':''}">${content}</div></div>`}
+    const txt=v=>`<span class="mtext">${esc(v)||'—'}</span>`;
+    const roInput=(id,val,ph='')=>`<input class="vc-input" id="${id}" value="${esc(val)}" ${!val&&ph?`placeholder="${ph}"`:''} readonly tabindex="-1">`;
+    const inputHtml=(id,val,extra='')=>`<input class="vc-input" id="${id}" value="${esc(val)}" ${extra}>`;
+    const textareaHtml=(id,val,extra='')=>`<textarea class="vc-input" id="${id}" ${extra}>${esc(val)}</textarea>`;
+    function selectHtml(id,items,value,placeholder='请选择'){return `<select class="vc-select" id="${id}"><option value="">${placeholder}</option>${items.map(it=>{const [v,t]=Array.isArray(it)?it:[it,it];return `<option value="${esc(v)}" ${v===value?'selected':''}>${esc(t)}</option>`}).join('')}</select>`}
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions);$('form').scrollTop=0}
+    function fail(message,id){const err=$('error');if(err){err.textContent=message;err.scrollIntoView({block:'center'})}const el=id?$(id):null;if(el&&el.focus)try{el.focus()}catch(e){}}
+    function nextOrderCode(){const d=new Date(),ymd=`${String(d.getFullYear()).slice(2)}${pad(d.getMonth()+1)}${pad(d.getDate())}`;const max=ORDERS.reduce((m,o)=>o.code.startsWith('RW'+ymd)?Math.max(m,+(o.code.slice(-3))||0):m,0);return `RW${ymd}${String(max+1).padStart(3,'0')}`}
+
+    function openCreate(){
+      mode='create';editingCode='';activeTab='info';
+      draft=mkOrder({source:'手动创建',bizType:'计划检修',creator:currentUser,created:'',status:'待派发',planStart:now(),planEnd:''});
+      stage('新增计划工单',[button('返回列表',()=>showList()),button('保存',saveOrder,'vc-btn--primary')]);
+      renderOrderForm();
+    }
+    function openEdit(code){
+      const o=ORDERS.find(x=>x.code===code);if(!o)return;
+      if(o.status!=='待派发'||o.source!=='手动创建'){toast('仅手动创建且待派发的工单可编辑。');return}
+      mode='edit';editingCode=code;activeTab='info';draft=structuredClone(o);
+      stage('编辑计划工单',[button('返回列表',()=>showList()),button('保存',saveOrder,'vc-btn--primary')]);
+      renderOrderForm();
+    }
+
+    function renderOrderForm(){
+      $('form').innerHTML=`<div class="vc-section-head"><h2>基础信息</h2></div>
+      <div class="grid">
+        ${field('工单编号',roInput('f-code',draft.code,draft.code?'':'保存后自动生成'))}
+        ${field('工单名称',inputHtml('f-name',draft.name,'maxlength="60" placeholder="请输入"'),{req:true})}
+        ${field('工单分类',roInput('f-category','计划工单'))}
+        ${field('业务类型',selectHtml('f-bizType',MANUAL_TYPES,draft.bizType),{req:true})}
+        ${field('来源类型',roInput('f-source','手动创建'))}
+        ${field('状态',statusTag('待派发'))}
+        ${field('优先级',selectHtml('f-priority',PRIORITIES,draft.priority),{req:true})}
+        ${field('创建人',roInput('f-creator',draft.creator||currentUser))}
+        ${field('创建时间',roInput('f-created',draft.created))}
+        ${field('备注',inputHtml('f-remark',draft.remark,'maxlength="200" placeholder="请输入"'),{span3:true})}
+      </div>
+      <div class="vc-section-head"><h2>关联对象</h2></div>
+      <div class="grid">
+        ${field('工艺单元',selectHtml('f-unit',UNITS,draft.unit,'请选择'))}
+        ${field('关联设备',`<div class="chips" id="deviceChips"></div><button class="vc-btn vc-btn--sm" id="pickDevices" type="button">选择设备</button>`,{span2:true,wrap:true})}
+        ${field('位置',selectHtml('f-loc',LOCS,draft.loc,'请选择'))}
+        ${field('关联停机记录',selectHtml('f-downtime',DOWNTIME.map(d=>[d.code,`${d.code} ${d.name}`]),draft.downtimeCode,'请选择'),{only:'downtime',span2:true})}
+      </div>
+      <div class="vc-section-head"><h2>任务要求</h2></div>
+      <div class="grid">
+        ${field('任务内容',textareaHtml('f-content',draft.content,'maxlength="1000" rows="4" placeholder="请输入任务范围、标准与安全要求"'),{span3:true,req:true})}
+        ${field('计划开始时间',`<input class="vc-input" type="datetime-local" id="f-planStart" value="${esc(toInput(draft.planStart))}">`,{req:true})}
+        ${field('计划完成时间',`<input class="vc-input" type="datetime-local" id="f-planEnd" value="${esc(toInput(draft.planEnd))}">`,{req:true})}
+        ${field('责任班组',selectHtml('f-team',TEAMS,draft.team,'请选择'))}
+        ${field('责任人',selectHtml('f-owner',USERS,draft.owner,'请选择'))}
+      </div>
+      <p class="vc-error" id="error" role="alert"></p>`;
+      renderDeviceChips();
+      $('pickDevices').onclick=openDevicePicker;
+      $('f-bizType').onchange=()=>toggleOrderFields();
+      toggleOrderFields();
+    }
+    function toggleOrderFields(){
+      const bt=$('f-bizType')?.value||draft.bizType;
+      document.querySelectorAll('#form [data-only="downtime"]').forEach(el=>el.hidden=!['计划检修','停产/外委施工'].includes(bt));
+    }
+    function renderDeviceChips(){
+      const box=$('deviceChips');if(!box)return;
+      box.innerHTML=(draft.devices||[]).length?draft.devices.map(c=>`<span class="chip">${esc(deviceOf(c)?.name||c)}<button type="button" data-rm-device="${esc(c)}" aria-label="移除${esc(deviceOf(c)?.name||c)}">×</button></span>`).join(''):'<span class="vc-muted">未选择</span>';
+      box.querySelectorAll('[data-rm-device]').forEach(b=>b.onclick=()=>{draft.devices=draft.devices.filter(c=>c!==b.dataset.rmDevice);renderDeviceChips()});
+    }
+
+    function openModal(title,body,footer){
+      $('modal').hidden=false;
+      $('modal').innerHTML=`<div class="modal-mask"><section class="modal-card"><h3>${esc(title)}</h3><div class="modal-body">${body}</div><div class="modal-actions">${footer||'<button class="vc-btn" id="m-close" type="button">关闭</button>'}</div></section></div>`;
+      const mask=$('modal').querySelector('.modal-mask');
+      mask.onclick=e=>{if(e.target===mask)closeModal()};
+      $('m-close')?.addEventListener('click',closeModal);
+    }
+    function closeModal(){$('modal').hidden=true;$('modal').innerHTML=''}
+
+    function openDevicePicker(){
+      const selected=new Set(draft.devices||[]);
+      const rows=DEVICES.map(d=>`<tr data-dev-row="${esc(d.code)}" data-text="${esc((d.code+' '+d.name+' '+d.loc).toLowerCase())}"><td class="vc-table__check"><input type="checkbox" data-dev="${esc(d.code)}" ${selected.has(d.code)?'checked':''} aria-label="选择${esc(d.name)}"></td><td class="vc-table__mono">${esc(d.code)}</td><td>${esc(d.name)}</td><td>${esc(d.loc)}</td><td>${esc(d.unit)}</td></tr>`).join('');
+      openModal('选择设备',`<input class="vc-input modal-search" id="m-device-q" placeholder="按设备编码或名称查询"><div class="vc-table__wrap"><table class="vc-table"><colgroup><col style="width:44px"><col style="width:140px"><col style="width:130px"><col style="width:140px"><col style="width:120px"></colgroup><thead><tr><th class="vc-table__check"></th><th>设备编码</th><th>设备名称</th><th>位置</th><th>所属工艺单元</th></tr></thead><tbody>${rows}</tbody></table></div>`,`<button class="vc-btn" id="m-cancel" type="button">取消</button><button class="vc-btn vc-btn--primary" id="m-ok" type="button">确定</button>`);
+      $('m-device-q').oninput=e=>{const kw=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-dev-row]').forEach(tr=>tr.hidden=!!kw&&!tr.dataset.text.includes(kw))};
+      document.querySelectorAll('[data-dev]').forEach(cb=>cb.onchange=()=>{cb.checked?selected.add(cb.dataset.dev):selected.delete(cb.dataset.dev)});
+      $('m-cancel').onclick=closeModal;
+      $('m-ok').onclick=()=>{draft.devices=[...selected];closeModal();renderDeviceChips()};
+    }
+
+    function collectOrder(){
+      draft.name=$('f-name').value.trim();draft.bizType=$('f-bizType').value;draft.priority=$('f-priority').value;
+      draft.unit=$('f-unit').value;draft.loc=$('f-loc').value;draft.downtimeCode=['计划检修','停产/外委施工'].includes(draft.bizType)?($('f-downtime')?.value||''):'';
+      draft.content=$('f-content').value.trim();
+      draft.planStart=fromInput($('f-planStart').value);draft.planEnd=fromInput($('f-planEnd').value);
+      draft.team=$('f-team').value;draft.owner=$('f-owner').value;draft.remark=$('f-remark').value.trim();
+    }
+    function validateOrder(o){
+      if(!o.name)return {msg:'请输入工单名称。',id:'f-name'};
+      if(!o.bizType)return {msg:'请选择业务类型。',id:'f-bizType'};
+      if(o.source==='手动创建'&&o.bizType==='运行计划')return {msg:'运行计划工单由计划任务生成。',id:'f-bizType'};
+      if(!o.unit&&!(o.devices||[]).length&&!o.loc)return {msg:'请至少选择一项关联对象。',id:'f-unit'};
+      if(!o.content)return {msg:'请填写任务内容。',id:'f-content'};
+      if(!o.planStart)return {msg:'请选择计划开始时间。',id:'f-planStart'};
+      if(!o.planEnd)return {msg:'请选择计划完成时间。',id:'f-planEnd'};
+      if(o.planEnd<=o.planStart)return {msg:'计划完成时间须晚于计划开始时间。',id:'f-planEnd'};
+      return null;
+    }
+    function saveOrder(){
+      collectOrder();
+      const err=validateOrder(draft);if(err)return fail(err.msg,err.id);
+      if(mode==='create'){
+        const rec=structuredClone(draft);rec.code=nextOrderCode();rec.status='待派发';rec.creator=currentUser;rec.created=now();rec.flow=[flow(now(),'创建',currentUser,'手动创建')];
+        ORDERS.unshift(rec);showList(rec.code);
+      }else{
+        const i=ORDERS.findIndex(o=>o.code===editingCode);if(i<0)return;
+        ORDERS[i]=structuredClone(draft);showList(editingCode);
+      }
+    }
+    function persist(o,fromList){
+      const i=ORDERS.findIndex(x=>x.code===o.code);if(i>=0)ORDERS[i]=structuredClone(o);
+      draft=structuredClone(o);
+      if(fromList){mode='list';showList(o.code)}else{mode='detail';renderDetail()}
+    }
+
+    function openDetail(code){
+      const o=ORDERS.find(x=>x.code===code);if(!o)return;
+      mode='detail';editingCode=code;draft=structuredClone(o);activeTab='info';renderDetail();
+    }
+    function detailActions(o){
+      const a=[button('返回列表',()=>showList())];
+      actionDefs(o).forEach(d=>a.push(button(d.label,()=>act(o,d.kind,false),d.primary?'vc-btn--primary':'')));
+      return a;
+    }
+    function act(o,kind,fromList){
+      if(kind==='edit')return openEdit(o.code);
+      if(kind==='dispatch'||kind==='reassign'||kind==='redispatch')return openDispatch(o,kind,fromList);
+      if(kind==='accept')return acceptOrder(o,fromList);
+      if(kind==='execute')return openExecute(o);
+      if(kind==='verify')return openVerify(o,fromList);
+      if(kind==='cancel')return openCancel(o,fromList);
+    }
+    function acceptOrder(o,fromList){
+      if(o.status!=='待接单'||o.owner!==currentUser){toast('仅工单责任人可接单。');return}
+      o.status='执行中';o.actualStart=now();o.executor=currentUser;o.flow.push(flow(now(),'接单',currentUser,'已到现场'));
+      persist(o,fromList);
+    }
+
+    function ownerOptions(team,value){const list=TEAM_USERS[team]||USERS;return list.map(u=>`<option ${u===value?'selected':''}>${esc(u)}</option>`).join('')}
+    function openDispatch(o,kind,fromList){
+      const title=kind==='改派'?'改派工单':kind==='重新派发'?'重新派发工单':'派发工单';
+      const team=o.team||TEAMS[0],owner=o.owner||(TEAM_USERS[team]||USERS)[0];
+      openModal(title,`<div class="grid">
+        ${field('责任班组',selectHtml('m-team',TEAMS,team),{req:true})}
+        ${field('责任人',`<select class="vc-select" id="m-owner">${ownerOptions(team,owner)}</select>`,{req:true})}
+        ${field('计划完成时间',`<input class="vc-input" type="datetime-local" id="m-planEnd" value="${esc(toInput(o.planEnd))}">`,{req:true})}
+        ${field('派发说明',inputHtml('m-note','','maxlength="200" placeholder="请输入"'),{span3:true})}
+      </div><p class="vc-error" id="m-error" role="alert"></p>`,`<button class="vc-btn" id="m-cancel" type="button">取消</button><button class="vc-btn vc-btn--primary" id="m-ok" type="button">确定</button>`);
+      $('m-team').onchange=e=>{$('m-owner').innerHTML=ownerOptions(e.target.value,$('m-owner').value)};
+      $('m-cancel').onclick=closeModal;
+      $('m-ok').onclick=()=>{
+        const teamV=$('m-team').value,ownerV=$('m-owner').value,planEnd=fromInput($('m-planEnd').value);
+        if(!teamV||!ownerV||!planEnd){$('m-error').textContent='请完善责任班组、责任人与计划完成时间。';return}
+        if(planEnd<=now()){$('m-error').textContent='计划完成时间须晚于当前时间。';return}
+        o.team=teamV;o.owner=ownerV;o.planEnd=planEnd;o.status='待接单';
+        o.flow.push(flow(now(),kind==='dispatch'?'派发':kind==='reassign'?'改派':'重新派发',currentUser,$('m-note').value.trim()));
+        closeModal();persist(o,fromList);
+      };
+    }
+    function openVerify(o,fromList){
+      if(o.owner===currentUser){toast('验收人不能为工单责任人。');return}
+      openModal('验收工单',`<div class="grid">
+        ${field('验收结论',`<div class="radio-group"><label><input type="radio" name="m-verify" value="通过" checked>通过</label><label><input type="radio" name="m-verify" value="退回">退回</label></div>`,{req:true,span3:true})}
+        ${field('验收意见',textareaHtml('m-verifyNote','','maxlength="500" rows="4" placeholder="退回时必填"'),{span3:true})}
+        ${field('验收人',txt(currentUser),{span3:true})}
+      </div><p class="vc-error" id="m-error" role="alert"></p>`,`<button class="vc-btn" id="m-cancel" type="button">取消</button><button class="vc-btn vc-btn--primary" id="m-ok" type="button">确定</button>`);
+      $('m-cancel').onclick=closeModal;
+      $('m-ok').onclick=()=>{
+        const result=document.querySelector('input[name="m-verify"]:checked').value,note=$('m-verifyNote').value.trim();
+        if(result==='退回'&&!note){$('m-error').textContent='退回时请填写验收意见。';return}
+        o.verifier=currentUser;o.verifyResult=result;o.verifyNote=note;o.verifyTime=now();
+        if(result==='通过'){o.status='已完成';o.flow.push(flow(now(),'验收通过',currentUser,note))}
+        else{o.status='执行中';o.actualEnd='';o.flow.push(flow(now(),'验收退回',currentUser,note))}
+        closeModal();persist(o,fromList);
+      };
+    }
+    function openCancel(o,fromList){
+      openModal('取消工单',`<div class="grid">
+        ${field('取消原因',selectHtml('m-reason',['计划变更','无需执行','重复创建','其他'],''),{req:true,span3:true})}
+        ${field('原因说明',textareaHtml('m-cancelNote','','maxlength="300" rows="3" placeholder="选其他时必填"'),{span3:true})}
+      </div><p class="vc-error" id="m-error" role="alert"></p>`,`<button class="vc-btn" id="m-cancel" type="button">返回</button><button class="vc-btn vc-btn--primary" id="m-ok" type="button">确定</button>`);
+      $('m-cancel').onclick=closeModal;
+      $('m-ok').onclick=()=>{
+        const reason=$('m-reason').value,note=$('m-cancelNote').value.trim();
+        if(!reason){$('m-error').textContent='请选择取消原因。';return}
+        if(reason==='其他'&&!note){$('m-error').textContent='请填写取消说明。';return}
+        o.status='已取消';o.cancelReason=reason;o.cancelNote=note;o.flow.push(flow(now(),'取消',currentUser,note||reason));
+        closeModal();persist(o,fromList);
+      };
+    }
+
+    function openExecute(o){
+      mode='execute';draft=structuredClone(o);activeTab='exec';
+      stage('执行反馈',[button('返回详情',()=>{mode='detail';renderDetail()}),button('提交',submitExecute,'vc-btn--primary')]);
+      renderExecute();
+    }
+    function renderExecute(){
+      const o=draft;
+      $('form').innerHTML=`<div class="vc-section-head"><h2>执行信息</h2></div>
+      <div class="grid">
+        ${field('工单编号',txt(o.code))}${field('工单名称',txt(o.name))}${field('业务类型',txt(o.bizType))}
+        ${field('关联对象',txt(objectLabel(o)),{span2:true})}${field('实际开始时间',txt(o.actualStart))}
+        ${field('执行人',txt(o.executor||currentUser))}
+      </div>
+      <div class="vc-section-head"><h2>执行记录</h2></div>
+      <div class="grid">
+        ${field('执行记录',textareaHtml('f-execNote',o.execNote,'maxlength="1000" rows="4" placeholder="记录执行过程、结果与异常处理"'),{span3:true,req:true})}
+        ${field('检查结果',textareaHtml('f-checkResult',o.checkResult,'maxlength="500" rows="3" placeholder="填写检查或试运行结果"'),{span3:true})}
+        ${field('异常情况',textareaHtml('f-exception',o.exception,'maxlength="500" rows="3" placeholder="无异常可空"'),{span3:true})}
+        ${field('处理措施',textareaHtml('f-measure',o.measure,'maxlength="500" rows="3" placeholder="异常情况非空时必填"'),{span3:true})}
+        ${field('工时（小时）',inputHtml('f-hours',o.hours,'type="number" min="0" max="999.9" step="0.1" placeholder="请输入"'))}
+        ${field('附件',`<div class="chips" id="attachChips"></div><button class="vc-btn vc-btn--sm" id="addAttach" type="button">添加附件</button>`,{span2:true,wrap:true})}
+      </div>
+      <p class="vc-error" id="error" role="alert"></p>`;
+      renderAttachChips();
+      $('addAttach').onclick=()=>{draft.attachments=draft.attachments||[];draft.attachments.push(`现场照片${draft.attachments.length+1}.jpg`);renderAttachChips()};
+    }
+    function renderAttachChips(){
+      const box=$('attachChips');if(!box)return;
+      box.innerHTML=(draft.attachments||[]).length?draft.attachments.map((a,i)=>`<span class="chip">${esc(a)}<button type="button" data-rm-attach="${i}" aria-label="移除${esc(a)}">×</button></span>`).join(''):'<span class="vc-muted">未上传</span>';
+      box.querySelectorAll('[data-rm-attach]').forEach(b=>b.onclick=()=>{draft.attachments.splice(+b.dataset.rmAttach,1);renderAttachChips()});
+    }
+    function submitExecute(){
+      draft.execNote=$('f-execNote').value.trim();draft.checkResult=$('f-checkResult').value.trim();draft.exception=$('f-exception').value.trim();draft.measure=$('f-measure').value.trim();draft.hours=$('f-hours').value.trim();
+      if(!draft.execNote)return fail('请填写执行记录。','f-execNote');
+      if(draft.exception&&!draft.measure)return fail('请填写异常处理措施。','f-measure');
+      draft.actualStart=draft.actualStart||now();draft.actualEnd=now();draft.executor=draft.executor||currentUser;draft.status='待验收';
+      draft.flow.push(flow(now(),'执行反馈',currentUser,'提交验收'));
+      persist(draft,false);activeTab='exec';renderDetail();
+    }
+
+    function renderDetail(){
+      const o=draft;
+      stage('计划工单详情',detailActions(o));
+      const info=`<div class="grid">
+        ${field('工单编号',txt(o.code))}${field('工单名称',txt(o.name))}${field('工单分类',txt(o.category))}
+        ${field('业务类型',txt(o.bizType))}${field('来源类型',txt(o.source))}${field('来源计划',txt(planLabel(o)))}
+        ${field('状态',statusCell(o))}${field('优先级',priorityTag(o.priority))}${field('创建人',txt(o.creator))}
+        ${field('创建时间',txt(o.created))}${field('备注',txt(o.remark),{span2:true})}
+      </div>
+      <div class="vc-section-head"><h2>关联对象</h2></div><div class="grid">
+        ${field('工艺单元',txt(o.unit))}${field('关联设备',txt(deviceNames(o)),{span2:true})}${field('位置',txt(o.loc))}
+        ${field('关联停机记录',txt(downtimeLabel(o)),{span2:true})}
+      </div>
+      <div class="vc-section-head"><h2>任务要求</h2></div><div class="grid">
+        ${field('任务内容',txt(o.content),{span3:true})}
+        ${field('计划开始时间',txt(o.planStart))}${field('计划完成时间',txt(o.planEnd))}${field('责任班组',txt(o.team))}
+        ${field('责任人',txt(o.owner))}
+      </div>`;
+      const exec=`<div class="grid">
+        ${field('实际开始时间',txt(o.actualStart))}${field('实际完成时间',txt(o.actualEnd))}${field('执行人',txt(o.executor))}
+        ${field('执行记录',txt(o.execNote),{span3:true})}
+        ${field('检查结果',txt(o.checkResult),{span3:true})}
+        ${field('异常情况',txt(o.exception),{span3:true})}
+        ${field('处理措施',txt(o.measure),{span3:true})}
+        ${field('工时（小时）',txt(o.hours))}${field('附件',txt((o.attachments||[]).join('、')),{span2:true})}
+      </div>
+      <div class="vc-section-head"><h2>验收信息</h2></div><div class="grid">
+        ${field('验收人',txt(o.verifier))}${field('验收结论',txt(o.verifyResult))}${field('验收时间',txt(o.verifyTime))}
+        ${field('验收意见',txt(o.verifyNote),{span3:true})}
+      </div>`;
+      const flowRows=(o.flow||[]).map((f,i)=>`<tr><td>${i+1}</td><td class="vc-table__mono">${esc(f.time)}</td><td>${esc(f.action)}</td><td>${esc(f.user)}</td><td>${esc(f.note)||'—'}</td></tr>`).join('')||'<tr><td class="empty" colspan="5">暂无数据</td></tr>';
+      const flowHtml=`<div class="vc-table-block"><table class="vc-table" style="--table-block-min:900px"><colgroup><col style="width:60px"><col style="width:180px"><col style="width:120px"><col style="width:100px"><col style="width:300px"></colgroup><thead><tr><th>序号</th><th>操作时间</th><th>操作</th><th>操作人</th><th>说明</th></tr></thead><tbody>${flowRows}</tbody></table></div>`;
+      $('form').innerHTML=`<div class="vc-tabs">
+        <button class="vc-tabs__item ${activeTab==='info'?'vc-tabs__item--active':''}" type="button" data-tab="info">基础信息</button>
+        <button class="vc-tabs__item ${activeTab==='exec'?'vc-tabs__item--active':''}" type="button" data-tab="exec">执行与验收</button>
+        <button class="vc-tabs__item ${activeTab==='flow'?'vc-tabs__item--active':''}" type="button" data-tab="flow">流转记录</button>
+      </div>
+      <div id="tab-info" ${activeTab==='info'?'':'hidden'}>${info}</div>
+      <div id="tab-exec" ${activeTab==='exec'?'':'hidden'}>${exec}</div>
+      <div id="tab-flow" ${activeTab==='flow'?'':'hidden'}>${flowHtml}</div>`;
+      document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;showTab()});
+    }
+    function showTab(){
+      document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('vc-tabs__item--active',b.dataset.tab===activeTab));
+      $('tab-info').hidden=activeTab!=='info';$('tab-exec').hidden=activeTab!=='exec';$('tab-flow').hidden=activeTab!=='flow';
+    }
+
+    function exportCsv(){
+      const data=filtered();
+      const cell=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+      const head=['工单编号','工单名称','业务类型','来源','关联对象','优先级','责任班组','责任人','计划完成时间','状态'];
+      const lines=[head.map(cell).join(',')].concat(data.map(o=>[o.code,o.name,o.bizType,o.source,objectLabel(o),o.priority,o.team,o.owner,o.planEnd,o.status].map(cell).join(',')));
+      const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='计划工单.csv';a.click();URL.revokeObjectURL(a.href);
+    }
+
+    $('search').onclick=()=>{query={keyword:$('q-keyword').value.trim(),bizType:$('q-bizType').value,source:$('q-source').value,object:$('q-object').value.trim(),status:$('q-status').value,owner:$('q-owner').value,start:$('q-start').value,end:$('q-end').value};page=1;renderList()};
+    $('reset').onclick=()=>{['q-keyword','q-object','q-start','q-end'].forEach(id=>$(id).value='');['q-bizType','q-source','q-status','q-owner'].forEach(id=>$(id).value='');query={keyword:'',bizType:'',source:'',object:'',status:'',owner:'',start:'',end:''};page=1;renderList()};
+
+    (function init(){
+      $('q-bizType').innerHTML='<option value="">请选择</option>'+BIZ_TYPES.map(v=>`<option>${esc(v)}</option>`).join('');
+      $('q-status').innerHTML='<option value="">请选择</option>'+STATUSES.map(v=>`<option>${esc(v)}</option>`).join('');
+      $('q-owner').innerHTML='<option value="">请选择</option>'+USERS.map(v=>`<option>${esc(v)}</option>`).join('');
+      try{const raw=JSON.parse(localStorage.getItem('planWorkOrders')||'[]');raw.forEach(o=>{if(o&&o.code&&!ORDERS.some(x=>x.code===o.code))ORDERS.unshift(mkOrder(o))})}catch(e){}
+      ORDERS.forEach(o=>{if(o.status==='待接单'&&o.planEnd&&now()>o.planEnd){o.status='已过期';o.flow.push(flow(now(),'系统置为已过期','系统','超过计划完成时间'))}});
+      const p=new URLSearchParams(location.search),code=p.get('code');
+      if(code&&ORDERS.some(o=>o.code===code))openDetail(code);else showList();
+    })();
+  </script>
+</body>
+</html>

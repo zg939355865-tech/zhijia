@@ -255,7 +255,7 @@
       const row=rows.find(r=>r.plant===PLANT&&r.code===code);
       if(!row)return;
       stage('采样点详情',[button('返回列表',showList)]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('采样点编码',`<span class="mtext">${esc(row.code)}</span>`)}
         ${field('采样点',`<span class="mtext">${esc(row.name)}</span>`)}
         ${field('所属工厂',`<span class="mtext">${esc(row.plant)}</span>`)}
@@ -283,7 +283,7 @@
       $('f-pick').onclick=openPointPick;
     }
     function formHtml(){
-      return `<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      return `<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('采样点编码',`<input class="control" id="f-code" maxlength="20" value="${esc(draft.code)}" placeholder="请输入">`,{required:true})}
         ${field('采样点',`<input class="control" id="f-name" maxlength="50" value="${esc(draft.name)}" placeholder="请输入">`,{required:true})}
         ${field('所属工厂',`<input class="control readonly" id="f-plant" value="${esc(draft.plant)}" readonly>`)}

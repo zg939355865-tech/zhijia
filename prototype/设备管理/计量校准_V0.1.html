@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>计量校准</title>
+  <!--
+    2026-12-21：依据用户截图生成原型（原菜单名“计量任务”，2026-12-22 按用户要求更名为“计量校准”）。
+    菜单依据：智驾_菜单页_V0.1.html「设备管理／仪表保障／计量校准」。
+    业务口径：
+    1. 查询条件：计量单号、仪器编码或名称、状态、计量结果、计量日期（范围）、计量责任人、计量人。
+       2026-12-22 按用户要求：仪器编码与名称合并为一个关键字；计量责任人与计量人分设两个条件；用 4 列栅格排成两行，重置／查询随末行右侧。
+    2. 列表字段（按截图）：计量单号、仪器编码、仪器名称、状态、计量结果、计划计量日期、计量日期、计量责任人、计量人、位置编码、位置名称、位置路径；列表不设操作列（2026-12-22 用户确认取消接单按钮）。
+    3. 计量单号点击进入详情；详情使用页面视图，“基础信息”“计量信息”上下两个分区堆叠展示，不使用页签（2026-12-22 用户确认；截图中的工单详情弹窗仅作字段参考，不承载详情）。
+    4. 状态流转：待接单→接单（写入计量人）→计量中→提交（必填项校验通过后写入计量日期）→已完成；已完成只读。
+    5. 计量信息必填项：维护方式、校准前参数、校正后参数、计量结果；维护方式默认“仪器校准”（2026-12-22 用户确认）；备注使用单行输入框；附件仅作界面演示。
+    6. 列表不设行内操作；待接单在详情页头“接单”，其余状态按详情处理；不设置新增、删除、导入。列表页头保留导出入口。
+       2026-12-23：按用户要求，详情页头增加“计量责任人”按钮，点击弹出只读弹窗展示计量责任人（责任人已在计划时确定，不可在此修改）。
+    7. 列表勾选整行浅青高亮，查询或重置后取消勾选；勾选列与计量单号列固定左侧；分页默认 5 条，可选 5/10/20/50。
+    8. 输入框、下拉聚焦或输入时不显示高亮描边；只读字段以文本展示，不可点击、不可聚焦；接单、保存、提交不弹成功提示，结果由列表与详情状态表达。
+    演示假设（待确认）：计量单号按「JL+YYMMDD+三位流水」演示（取自截图 JL261127022 等）；状态取待接单／计量中／已完成；
+    维护方式取仪器校准／周期检定／在线比对；计量结果取合格／不合格；所属工厂按设备管理模块演示口径取“德清水厂”；类型名称取“仪表”；
+    第 1–10 条（JL261127022—JL261127013）取自截图；为覆盖状态补齐 4 条历史已完成（JL261127012—JL261127009）、2 条计量中（JL261220002、JL261220001）、
+    2 条待接单（JL261221002、JL261221001），合计 18 条与截图记录数一致；量程范围、仪器精度、计量单位、校准前／校正后参数、责任人、计量人、备注为演示值；
+    附件为演示文件名，不接入附件服务；列表按计量单号倒序（编号含日期流水，新任务在前）；支持 ?code= 参数定位计量单号。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:24px 0 12px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px}
+    .field.span3{grid-column:1/-1}
+    .required{color:var(--err);margin-right:3px}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+    .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);font-size:12px;color:var(--ink)}
+    .chip button{padding:0;border:0;background:none;color:var(--gray-l);font-size:14px;line-height:1}
+    .chip button:hover{color:var(--err)}
+    .muted{color:var(--gray-l)}
+    .att-ops{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%}
+    .vc-error{margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .mask{position:fixed;inset:0;z-index:20;background:var(--mask)}
+    .dialog{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 32px));max-height:86vh;display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
+    .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-bottom:1px solid var(--line-soft);flex:none}
+    .dialog-head h3{margin:0;font-size:16px;font-weight:600}
+    .dialog-close{display:flex;padding:2px;border:0;background:none;color:var(--gray)}
+    .dialog-close:hover{color:var(--teal)}
+    .dialog-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+    .dialog-body{padding:20px;overflow:auto}
+    .dialog .chips{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .dialog .chip{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);color:var(--ink);font-size:13px}
+    .dialog-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line-soft);flex:none}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search .vc-search__ops,.vc-search[data-ops-inline="true"][data-ops-start] .vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.range-inputs{flex-wrap:wrap}.grid{grid-template-columns:1fr}.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">计量校准</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="vc-search" id="query" data-ops-inline="true" data-ops-start="4">
+      <div class="vc-search__item"><label for="q-code">计量单号</label><input class="vc-input" id="q-code" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-device">仪器编码或名称</label><input class="vc-input" id="q-device" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-status">状态</label><select class="vc-select" id="q-status"><option value="">请选择</option><option>待接单</option><option>计量中</option><option>已完成</option></select></div>
+      <div class="vc-search__item"><label for="q-result">计量结果</label><select class="vc-select" id="q-result"><option value="">请选择</option><option>合格</option><option>不合格</option></select></div>
+      <div class="vc-search__item range"><label>计量日期</label><span class="range-inputs"><input class="vc-input" type="date" id="q-start" aria-label="计量开始日期"><span>至</span><input class="vc-input" type="date" id="q-end" aria-label="计量结束日期"></span></div>
+      <div class="vc-search__item"><label for="q-owner">计量责任人</label><input class="vc-input" id="q-owner" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-meter">计量人</label><input class="vc-input" id="q-meter" placeholder="请输入"></div>
+      <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" style="--table-min:1584px">
+          <colgroup>
+            <col style="width:44px"><col style="width:150px"><col style="width:100px"><col style="width:180px"><col style="width:90px"><col style="width:90px"><col style="width:175px"><col style="width:175px"><col style="width:130px"><col style="width:90px"><col style="width:100px"><col style="width:130px"><col style="width:130px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th>
+              <th class="vc-table__id">计量单号</th>
+              <th class="vc-table__mono">仪器编码</th>
+              <th>仪器名称</th>
+              <th>状态</th>
+              <th>计量结果</th>
+              <th>计划计量日期</th>
+              <th>计量日期</th>
+              <th>计量责任人</th>
+              <th>计量人</th>
+              <th class="vc-table__mono">位置编码</th>
+              <th>位置名称</th>
+              <th>位置路径</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+
+    <section class="panel form" id="form" hidden></section>
+  </main>
+
+  <div class="mask" id="mask" hidden></div>
+  <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="dialog-head"><h3 id="dialogTitle"></h3><button class="dialog-close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dialog-body" id="dialogBody"></div>
+    <div class="dialog-foot" id="dialogFoot"></div>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT='德清水厂';
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+
+    // 维护方式、计量结果下拉选项为演示假设，实际按现场计量规程配置。
+    const MODES=['仪器校准','周期检定','在线比对'];
+    const RESULTS=['合格','不合格'];
+    // 附件演示文件名，不接入附件服务。
+    const ATTACHMENTS=['校准记录.pdf','检定证书.pdf','校准报告.pdf'];
+
+    function mk(o){
+      return {
+        code:'',status:'待接单',result:'',planDate:'',meteringDate:'',
+        owners:'',meter:'',locCode:'',locName:'',locPath:'',
+        deviceCode:'',deviceName:'',typeName:'仪表',
+        range:'',accuracy:'',unit:'',
+        mode:'仪器校准',beforeParam:'',afterParam:'',remark:'',attachments:[],
+        ...o
+      };
+    }
+
+    // 样例数据：JL261127022—JL261127013 取自截图；JL261127012—JL261127009 为历史已完成演示数据；
+    // JL261220002、JL261220001 为计量中；JL261221002、JL261221001 为待接单；合计 18 条与截图记录数一致。
+    const ORDERS=[
+      mk({code:'JL261221002',status:'待接单',deviceCode:'IS0011',deviceName:'溶解氧在线检测仪01',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',planDate:'2026-12-25 09:00:00',range:'0，20',accuracy:'±0.1',unit:'mg/L'}),
+      mk({code:'JL261221001',status:'待接单',deviceCode:'IS0012',deviceName:'污泥浓度在线检测仪01',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',planDate:'2026-12-25 09:00:00',range:'0，7000',accuracy:'±0.0001',unit:'mg/L'}),
+      mk({code:'JL261220002',status:'计量中',deviceCode:'IS0001',deviceName:'氨氮在线监测仪03',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-12-20 09:00:00',range:'0，50',accuracy:'±0.05',unit:'mg/L',mode:'仪器校准',beforeParam:'24.85',afterParam:'25.02'}),
+      mk({code:'JL261220001',status:'计量中',deviceCode:'IS0009',deviceName:'PH在线监测仪02',locCode:'YQPQC',locName:'一期曝气池',locPath:'一期曝气池',owners:'周琦,陈国忠',meter:'陈国忠',planDate:'2026-12-20 09:00:00',range:'10，100',accuracy:'±0.01',unit:''}),
+      mk({code:'JL261127022',status:'已完成',deviceCode:'IS0001',deviceName:'氨氮在线监测仪03',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-11-20 08:00:00',meteringDate:'2026-11-25 13:48:13',range:'0，50',accuracy:'±0.05',unit:'mg/L',mode:'仪器校准',beforeParam:'24.85',afterParam:'25.02',result:'合格',attachments:['校准记录.pdf']}),
+      mk({code:'JL261127021',status:'已完成',deviceCode:'IS0002',deviceName:'PH在线监测仪03',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-11-20 08:00:00',meteringDate:'2026-11-25 13:48:43',range:'0，14',accuracy:'±0.01',unit:'pH',mode:'仪器校准',beforeParam:'6.88',afterParam:'6.92',result:'合格'}),
+      mk({code:'JL261127020',status:'已完成',deviceCode:'IS0003',deviceName:'ORP在线检测仪08',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-11-20 08:00:00',meteringDate:'2026-11-25 13:49:32',range:'-2000，2000',accuracy:'±1mV',unit:'mV',mode:'仪器校准',beforeParam:'-120.5',afterParam:'-121.0',result:'合格'}),
+      mk({code:'JL261127019',status:'已完成',deviceCode:'IS0004',deviceName:'溶解氧在线检测仪04',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-11-20 08:00:00',meteringDate:'2026-11-25 13:50:11',range:'0，20',accuracy:'±0.1',unit:'mg/L',mode:'仪器校准',beforeParam:'7.82',afterParam:'7.90',result:'合格'}),
+      mk({code:'JL261127018',status:'已完成',deviceCode:'IS0005',deviceName:'污泥浓度在线检测仪02',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-11-20 08:00:00',meteringDate:'2026-11-25 13:50:44',range:'0，7000',accuracy:'±0.0001',unit:'mg/L',mode:'仪器校准',beforeParam:'3650',afterParam:'3680',result:'合格'}),
+      mk({code:'JL261127017',status:'已完成',deviceCode:'IS0006',deviceName:'亚硝氮在线检测仪02',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-11-20 08:00:00',meteringDate:'2026-11-25 13:51:30',range:'0，20',accuracy:'±0.02',unit:'mg/L',mode:'仪器校准',beforeParam:'0.35',afterParam:'0.36',result:'合格'}),
+      mk({code:'JL261127016',status:'已完成',deviceCode:'IS0007',deviceName:'亚硝氮在线检测仪01',locCode:'YQPQC',locName:'一期曝气池',locPath:'一期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-11-20 08:00:00',meteringDate:'2026-11-25 13:52:13',range:'0，20',accuracy:'±0.02',unit:'mg/L',mode:'仪器校准',beforeParam:'0.28',afterParam:'0.29',result:'合格'}),
+      mk({code:'JL261127015',status:'已完成',deviceCode:'IS0008',deviceName:'氨氮在线监测仪02',locCode:'YQPQC',locName:'一期曝气池',locPath:'一期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-11-20 08:00:00',meteringDate:'2026-11-25 13:52:33',range:'0，50',accuracy:'±0.05',unit:'mg/L',mode:'仪器校准',beforeParam:'18.60',afterParam:'18.45',result:'合格'}),
+      mk({code:'JL261127014',status:'已完成',deviceCode:'IS0009',deviceName:'PH在线监测仪02',locCode:'YQPQC',locName:'一期曝气池',locPath:'一期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-11-20 08:00:00',meteringDate:'2026-11-25 13:52:56',range:'10，100',accuracy:'±0.01',unit:'',mode:'仪器校准',beforeParam:'6.92',afterParam:'6.92',result:'合格'}),
+      mk({code:'JL261127013',status:'已完成',deviceCode:'IS0010',deviceName:'ORP在线检测仪04',locCode:'YQPQC',locName:'一期曝气池',locPath:'一期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-12-19 15:08:06',meteringDate:'2026-11-25 13:53:21',range:'-2000，2000',accuracy:'±1mV',unit:'mV',mode:'仪器校准',beforeParam:'-85.0',afterParam:'-86.2',result:'合格'}),
+      mk({code:'JL261127012',status:'已完成',deviceCode:'IS0001',deviceName:'氨氮在线监测仪03',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-10-20 08:00:00',meteringDate:'2026-10-25 10:12:05',range:'0，50',accuracy:'±0.05',unit:'mg/L',mode:'仪器校准',beforeParam:'24.92',afterParam:'25.00',result:'合格'}),
+      mk({code:'JL261127011',status:'已完成',deviceCode:'IS0002',deviceName:'PH在线监测仪03',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-10-20 08:00:00',meteringDate:'2026-10-25 10:14:22',range:'0，14',accuracy:'±0.01',unit:'pH',mode:'仪器校准',beforeParam:'6.90',afterParam:'6.90',result:'合格'}),
+      mk({code:'JL261127010',status:'已完成',deviceCode:'IS0003',deviceName:'ORP在线检测仪08',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-10-20 08:00:00',meteringDate:'2026-10-25 10:16:08',range:'-2000，2000',accuracy:'±1mV',unit:'mV',mode:'仪器校准',beforeParam:'-120.5',afterParam:'-118.9',result:'不合格',remark:'示值偏差超出允许范围，已安排复校。'}),
+      mk({code:'JL261127009',status:'已完成',deviceCode:'IS0004',deviceName:'溶解氧在线检测仪04',locCode:'EQPQC',locName:'二期曝气池',locPath:'二期曝气池',owners:'周琦,陈国忠',meter:'周琦',planDate:'2026-10-20 08:00:00',meteringDate:'2026-10-25 10:18:40',range:'0，20',accuracy:'±0.1',unit:'mg/L',mode:'仪器校准',beforeParam:'7.80',afterParam:'7.88',result:'合格'})
+    ];
+
+    let query={code:'',device:'',status:'',result:'',start:'',end:'',owner:'',meter:''};
+    let page=1,size=5,selected=new Set(),draft=null;
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function statusTag(s){const cls=s==='已完成'?'vc-tag--ok':s==='计量中'?'vc-tag--info':'vc-tag--warn';return `<span class="vc-tag ${cls}">${esc(s)}</span>`}
+    function resultTag(s){if(!s)return '<span class="vc-muted">—</span>';return `<span class="vc-tag ${s==='合格'?'vc-tag--ok':'vc-tag--err'}">${esc(s)}</span>`}
+
+    function filtered(){
+      return ORDERS.filter(o=>
+        (!query.code||o.code.toLowerCase().includes(query.code.toLowerCase()))&&
+        (!query.device||o.deviceCode.toLowerCase().includes(query.device.toLowerCase())||o.deviceName.includes(query.device))&&
+        (!query.status||o.status===query.status)&&
+        (!query.result||o.result===query.result)&&
+        (!query.start||(o.meteringDate&&o.meteringDate.slice(0,10)>=query.start))&&
+        (!query.end||(o.meteringDate&&o.meteringDate.slice(0,10)<=query.end))&&
+        (!query.owner||o.owners.includes(query.owner))&&
+        (!query.meter||o.meter.includes(query.meter))
+      ).sort((a,b)=>b.code.localeCompare(a.code));
+    }
+
+    function showList(targetCode){
+      draft=null;
+      const has=typeof targetCode==='string'&&!!targetCode;
+      if(has){const idx=filtered().findIndex(o=>o.code===targetCode);if(idx>=0)page=Math.floor(idx/size)+1}
+      $('title').textContent='计量校准';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([button('导出',()=>{})]);
+      $('tbody').innerHTML=visible.map(o=>`<tr class="${selected.has(o.code)?'is-selected':''}">
+        <td class="vc-table__check"><input type="checkbox" data-check="${esc(o.code)}" ${selected.has(o.code)?'checked':''} aria-label="选择${esc(o.code)}"></td>
+        <td class="vc-table__id"><button class="vc-table__link" type="button" data-view="${esc(o.code)}">${esc(o.code)}</button></td>
+        <td class="vc-table__mono">${esc(o.deviceCode)}</td>
+        <td>${esc(o.deviceName)}</td>
+        <td>${statusTag(o.status)}</td>
+        <td>${resultTag(o.result)}</td>
+        <td>${esc(o.planDate)||'—'}</td>
+        <td>${esc(o.meteringDate)||'—'}</td>
+        <td>${esc(o.owners)||'—'}</td>
+        <td>${esc(o.meter)||'—'}</td>
+        <td class="vc-table__mono">${esc(o.locCode)}</td>
+        <td>${esc(o.locName)}</td>
+        <td>${esc(o.locPath)}</td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="13">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(o=>selected.has(o.code));
+      $('all').onchange=e=>{visible.forEach(o=>e.target.checked?selected.add(o.code):selected.delete(o.code));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
+      $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${page===pages?'disabled':''}>下一页</button></div>`;
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+      $('prevPage').onclick=()=>{page--;renderList()};
+      $('nextPage').onclick=()=>{page++;renderList()};
+    }
+
+    // ── 详情与计量信息 ─────────────────────────────────────
+    function field(label,content,o={}){
+      return `<div class="field${o.span3?' span3':''}"><label>${o.req?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`;
+    }
+    const txt=v=>`<span class="mtext">${esc(v)||'—'}</span>`;
+    const monoTxt=v=>`<span class="mtext vc-table__mono">${esc(v)||'—'}</span>`;
+    function optionsHtml(id,items,value){return `<select class="vc-select" id="${id}"><option value="">请选择</option>${items.map(v=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(v)}</option>`).join('')}</select>`}
+    function inputHtml(id,val,extra=''){return `<input class="vc-input" id="${id}" value="${esc(val)}" ${extra}>`}
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions);$('form').scrollTop=0}
+    function syncDraft(){const i=ORDERS.findIndex(o=>o.code===draft.code);if(i>=0)ORDERS[i]=structuredClone(draft)}
+
+    function detailActions(){
+      const btns=[button('返回列表',()=>showList())];
+      btns.push(button('计量责任人',openOwnerDialog));
+      if(draft.status==='待接单')btns.push(button('接单',accept,'vc-btn--primary'));
+      if(draft.status==='计量中'){btns.push(button('保存',saveDraft));btns.push(button('提交',complete,'vc-btn--primary'))}
+      return btns;
+    }
+    // 计量责任人弹窗（只读展示，责任人已在计划时确定）
+    function openOwnerDialog(){
+      if(!draft)return;
+      const list=String(draft.owners||'').split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+      $('dialogTitle').textContent='计量责任人';
+      $('dialogBody').innerHTML=list.length
+        ? `<div class="chips">${list.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`
+        : '<span class="vc-muted">—</span>';
+      $('dialogFoot').replaceChildren(button('关闭',closeOwnerDialog));
+      $('mask').hidden=false;$('dialog').hidden=false;
+    }
+    function closeOwnerDialog(){$('mask').hidden=true;$('dialog').hidden=true}
+    function baseGrid(){
+      const rows=[
+        ['计量单号',monoTxt(draft.code)],
+        ['仪器编码',monoTxt(draft.deviceCode)],
+        ['仪器名称',txt(draft.deviceName)],
+        ['类型名称',txt(draft.typeName)],
+        ['位置编码',monoTxt(draft.locCode)],
+        ['位置名称',txt(draft.locName)],
+        ['位置路径',txt(draft.locPath)],
+        ['所属工厂',txt(PLANT)],
+        ['计量责任人',txt(draft.owners)],
+        ['计量人',txt(draft.meter)],
+        ['计划计量日期',txt(draft.planDate)],
+        ['计量状态',statusTag(draft.status)]
+      ];
+      return `<div class="grid">${rows.map(([l,v])=>field(l,v)).join('')}</div>`;
+    }
+    function attField(editable){
+      const list=draft.attachments||[];
+      if(!editable){
+        return list.length?`<span class="chips">${list.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</span>`:'<span class="vc-muted">—</span>';
+      }
+      return `<div class="att-ops"><span class="chips">${list.map((n,i)=>`<span class="chip">${esc(n)}<button type="button" data-att-remove="${i}" aria-label="移除${esc(n)}">×</button></span>`).join('')||'<span class="muted">未上传附件</span>'}</span><button class="vc-btn vc-btn--sm" type="button" id="addAtt">上传附件</button></div>`;
+    }
+    function meterGrid(){
+      const editable=draft.status==='计量中';
+      const req=editable?{req:true}:{};
+      const modeField=editable?optionsHtml('f-mode',MODES,draft.mode):txt(draft.mode);
+      const beforeField=editable?inputHtml('f-before',draft.beforeParam,'maxlength="50" placeholder="请输入"'):txt(draft.beforeParam);
+      const afterField=editable?inputHtml('f-after',draft.afterParam,'maxlength="50" placeholder="请输入"'):txt(draft.afterParam);
+      const resultField=editable?optionsHtml('f-result',RESULTS,draft.result):resultTag(draft.result);
+      const remarkField=editable?inputHtml('f-remark',draft.remark,'maxlength="200" placeholder="请输入"'):txt(draft.remark);
+      return `<div class="grid">
+        ${field('量程范围',txt(draft.range))}
+        ${field('仪器精度',txt(draft.accuracy))}
+        ${field('计量单位',txt(draft.unit))}
+        ${field('维护方式',modeField,req)}
+        ${field('校准前参数',beforeField,req)}
+        ${field('校正后参数',afterField,req)}
+        ${field('计量结果',resultField,req)}
+        ${field('计量日期',txt(draft.meteringDate))}
+        ${field('备注',remarkField)}
+        ${field('附件',attField(editable),{span3:true})}
+      </div>`;
+    }
+    function renderDetail(){
+      stage('计量校准详情',detailActions());
+      $('form').innerHTML=`<div class="vc-section-head"><h2>基础信息</h2></div>${baseGrid()}
+        <div class="vc-section-head"><h2>计量信息</h2></div><div id="meterBox">${meterGrid()}</div>
+        <p class="vc-error" id="error" role="alert"></p>`;
+      bindMeter();
+    }
+    function bindMeter(){
+      const add=$('addAtt');
+      if(add)add.onclick=()=>{collectMeter();addAttachment()};
+      document.querySelectorAll('[data-att-remove]').forEach(el=>el.onclick=()=>{collectMeter();draft.attachments.splice(+el.dataset.attRemove,1);renderMeterBox()});
+    }
+    function renderMeterBox(){
+      const box=$('meterBox');if(!box)return;
+      box.innerHTML=meterGrid();bindMeter();
+    }
+    function addAttachment(){
+      draft.attachments=draft.attachments||[];
+      const used=new Set(draft.attachments);
+      let name=ATTACHMENTS.find(n=>!used.has(n));
+      if(!name)name=`附件${draft.attachments.length+1}.pdf`;
+      draft.attachments.push(name);
+      renderMeterBox();
+    }
+    function collectMeter(){
+      const m=$('f-mode'),b=$('f-before'),a=$('f-after'),r=$('f-result'),rm=$('f-remark');
+      if(m)draft.mode=m.value;
+      if(b)draft.beforeParam=b.value.trim();
+      if(a)draft.afterParam=a.value.trim();
+      if(r)draft.result=r.value;
+      if(rm)draft.remark=rm.value.trim();
+    }
+    function openDetail(code){
+      const o=ORDERS.find(x=>x.code===code);if(!o)return;
+      draft=structuredClone(o);
+      renderDetail();
+    }
+    function accept(){
+      if(draft.status!=='待接单')return;
+      draft.status='计量中';draft.meter=currentUser;
+      syncDraft();renderDetail();
+    }
+    function saveDraft(){
+      if(draft.status!=='计量中')return;
+      collectMeter();syncDraft();showList(draft.code);
+    }
+    function fail(message,id){
+      const err=$('error');if(!err)return;
+      err.textContent=message;
+      const el=id?$(id):null;
+      if(el&&el.focus)el.focus();
+    }
+    function complete(){
+      if(draft.status!=='计量中')return;
+      collectMeter();
+      if(!draft.mode){renderDetail();return fail('请选择维护方式。','f-mode')}
+      if(!draft.beforeParam){renderDetail();return fail('请输入校准前参数。','f-before')}
+      if(!draft.afterParam){renderDetail();return fail('请输入校正后参数。','f-after')}
+      if(!draft.result){renderDetail();return fail('请选择计量结果。','f-result')}
+      draft.status='已完成';draft.meteringDate=now();draft.meter=draft.meter||currentUser;
+      syncDraft();showList(draft.code);
+    }
+
+    $('search').onclick=()=>{query={code:$('q-code').value.trim(),device:$('q-device').value.trim(),status:$('q-status').value,result:$('q-result').value,start:$('q-start').value,end:$('q-end').value,owner:$('q-owner').value.trim(),meter:$('q-meter').value.trim()};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{['q-code','q-device','q-start','q-end','q-owner','q-meter'].forEach(id=>$(id).value='');$('q-status').value='';$('q-result').value='';query={code:'',device:'',status:'',result:'',start:'',end:'',owner:'',meter:''};page=1;selected.clear();renderList()};
+
+    $('dialogClose').onclick=closeOwnerDialog;
+    $('mask').onclick=closeOwnerDialog;
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeOwnerDialog()});
+
+    (function init(){
+      const p=new URLSearchParams(location.search),code=p.get('code');
+      if(code&&ORDERS.some(o=>o.code===code)){openDetail(code)}else showList();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>停机统计分析</title>
+  <!--
+    2026-12-22：按新版“停机记录”字段与口径重新设计“停机统计分析”页面。
+    2026-12-23：内容与视觉重构：KPI 图标卡、计划/非计划环形构成、趋势图网格与峰值标注；按用户要求移除停机原因分布、按设备类型/位置、重复停机、替代运行情况；按设备分析改为翻页并支持导出。
+    菜单依据：智驾_菜单页_V0.1.html「设备管理／停机管理／停机统计分析」。
+    数据来源：停机记录（设备编码、设备名称、设备类型路径、设备位置路径、停机类型、停机原因、停机开始时间、停机结束时间、停机时长、替代设备编码/名称/运行结果）。
+    内容：停机次数与时长 KPI；停机时长趋势（峰值在柱体上标注）；计划/非计划停机分析（计划停机率、非计划停机率、环形构成）；按设备分析（翻页、支持导出）。
+    查询条件：停机时间（日期范围）、设备范围（所有设备/工艺设备/核心工艺设备）、工艺单元（预处理/生化处理/深度处理/污泥处理/加药消毒/辅助生产/其他）。
+    口径（演示）：按停机开始时间过滤所选日期；仅统计已填写停机开始与结束时间的记录；停机时长=结束-开始（小时）；设备范围与工艺单元为设备台账演示标记（工艺单元与设备位置原型字典一致）；计划/非计划停机率=对应停机总时长÷设备总运行时长×100%，设备总运行时长（演示假设）=涉及设备数×统计周期小时数-停机总时长；下方环形与进度条为停机时长占比。
+    演示假设（待确认）：样例为虚构数据，不代表真实绩效结论。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:var(--btn-primary-fg)}
+
+    /* 统计区 */
+    .stats{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px}
+    .scope-bar{display:flex;align-items:flex-start;gap:8px;padding:9px 14px;border:1px solid var(--line-soft);border-left:3px solid var(--teal-web);border-radius:6px;background:var(--info-bg);font-size:12px;line-height:1.6;color:var(--gray)}
+    .scope-bar i{flex:none;width:6px;height:6px;margin-top:6px;border-radius:50%;background:var(--teal-web)}
+    .scope-bar b{color:var(--teal);font-weight:600}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;min-width:0}
+    .stat-panel{padding:16px 18px}
+    .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .panel-head h2{position:relative;margin:0;padding-left:10px;font-size:14px;font-weight:600;line-height:1.5;color:var(--ink)}
+    .panel-head h2::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:3px;border-radius:2px;background:linear-gradient(180deg,var(--teal-web),var(--teal))}
+    .panel-head .sub{margin:3px 0 0 10px;font-size:12px;color:var(--gray);line-height:1.5}
+    .panel-head .head-extra{flex:none;display:flex;align-items:center;gap:6px;align-self:center}
+    .mini-stat{display:inline-flex;align-items:baseline;gap:4px;padding:4px 10px;border-radius:var(--r-pill);background:var(--bg-soft);font-size:12px;color:var(--gray);white-space:nowrap}
+    .mini-stat b{font-family:var(--font-disp);font-size:14px;font-weight:700;color:var(--teal)}
+    .stat-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+    .stat-cols--even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .chart-empty{height:120px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:6px;background:var(--bg-soft);color:var(--gray-l);font-size:13px}
+
+    /* KPI 卡片 */
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .kpi{position:relative;overflow:hidden;display:flex;gap:14px;align-items:flex-start;padding:16px 18px;background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;transition:border-color .15s,transform .15s}
+    .kpi::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--accent)}
+    .kpi:hover{border-color:var(--line);transform:translateY(-1px)}
+    .kpi__icon{flex:none;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
+    .kpi__icon svg{width:20px;height:20px}
+    .kpi__body{min-width:0;flex:1}
+    .kpi__label{font-size:12px;color:var(--gray);line-height:1.4}
+    .kpi__value{margin-top:4px;font-family:var(--font-disp);font-size:28px;font-weight:700;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .kpi__unit{font-family:var(--font-ui);font-size:12px;font-weight:400;color:var(--gray);margin-left:4px}
+    .kpi__sub{margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--gray)}
+    .kpi__sub .dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:3px;vertical-align:1px}
+    .kpi__sub .dot--plan{background:var(--gold-web)}
+    .kpi__sub .dot--unplan{background:var(--err)}
+    .kpi--count{--accent:var(--teal-web);--accent-soft:var(--info-bg)}
+    .kpi--dur{--accent:var(--gold-web);--accent-soft:var(--warn-bg)}
+    .kpi--avg{--accent:var(--ok);--accent-soft:var(--ok-bg)}
+    .kpi--dev{--accent:var(--steel);--accent-soft:var(--bg-deep)}
+
+    /* 构成环形图 */
+    .comp-body{display:grid;grid-template-columns:168px minmax(0,1fr);gap:18px;align-items:center}
+    .donut{position:relative;width:168px;height:168px;margin:0 auto}
+    .donut svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+    .donut__center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+    .donut__num{font-family:var(--font-disp);font-size:24px;font-weight:700;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
+    .donut__cap{font-size:11px;color:var(--gray);margin-top:3px}
+    .comp-list{display:flex;flex-direction:column;gap:14px;min-width:0}
+    .comp-row{padding:10px 12px;border:1px solid var(--line-soft);border-radius:6px;background:var(--bg-soft)}
+    .comp-row__top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .comp-row__name{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);font-weight:600}
+    .comp-row__name i{width:8px;height:8px;border-radius:50%;display:inline-block}
+    .comp-row--plan .comp-row__name i{background:var(--gold-web)}
+    .comp-row--unplan .comp-row__name i{background:var(--err)}
+    .comp-row__pct{font-family:var(--font-disp);font-size:18px;font-weight:700;line-height:1}
+    .comp-row--plan .comp-row__pct{color:var(--gold)}
+    .comp-row--unplan .comp-row__pct{color:var(--err)}
+    .comp-row__track{height:8px;margin:9px 0 7px;border-radius:4px;background:var(--bg-deep);overflow:hidden}
+    .comp-row__bar{height:100%;border-radius:4px;min-width:3px}
+    .comp-row--plan .comp-row__bar{background:linear-gradient(90deg,var(--gold-web),var(--gold-l))}
+    .comp-row--unplan .comp-row__bar{background:linear-gradient(90deg,var(--err),var(--gold-web))}
+    .comp-row__meta{font-size:12px;color:var(--gray);font-variant-numeric:tabular-nums}
+
+    /* 趋势图 */
+    .trend-chart{display:flex;gap:8px}
+    .trend-y{flex:none;width:38px;height:150px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;font-family:var(--font-num);font-size:11px;color:var(--gray-l);line-height:1}
+    .trend-y span{transform:translateY(-5px)}
+    .trend-y span:last-child{transform:translateY(5px)}
+    .chart-scroll{overflow-x:auto;min-width:0;flex:1}
+    .chart-bars{position:relative;display:flex;align-items:flex-end;gap:4px;min-height:220px;padding:36px 4px 0}
+    .chart-bars::before{content:"";position:absolute;left:0;right:0;top:36px;height:150px;background:repeating-linear-gradient(to bottom,var(--grid) 0 1px,transparent 1px 50px);border-bottom:1px solid var(--line);pointer-events:none}
+    .bar-col{position:relative;z-index:1;flex:1 0 14px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+    .bar-track{width:100%;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:visible}
+    .bar-val{font-family:var(--font-num);font-size:10px;color:var(--gray);margin-bottom:3px;white-space:nowrap}
+    .bar-peak{position:absolute;top:-34px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:var(--r-pill);background:var(--gold-web);color:var(--on-accent);font-size:12px;font-weight:700;line-height:1.3;white-space:nowrap;box-shadow:0 0 0 3px var(--warn-bg);z-index:2}
+    .bar-peak::before{content:"";width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--on-accent)}
+    .bar{width:64%;max-width:28px;min-height:3px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--teal-web),var(--teal));transition:filter .15s}
+    .bar-col:hover .bar{filter:brightness(1.15)}
+    .bar-col.is-peak .bar{background:linear-gradient(180deg,var(--gold-web),var(--gold))}
+    .bar-label{font-family:var(--font-num);font-size:10px;color:var(--gray-l);margin-top:7px;white-space:nowrap;height:14px;line-height:14px}
+    .bar-col.is-peak .bar-label{color:var(--gold);font-weight:700}
+    .bar-label.is-hidden{visibility:hidden}
+
+    /* 完成率指标（计划 / 非计划停机率） */
+    .rate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+    .rate-tile{position:relative;padding:10px 12px 10px 14px;border:1px solid var(--line-soft);border-radius:6px;background:var(--bg-soft);overflow:hidden}
+    .rate-tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--rate-color)}
+    .rate-tile__label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--gray)}
+    .rate-tile__label i{width:7px;height:7px;border-radius:50%;background:var(--rate-color);display:inline-block}
+    .rate-tile__value{margin-top:4px;font-family:var(--font-disp);font-size:24px;font-weight:700;line-height:1.15;color:var(--rate-color);font-variant-numeric:tabular-nums}
+    .rate-tile__value span{font-family:var(--font-ui);font-size:12px;font-weight:400;color:var(--gray);margin-left:3px}
+    .rate-tile--plan{--rate-color:var(--gold)}
+    .rate-tile--unplan{--rate-color:var(--err)}
+    .rate-note{margin:-4px 0 14px;font-size:12px;color:var(--gray-l);line-height:1.5}
+    .comp-title{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;font-weight:600;color:var(--gray)}
+    .comp-title::after{content:"";flex:1;height:1px;background:var(--line-soft)}
+
+    /* 表格 */
+    .stat-table{overflow-x:auto;border:1px solid var(--line-soft);border-radius:6px}
+    .dev-pager{margin-top:0;padding:12px 4px 0;border-top:0}
+    .panel-head .vc-btn--sm{height:30px;padding:0 12px;font-size:12px}
+    .stat-table .vc-table th,.stat-table .vc-table td{height:40px;padding:6px 12px}
+    .stat-table .vc-table td{white-space:nowrap}
+    .stat-table .vc-table td.wrap{white-space:normal;min-width:0;line-height:1.5}
+    .stat-table .vc-table th{white-space:normal}
+    .stat-table .vc-table__num{text-align:right}
+    .stat-table tbody tr:last-child td{border-bottom:0}
+    .dev-num{color:var(--err);font-weight:700}
+    .cell-strong{font-weight:600;color:var(--ink)}
+    .cell-sub{display:block;font-size:11px;color:var(--gray-l);margin-top:1px}
+    .hours-cell{font-family:var(--font-disp);font-size:14px;font-weight:700;color:var(--teal)}
+    .tag-plan{color:var(--gold);background:var(--warn-bg)}
+    .tag-unplan{color:var(--err);background:var(--err-bg)}
+
+    @media(max-width:1100px){.stat-cols,.stat-cols--even{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search .vc-search__ops,.vc-search[data-ops-inline="true"][data-ops-start] .vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.vc-search__item.range{grid-column:1/-1}.range-inputs{flex-wrap:wrap}.kpi-grid{grid-template-columns:1fr}.comp-body{grid-template-columns:1fr}.reason-row{grid-template-columns:24px 80px minmax(0,1fr);row-gap:4px}.reason-meta{grid-column:2/-1;text-align:left}.panel-head{flex-direction:column}.panel-head .head-extra{align-self:flex-start}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">停机统计分析</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="vc-search" id="query">
+      <div class="vc-search__item range"><label>停机时间</label><span class="range-inputs"><input class="vc-input" type="date" id="q-start" aria-label="停机开始日期"><span>至</span><input class="vc-input" type="date" id="q-end" aria-label="停机结束日期"></span></div>
+      <div class="vc-search__item"><label for="q-scope">设备范围</label><select class="vc-select" id="q-scope"><option>所有设备</option><option>工艺设备</option><option>核心工艺设备</option></select></div>
+      <div class="vc-search__item"><label for="q-unit">工艺单元</label><select class="vc-select" id="q-unit"><option>全部</option><option>预处理单元</option><option>生化处理单元</option><option>深度处理单元</option><option>污泥处理单元</option><option>加药消毒单元</option><option>辅助生产单元</option><option>其他</option></select></div>
+      <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="stats" id="stats"></section>
+  </main>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const TODAY='2026-12-22';
+    const DEFAULT_FROM='2026-11-23';
+    const DEFAULT_TO=TODAY;
+    // 设备范围标记（演示假设，待设备台账确认）：核心工艺设备取原关键设备（提升泵01/02、粗格栅01、鼓风机01/02/03）；工艺设备为核心工艺设备及主要工艺运行设备
+    const CORE_DEVICES=new Set(['W01-BIO2433','W01-BIO2429','W01-BIO2428','W01-BIO2221','W01-BIO2222','W01-BIO2223']);
+    const PROCESS_DEVICES=new Set([...CORE_DEVICES,'W01-BIO2201','W01-BIO2063','W01-BIO2210','W01-BIO2211','W01-BIO2419','W01-BIO2418','W01-BIO2253','W01-BIO1806']);
+    // 工艺单元：与设备位置原型的工艺单元字典一致（演示赋值，待确认）
+    const DEVICES=[
+      {code:'W01-BIO2221',name:'鼓风机01',typePath:'电器 / 鼓风机',locPath:'德清水厂 / 一期 / 曝气池',unit:'生化处理单元'},
+      {code:'W01-BIO2222',name:'鼓风机02',typePath:'电器 / 鼓风机',locPath:'德清水厂 / 一期 / 曝气池',unit:'生化处理单元'},
+      {code:'W01-BIO2223',name:'鼓风机03',typePath:'电器 / 鼓风机',locPath:'德清水厂 / 二期 / 曝气池',unit:'生化处理单元'},
+      {code:'W01-BIO2429',name:'提升泵01',typePath:'泵类 / 提升泵',locPath:'德清水厂 / 一期 / 提升泵房',unit:'预处理单元'},
+      {code:'W01-BIO2428',name:'提升泵02',typePath:'泵类 / 提升泵',locPath:'德清水厂 / 一期 / 提升泵房',unit:'预处理单元'},
+      {code:'W01-BIO2201',name:'刮泥机01',typePath:'电器 / 刮泥机',locPath:'德清水厂 / 一期 / 初沉池',unit:'预处理单元'},
+      {code:'W01-BIO2063',name:'刮泥机03',typePath:'电器 / 刮泥机',locPath:'德清水厂 / 二期 / 初沉池',unit:'预处理单元'},
+      {code:'W01-BIO2210',name:'叠螺机01',typePath:'电器 / 叠螺机',locPath:'德清水厂 / 一期 / 脱泥车间',unit:'污泥处理单元'},
+      {code:'W01-BIO2211',name:'叠螺机02',typePath:'电器 / 叠螺机',locPath:'德清水厂 / 一期 / 脱泥车间',unit:'污泥处理单元'},
+      {code:'W01-BIO2419',name:'污泥回流泵01',typePath:'泵类 / 污泥回流泵',locPath:'德清水厂 / 一期 / 二沉池',unit:'生化处理单元'},
+      {code:'W01-BIO2418',name:'污泥回流泵02',typePath:'泵类 / 污泥回流泵',locPath:'德清水厂 / 二期 / 二沉池',unit:'生化处理单元'},
+      {code:'W01-BIO2411',name:'加药泵01',typePath:'泵类 / 加药泵',locPath:'德清水厂 / 一期 / 磁混凝加药间',unit:'加药消毒单元'},
+      {code:'W01-BIO2412',name:'加药泵02',typePath:'泵类 / 加药泵',locPath:'德清水厂 / 一期 / 磁混凝加药间',unit:'加药消毒单元'},
+      {code:'W01-BIO2231',name:'电动阀门01',typePath:'管道阀门类 / 电动阀门',locPath:'德清水厂 / 一期 / 提升泵房',unit:'预处理单元'},
+      {code:'W01-BIO2433',name:'粗格栅01',typePath:'电器 / 格栅',locPath:'德清水厂 / 一期 / 提升泵房',unit:'预处理单元'},
+      {code:'W01-BIO2253',name:'潜水搅拌推流器08',typePath:'工艺设备 / 潜水搅拌推流器',locPath:'德清水厂 / 一期 / 厌氧池',unit:'生化处理单元'},
+      {code:'W01-BIO1806',name:'PAM制备装置',typePath:'加药设备 / PAM制备装置',locPath:'德清水厂 / 一期 / 磁混凝加药间',unit:'污泥处理单元'}
+    ];
+    const deviceOf=code=>DEVICES.find(d=>d.code===code);
+    function mk(o){
+      const d=deviceOf(o.deviceCode)||{};
+      const a=deviceOf(o.altCode)||{};
+      return {code:'',deviceCode:'',deviceName:d.name||'',typePath:d.typePath||'',locPath:d.locPath||'',unit:d.unit||'',type:'计划',reason:'',start:'',end:'',workOrder:'',altCode:'',altName:a.name||'',altResult:'',...o};
+    }
+    const RECORDS=[
+      mk({code:'TJ20261222001',deviceCode:'W01-BIO2221',type:'计划',reason:'计划检修',start:'2026-12-22 08:05',end:'2026-12-22 16:20',workOrder:'MO261218002',altCode:'W01-BIO2222',altResult:'替代期间曝气量维持约70%，出水达标'}),
+      mk({code:'TJ20261222002',deviceCode:'W01-BIO2429',type:'计划',reason:'计划保养',start:'2026-12-23 09:00',end:'2026-12-23 13:00',workOrder:'MO261218001',altCode:'W01-BIO2428',altResult:'预计满足当班提升能力'}),
+      mk({code:'TJ20261221003',deviceCode:'W01-BIO2210',type:'计划',reason:'计划检修',start:'2026-12-21 08:30',end:'2026-12-21 14:50',workOrder:'MO261216003',altCode:'W01-BIO2211',altResult:'脱泥能力维持约80%'}),
+      mk({code:'TJ20261220004',deviceCode:'W01-BIO2201',type:'计划',reason:'计划保养',start:'2026-12-20 08:10',end:'2026-12-20 11:50',altResult:'降低进水量约10%，沉淀效果正常'}),
+      mk({code:'TJ20261219005',deviceCode:'W01-BIO2223',type:'计划',reason:'计划检修',start:'2026-12-19 14:00',end:'2026-12-19 20:10',workOrder:'MO261216007',altCode:'W01-BIO2222',altResult:'曝气量维持约65%，溶解氧稳定'}),
+      mk({code:'TJ20261218006',deviceCode:'W01-BIO2231',type:'计划',reason:'计划检修',start:'2026-12-18 09:00',end:'2026-12-18 11:00',workOrder:'MO261216003',altResult:'切至旁路阀门，水量无损失'}),
+      mk({code:'TJ20261217007',deviceCode:'W01-BIO2419',type:'计划',reason:'计划保养',start:'2026-12-17 08:00',end:'2026-12-17 12:30',altCode:'W01-BIO2418',altResult:'回流比维持正常'}),
+      mk({code:'TJ20261216008',deviceCode:'W01-BIO2411',type:'计划',reason:'计划保养',start:'2026-12-16 10:05',end:'2026-12-16 11:55',workOrder:'MO261216001',altCode:'W01-BIO2412',altResult:'加药量稳定，出水达标'}),
+      mk({code:'TJ20261215009',deviceCode:'W01-BIO2433',type:'计划',reason:'计划检修',start:'2026-12-15 08:00',end:'2026-12-15 10:20',altResult:'改人工清渣，栅前水位正常'}),
+      mk({code:'TJ20261214010',deviceCode:'W01-BIO1806',type:'计划',reason:'计划停电',start:'2026-12-14 08:00',end:'2026-12-14 13:10',altResult:'PAM制备暂停，污泥按计划外运处置'}),
+      mk({code:'TJ20261125011',deviceCode:'W01-BIO2253',type:'计划',reason:'计划检修',start:'2026-11-25 09:00',end:'2026-11-25 15:05',altResult:'由相邻设备兼顾搅拌，厌氧段效果略有下降'}),
+      mk({code:'TJ20261120012',deviceCode:'W01-BIO2063',type:'计划',reason:'计划保养',start:'2026-11-20 13:00',end:'2026-11-20 17:40',altResult:'降低进水量约10%，沉淀效果正常'}),
+      mk({code:'TJ20261221013',deviceCode:'W01-BIO2221',type:'非计划',reason:'机械故障-轴承异响',start:'2026-12-21 14:05',end:'2026-12-21 16:05',workOrder:'WO261221001',altCode:'W01-BIO2222',altResult:'切至备用鼓风机，曝气量下降约10%，出水达标'}),
+      mk({code:'TJ20261220014',deviceCode:'W01-BIO2429',type:'非计划',reason:'机械故障-叶轮堵塞',start:'2026-12-20 09:00',end:'2026-12-20 11:40',workOrder:'WO261220002',altCode:'W01-BIO2428',altResult:'提升能力维持，进水量未受影响'}),
+      mk({code:'TJ20261219015',deviceCode:'W01-BIO2063',type:'非计划',reason:'电气故障-变频器故障',start:'2026-12-19 22:00',end:'2026-12-20 01:15',workOrder:'WO261219001',altResult:'改人工巡检排泥，出水未受影响'}),
+      mk({code:'TJ20261218016',deviceCode:'W01-BIO2210',type:'非计划',reason:'机械故障-滤布跑偏',start:'2026-12-18 10:25',end:'2026-12-18 12:00',workOrder:'WO261218002',altCode:'W01-BIO2211',altResult:'脱泥能力维持'}),
+      mk({code:'TJ20261217017',deviceCode:'W01-BIO2231',type:'非计划',reason:'电气故障-执行器跳闸',start:'2026-12-17 08:10',end:'2026-12-17 08:45',workOrder:'WO261217001',altResult:'切至手动旁路，水量无影响'}),
+      mk({code:'TJ20261216018',deviceCode:'W01-BIO2418',type:'非计划',reason:'机械故障-密封渗漏',start:'2026-12-16 16:00',end:'2026-12-16 17:10',altCode:'W01-BIO2419',altResult:'切换回流泵01，回流比恢复正常'}),
+      mk({code:'TJ20261215019',deviceCode:'W01-BIO2428',type:'非计划',reason:'公用工程-停电',start:'2026-12-15 07:40',end:'2026-12-15 11:20',workOrder:'WO261215002',altCode:'W01-BIO2429',altResult:'进水量下降约30%，应急电源投运'}),
+      mk({code:'TJ20261214020',deviceCode:'W01-BIO2433',type:'非计划',reason:'机械故障-链条卡阻',start:'2026-12-14 13:05',end:'2026-12-14 13:35',workOrder:'WO261214001',altResult:'改人工清渣，栅前水位可控'}),
+      mk({code:'TJ20261125021',deviceCode:'W01-BIO2223',type:'非计划',reason:'电气故障-软启故障',start:'2026-11-25 09:00',end:'2026-11-25 12:00',workOrder:'WO261125002',altCode:'W01-BIO2222',altResult:'二期曝气由鼓风机02兼顾，溶解氧略有下降'}),
+      mk({code:'TJ20261120022',deviceCode:'W01-BIO2201',type:'非计划',reason:'机械故障-刮板磨损',start:'2026-11-20 14:00',end:'2026-11-20 16:30',workOrder:'WO261120001',altResult:'改人工排泥，出水未受影响'}),
+      mk({code:'TJ20261210023',deviceCode:'W01-BIO2429',type:'非计划',reason:'机械故障-叶轮堵塞',start:'2026-12-10 08:20',end:'2026-12-10 10:00',altCode:'W01-BIO2428',altResult:'短时切换备用泵，提升能力正常'})
+    ];
+
+    let applied={from:DEFAULT_FROM,to:DEFAULT_TO,scope:'所有设备',unit:'全部'};
+    let devPage=1;
+    const DEV_PAGE_SIZE=10;
+    let devRowsCache=[];
+
+    function durMin(r){
+      if(!r.start||!r.end)return null;
+      const s=new Date(r.start.replace(' ','T')),e=new Date(r.end.replace(' ','T'));
+      if(isNaN(s)||isNaN(e))return null;
+      const m=Math.round((e-s)/60000);
+      return m>0?m:null;
+    }
+    function fmtH(min){return min==null?'—':(min/60).toFixed(2)}
+    function dateOf(str){return new Date(String(str).slice(0,10)+'T00:00:00')}
+    function fmtMD(d){const p=n=>String(n).padStart(2,'0');return `${p(d.getMonth()+1)}/${p(d.getDate())}`}
+    function fmtYMD(d){const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
+    
+    function filtered(){
+      return RECORDS.filter(r=>{
+        if(durMin(r)==null)return false;
+        const d=r.start.slice(0,10);
+        if(applied.from&&d<applied.from)return false;
+        if(applied.to&&d>applied.to)return false;
+        if(applied.scope==='核心工艺设备'&&!CORE_DEVICES.has(r.deviceCode))return false;
+        if(applied.scope==='工艺设备'&&!PROCESS_DEVICES.has(r.deviceCode))return false;
+        if(applied.unit&&applied.unit!=='全部'&&(r.unit||'其他')!==applied.unit)return false;
+        return true;
+      });
+    }
+
+    function exportDevCsv(){
+      if(!devRowsCache.length)return;
+      const head=['设备编码','设备名称','设备类型路径','设备位置路径','计划次数','非计划次数','总次数','停机时长(小时)','最近停机时间'];
+      const lines=[head,...devRowsCache.map(m=>[m.code,m.name,m.typePath,m.locPath,m.plan,m.unplan,m.plan+m.unplan,fmtH(m.min),m.last])];
+      const csv=lines.map(rs=>rs.map(v=>{const s=String(v??'');return /[",\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s}).join(',')).join('\r\n');
+      const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download=`按设备分析_${applied.from||'不限'}_${applied.to||'不限'}.csv`;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }
+
+    const ICONS={
+      count:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+      dur:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+      avg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
+      dev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M7 12h2M15 12h2M7 16h2M15 16h2"/></svg>'
+    };
+
+    function donutHtml(planMin,unplanMin,totalMin){
+      const R=46,C=2*Math.PI*R;
+      const p=totalMin>0?planMin/totalMin:0;
+      const planLen=p*C,unplanLen=Math.max(0,(1-p)*C);
+      const arcs=totalMin>0
+        ? `<circle cx="56" cy="56" r="${R}" fill="none" stroke="var(--gold-web)" stroke-width="12" stroke-dasharray="${planLen.toFixed(2)} ${C.toFixed(2)}"></circle>
+           <circle cx="56" cy="56" r="${R}" fill="none" stroke="var(--err)" stroke-width="12" stroke-dasharray="${unplanLen.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-planLen).toFixed(2)}" transform="rotate(0 56 56)"></circle>`
+        : '';
+      return `<div class="donut">
+        <svg viewBox="0 0 112 112" role="img" aria-label="计划与非计划停机时长占比">
+          <circle cx="56" cy="56" r="${R}" fill="none" stroke="var(--bg-deep)" stroke-width="12"></circle>
+          <g transform="rotate(-90 56 56)">${arcs}</g>
+        </svg>
+        <div class="donut__center"><span class="donut__num">${fmtH(totalMin)}</span><span class="donut__cap">总时长（小时）</span></div>
+      </div>`;
+    }
+
+    
+    function render(){
+      const rows=filtered();
+      const count=rows.length;
+      const totalMin=rows.reduce((s,r)=>s+durMin(r),0);
+      const planRows=rows.filter(r=>r.type==='计划'),unplanRows=rows.filter(r=>r.type==='非计划');
+      const planMin=planRows.reduce((s,r)=>s+durMin(r),0),unplanMin=unplanRows.reduce((s,r)=>s+durMin(r),0);
+      const deviceCount=new Set(rows.map(r=>r.deviceCode)).size;
+      const rangeText=`${applied.from||'不限'} 至 ${applied.to||'不限'}`;
+
+      // 趋势：<=45天按日，否则按周
+      const sortedDates=rows.map(r=>r.start.slice(0,10)).sort();
+      const fromDate=applied.from||sortedDates[0]||DEFAULT_FROM;
+      const toDate=applied.to||sortedDates[sortedDates.length-1]||DEFAULT_TO;
+      const startD=dateOf(fromDate),endD=dateOf(toDate);
+      const dayCount=Math.max(1,Math.round((endD-startD)/86400000)+1);
+      const buckets=[];
+      if(dayCount>45){
+        for(let d=new Date(startD);d<=endD;d.setDate(d.getDate()+7)){
+          const e=new Date(d);e.setDate(d.getDate()+6);if(e>endD)e.setTime(endD.getTime());
+          buckets.push({from:fmtYMD(d),to:fmtYMD(e),label:fmtMD(d),min:0,count:0});
+        }
+      }else{
+        for(let i=0;i<dayCount;i++){const d=new Date(startD);d.setDate(startD.getDate()+i);buckets.push({from:fmtYMD(d),to:fmtYMD(d),label:fmtMD(d),min:0,count:0})}
+      }
+      rows.forEach(r=>{const d=r.start.slice(0,10);const b=buckets.find(x=>d>=x.from&&d<=x.to);if(b){b.min+=durMin(r);b.count++}});
+      const maxMin=Math.max(1,...buckets.map(b=>b.min));
+      const peak=buckets.reduce((a,b)=>b.min>a.min?b:a,buckets[0]);
+      const labelStep=Math.max(1,Math.ceil(buckets.length/12));
+      const peakIdx=buckets.findIndex(b=>b===peak);
+      const trendHtml=buckets.some(b=>b.min>0)
+        ? `<div class="trend-chart">
+            <div class="trend-y"><span>${(maxMin/60).toFixed(1)}</span><span>${(maxMin/120).toFixed(1)}</span><span>0</span></div>
+            <div class="chart-scroll"><div class="chart-bars">${buckets.map((b,i)=>{const toLabel=b.to!==b.from?`–${fmtMD(dateOf(b.to))}`:'';const show=i%labelStep===0||i===buckets.length-1;const isPeak=i===peakIdx&&b.min>0;return `<div class="bar-col${isPeak?' is-peak':''}" title="${b.label}${toLabel}：${fmtH(b.min)} 小时 / ${b.count} 次"><div class="bar-track">${isPeak?`<span class="bar-peak">峰值 ${fmtH(b.min)} 小时</span>`:`<span class="bar-val">${b.min>0?fmtH(b.min):''}</span>`}<div class="bar" style="height:${Math.max(2,Math.round(b.min/maxMin*100))}%"></div></div><span class="bar-label${show?'':' is-hidden'}">${b.label}</span></div>`}).join('')}</div></div>
+          </div>`
+        : '<div class="chart-empty">所选范围内暂无数据</div>';
+
+      // 按设备
+      const devMap=new Map();
+      rows.forEach(r=>{
+        const m=devMap.get(r.deviceCode)||{code:r.deviceCode,name:r.deviceName,typePath:r.typePath,locPath:r.locPath,plan:0,unplan:0,min:0,last:''};
+        r.type==='计划'?m.plan++:m.unplan++;
+        m.min+=durMin(r);
+        if(r.start>m.last)m.last=r.start;
+        devMap.set(r.deviceCode,m);
+      });
+      const devRows=[...devMap.values()].sort((a,b)=>b.min-a.min||b.plan+b.unplan-(a.plan+a.unplan));
+      devRowsCache=devRows;
+      const devPages=Math.max(1,Math.ceil(devRows.length/DEV_PAGE_SIZE));
+      if(devPage>devPages)devPage=devPages;
+      if(devPage<1)devPage=1;
+      const devPageRows=devRows.slice((devPage-1)*DEV_PAGE_SIZE,devPage*DEV_PAGE_SIZE);
+      const devHtml=devRows.length
+        ? `<div class="vc-table-block stat-table"><table class="vc-table">
+            <thead><tr><th>设备编码</th><th>设备名称</th><th>设备类型路径</th><th>设备位置路径</th><th class="vc-table__num">计划次数</th><th class="vc-table__num">非计划次数</th><th class="vc-table__num">总次数</th><th class="vc-table__num">停机时长(小时)</th><th>最近停机时间</th></tr></thead>
+            <tbody>${devPageRows.map(m=>`<tr><td class="vc-table__mono">${esc(m.code)}</td><td class="cell-strong wrap">${esc(m.name)}</td><td class="wrap">${esc(m.typePath)}</td><td class="wrap">${esc(m.locPath)}</td><td class="vc-table__num"><span class="vc-tag tag-plan">${m.plan}</span></td><td class="vc-table__num"><span class="vc-tag ${m.unplan?'tag-unplan':'vc-tag--muted'}">${m.unplan}</span></td><td class="vc-table__num">${m.plan+m.unplan}</td><td class="vc-table__num hours-cell">${fmtH(m.min)}</td><td class="vc-table__mono">${esc(m.last)}</td></tr>`).join('')}</tbody>
+          </table></div>
+          <footer class="vc-pager dev-pager"><span class="vc-pager__total">共 ${devRows.length} 条</span><span class="vc-pager__info">第 ${devPage} / ${devPages} 页</span><div class="vc-pager__right"><button class="vc-pager__btn" id="prevDev" type="button" ${devPage===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextDev" type="button" ${devPage===devPages?'disabled':''}>下一页</button></div></footer>`
+        : '<div class="chart-empty">所选范围内暂无数据</div>';
+
+      // 计划 / 非计划构成
+      const planPct=totalMin?Math.round(planMin/totalMin*100):0;
+      const unplanPct=totalMin?100-planPct:0;
+      // 停机率 = 对应停机总时长 ÷ 设备总运行时长 × 100%；设备总运行时长（演示口径）= 涉及设备数 × 统计周期时长 − 停机总时长
+      const periodHours=dayCount*24;
+      const devRunHours=Math.max(1,deviceCount*periodHours-totalMin/60);
+      const planRate=count?planMin/60/devRunHours*100:0;
+      const unplanRate=count?unplanMin/60/devRunHours*100:0;
+      const compHtml=`<div class="rate-grid">
+          <div class="rate-tile rate-tile--plan"><div class="rate-tile__label"><i></i>计划停机率</div><div class="rate-tile__value">${planRate.toFixed(2)}<span>%</span></div></div>
+          <div class="rate-tile rate-tile--unplan"><div class="rate-tile__label"><i></i>非计划停机率</div><div class="rate-tile__value">${unplanRate.toFixed(2)}<span>%</span></div></div>
+        </div>
+        <p class="rate-note">停机率 = 对应停机总时长 ÷ 设备总运行时长 × 100%（设备总运行时长按统计周期内涉及设备运行时长合计估算）</p>
+        <h3 class="comp-title">停机时长占比</h3>`+(count
+        ? `<div class="comp-body">
+            ${donutHtml(planMin,unplanMin,totalMin)}
+            <div class="comp-list">
+              <div class="comp-row comp-row--plan">
+                <div class="comp-row__top"><span class="comp-row__name"><i></i>计划停机</span><span class="comp-row__pct">${planPct}%</span></div>
+                <div class="comp-row__track"><div class="comp-row__bar" style="width:${planPct}%"></div></div>
+                <div class="comp-row__meta">${planRows.length} 次 · ${fmtH(planMin)} 小时</div>
+              </div>
+              <div class="comp-row comp-row--unplan">
+                <div class="comp-row__top"><span class="comp-row__name"><i></i>非计划停机</span><span class="comp-row__pct">${unplanPct}%</span></div>
+                <div class="comp-row__track"><div class="comp-row__bar" style="width:${unplanPct}%"></div></div>
+                <div class="comp-row__meta">${unplanRows.length} 次 · ${fmtH(unplanMin)} 小时</div>
+              </div>
+            </div>
+          </div>`
+        : '<div class="chart-empty">所选范围内暂无数据</div>');
+
+      const avgMin=count?totalMin/count:0;
+      $('stats').innerHTML=`
+        <div class="kpi-grid">
+          <div class="kpi kpi--count">
+            <span class="kpi__icon">${ICONS.count}</span>
+            <div class="kpi__body">
+              <div class="kpi__label">停机次数</div>
+              <div class="kpi__value">${count}<span class="kpi__unit">次</span></div>
+              <div class="kpi__sub"><span><i class="dot dot--plan"></i>计划 ${planRows.length}</span><span><i class="dot dot--unplan"></i>非计划 ${unplanRows.length}</span></div>
+            </div>
+          </div>
+          <div class="kpi kpi--dur">
+            <span class="kpi__icon">${ICONS.dur}</span>
+            <div class="kpi__body">
+              <div class="kpi__label">停机总时长</div>
+              <div class="kpi__value">${fmtH(totalMin)}<span class="kpi__unit">小时</span></div>
+              <div class="kpi__sub"><span><i class="dot dot--plan"></i>计划 ${fmtH(planMin)}</span><span><i class="dot dot--unplan"></i>非计划 ${fmtH(unplanMin)}</span></div>
+            </div>
+          </div>
+          <div class="kpi kpi--avg">
+            <span class="kpi__icon">${ICONS.avg}</span>
+            <div class="kpi__body">
+              <div class="kpi__label">平均单次停机时长</div>
+              <div class="kpi__value">${fmtH(avgMin)}<span class="kpi__unit">小时</span></div>
+              <div class="kpi__sub"><span>停机总时长 ÷ 停机次数</span></div>
+            </div>
+          </div>
+          <div class="kpi kpi--dev">
+            <span class="kpi__icon">${ICONS.dev}</span>
+            <div class="kpi__body">
+              <div class="kpi__label">涉及设备数</div>
+              <div class="kpi__value">${deviceCount}<span class="kpi__unit">台</span></div>
+              <div class="kpi__sub"><span>统计范围内设备</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-cols">
+          <div class="panel stat-panel">
+            <div class="panel-head">
+              <div><h2>停机时长趋势</h2></div>
+              <div class="head-extra"><span class="mini-stat">日均 <b>${fmtH(totalMin/dayCount)}</b> 小时</span></div>
+            </div>
+            ${trendHtml}
+          </div>
+          <div class="panel stat-panel">
+            <div class="panel-head">
+              <div><h2>计划 / 非计划停机分析</h2></div>
+            </div>
+            ${compHtml}
+          </div>
+        </div>
+
+        <div class="panel stat-panel">
+          <div class="panel-head">
+            <div><h2>按设备分析</h2></div>
+            <div class="head-extra"><button class="vc-btn vc-btn--sm" type="button" id="exportDev" ${devRows.length?'':'disabled'}>导出</button></div>
+          </div>
+          ${devHtml}
+        </div>`;
+      const prev=$('prevDev'),next=$('nextDev');
+      if(prev)prev.onclick=()=>{if(devPage>1){devPage--;render()}};
+      if(next)next.onclick=()=>{if(devPage<devPages){devPage++;render()}};
+      const ex=$('exportDev');
+      if(ex)ex.onclick=exportDevCsv;
+    }
+
+    $('search').onclick=()=>{
+      let from=$('q-start').value,to=$('q-end').value;
+      if(from&&to&&from>to){const t=from;from=to;to=t}
+      applied={from,to,scope:$('q-scope').value,unit:$('q-unit').value};
+      devPage=1;
+      render();
+    };
+    $('reset').onclick=()=>{
+      $('q-start').value=DEFAULT_FROM;$('q-end').value=DEFAULT_TO;$('q-scope').value='所有设备';$('q-unit').value='全部';
+      applied={from:DEFAULT_FROM,to:DEFAULT_TO,scope:'所有设备',unit:'全部'};
+      devPage=1;
+      render();
+    };
+
+    (function init(){
+      $('q-start').value=DEFAULT_FROM;$('q-end').value=DEFAULT_TO;$('q-scope').value='所有设备';$('q-unit').value='全部';
+      render();
+    })();
+  </script>
+</body>
+</html>

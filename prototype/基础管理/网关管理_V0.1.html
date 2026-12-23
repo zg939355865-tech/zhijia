@@ -172,7 +172,7 @@
     function edit(row){
       draft=row?{...row,originalId:row.id}:{id:'',name:'',status:'未知',first:'',last:'',plant:currentPlant,creator:currentUser,created:'',remark:'',originalId:null};
       stage(row?'编辑网关':'新增网关',[button('返回列表',showList),button('保存',save,'primary')]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('网关编码',input('id',draft.id),{required:true})}
         ${field('网关名称',input('name',draft.name),{required:true})}
         ${field('状态',statusTag(draft.status))}
@@ -198,7 +198,7 @@
 
     function view(row){
       stage('网关详情',[button('返回列表',showList)]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('网关编码',esc(row.id))}
         ${field('网关名称',esc(row.name))}
         ${field('状态',statusTag(row.status))}

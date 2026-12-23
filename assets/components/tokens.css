@@ -25,6 +25,7 @@
   --gold-web: #E39217;     /* 强调金（亮）：主按钮底、图标 */
   --gold-d: #C96F00;       /* 金色悬停／描边 */
   --gold-l: #FFC85E;       /* 主按钮渐变末端 */
+  --gold-soft: #FBE6BF;    /* 选择项选中底（金） */
   --steel: #84A0BD;        /* 中性钢蓝：装饰线、非活动节点 */
 
   /* ── 底色与边框 ──────────────────────────────────────────── */
@@ -116,7 +117,7 @@
   --navy: #E8F1FF; --navy-2: #CFE4F7; --navy-title: #E8F1FF;
   --ink: #E8F1FF; --body: #D8E7F8; --gray: #A3BAD8; --gray-l: #7E96B5;
   --teal: #2FD8FF; --teal-web: #4FE0FF; --teal-l: rgba(47, 216, 255, .38);
-  --gold: #FFB547; --gold-web: #FFB547; --gold-d: #E6A033; --gold-l: #FFD08A;
+  --gold: #FFB547; --gold-web: #FFB547; --gold-d: #E6A033; --gold-l: #FFD08A; --gold-soft: rgba(255, 181, 71, .22);
   --bg-page: #12203A; --bg-soft: #17273E; --bg-note: #182A42; --bg-callout: #22303F;
   --bg-head: #1B3A5C; --bg-deep: #0E1B30;
   --line: rgba(120, 180, 255, .24); --line-soft: rgba(120, 180, 255, .16);
@@ -155,8 +156,10 @@
   :root { --sh-card: none; --sh-pop: none; --nav-bg: #fff; --topbar-bg: #fff; }
 }
 
-/* 2026-11-11：污水厂业务原型，沿用vc组件的浅色场景令牌 */
-:root[data-scene="water-operations"] {
+/* 2026-11-11：污水厂业务原型，沿用vc组件的浅色场景令牌
+   2026-12-18：作用域从 :root 放宽到任意持有 data-scene 的元素——既有页面把场景属性放在 <main>，
+   原选择器导致水务令牌未生效，vc 主按钮回退组件库默认金色渐变。 */
+[data-scene="water-operations"] {
  --btn-primary-bg:var(--teal);--btn-primary-fg:#FFFFFF;--btn-primary-hover:var(--navy-2);
  --sh-card:none;--panel-line:var(--line-soft);--table-head-bg:var(--bg-soft);--table-head-fg:var(--gray);
 }

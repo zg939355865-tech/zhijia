@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>保养记录</title>
+  <!--
+    2026-12-18：依据用户截图生成保养记录原型。
+    菜单依据：智驾_菜单页_V0.1.html「设备管理／设备保养／保养记录」。
+    业务口径：
+    1. 保养记录为保养工单逐项执行结果的只读台账；列表字段：设备编码、设备名称、保养项编码、保养项、保养类型、保养部位、保养内容、保养时间、是否完成、保养人、保养工单、工单名称、工单状态、所属工厂、备注、操作。
+    2. 查询条件：设备编码或名称、保养项、保养类型、是否完成、保养工单、工单状态、保养人、保养时间范围。
+    3. 记录按保养时间倒序（未执行记录排在已执行之后）；行内操作改为“照片”，点击查看现场照片，原详情页取消。
+    4. 记录不提供新增、编辑、删除、勾选批量操作；列表页头仅保留导出；状态采用文字＋颜色标签；分页默认5条，可选5/10/20/50。
+    5. 保养时间为空表示该项尚未执行；是否完成与工单状态一致反映执行进度；无照片的记录显示灰色“照片”，点击提示暂无照片。
+    演示假设（待确认）：记录由保养工单逐项生成；样例设备、保养项、工单与时间均为演示数据；截图分页显示共 47 条，原型以 19 条样例示意分页。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:8px;justify-content:flex-start}
+    .list .vc-table th.vc-table__ops,.list .vc-table td.vc-table__ops{position:sticky;right:0;z-index:3;min-width:110px;background:var(--panel-bg);box-shadow:-2px 0 3px #14263d12}
+    .list .vc-table th.vc-table__ops{z-index:5;background:var(--bg-soft);text-align:left}
+    .list .vc-table tbody tr:hover td.vc-table__ops{background:#f8fbfc}
+    .list .vc-table tbody tr.is-selected td.vc-table__ops{background:var(--info-bg)}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .photo-modal{width:min(880px,92vw)}
+    .photo-meta{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:14px;color:var(--gray);font-size:12px}
+    .photo-large{display:flex;justify-content:center}
+    .photo-large svg{width:100%;height:auto;max-height:520px;border:1px solid var(--line-soft);border-radius:4px}
+    .photo-empty{height:220px;display:flex;align-items:center;justify-content:center;color:var(--gray);background:var(--bg-soft);border:1px dashed var(--line);border-radius:4px}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search .vc-search__ops,.vc-search[data-ops-inline="true"][data-ops-start] .vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.range-inputs{flex-wrap:wrap}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">保养记录</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="vc-search" id="query" data-ops-inline="true" data-ops-start="3">
+      <div class="vc-search__item"><label for="q-deviceKeyword">设备编码或名称</label><input class="vc-input" id="q-deviceKeyword" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-itemName">保养项</label><input class="vc-input" id="q-itemName" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-maintType">保养类型</label><select class="vc-select" id="q-maintType"><option value="">请选择</option><option>日常保养</option><option>月度保养</option><option>季度保养</option><option>年度保养</option></select></div>
+      <div class="vc-search__item"><label for="q-done">是否完成</label><select class="vc-select" id="q-done"><option value="">请选择</option><option>是</option><option>否</option></select></div>
+      <div class="vc-search__item"><label for="q-orderCode">保养工单</label><input class="vc-input" id="q-orderCode" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-orderStatus">工单状态</label><select class="vc-select" id="q-orderStatus"><option value="">请选择</option><option>待接单</option><option>保养中</option><option>已保养</option><option>已过期</option></select></div>
+      <div class="vc-search__item"><label for="q-keeper">保养人</label><input class="vc-input" id="q-keeper" placeholder="请输入"></div>
+      <div class="vc-search__item range"><label>保养时间</label><span class="range-inputs"><input class="vc-input" type="date" id="q-start" aria-label="保养时间起"><span>至</span><input class="vc-input" type="date" id="q-end" aria-label="保养时间止"></span></div>
+      <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table" style="--table-min:2090px">
+          <colgroup>
+            <col style="width:110px"><col style="width:180px"><col style="width:150px"><col style="width:130px"><col style="width:110px"><col style="width:100px"><col style="width:220px"><col style="width:150px"><col style="width:90px"><col style="width:90px"><col style="width:160px"><col style="width:150px"><col style="width:100px"><col style="width:110px"><col style="width:160px"><col style="width:80px">
+          </colgroup>
+          <thead>
+            <tr><th class="vc-table__mono">设备编码</th><th>设备名称</th><th class="vc-table__mono">保养项编码</th><th>保养项</th><th>保养类型</th><th>保养部位</th><th>保养内容</th><th>保养时间</th><th>是否完成</th><th>保养人</th><th class="vc-table__mono">保养工单</th><th>工单名称</th><th>工单状态</th><th>所属工厂</th><th>备注</th><th class="vc-table__ops">操作</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+  </main>
+
+  <div class="vc-modal__mask" id="mask" hidden></div>
+  <div class="vc-modal photo-modal" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="vc-modal__head"><h3 id="dialogTitle">现场照片</h3><button class="vc-modal__close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="vc-modal__body" id="dialogBody"></div>
+    <div class="vc-modal__foot" id="dialogFoot"></div>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT='德清水厂';
+
+    // 样例数据：与保养项、保养计划、保养工单原型演示数据保持一致。
+    const BASE=[
+      {deviceCode:'W01-BIO2221',deviceName:'鼓风机01',itemCode:'1003',itemName:'更换皮带',maintType:'月度保养',part:'皮带',content:'检查皮带张紧度与磨损，开裂或打滑时更换。',maintTime:'2026-12-18 08:40:02',done:'是',keeper:'周琦',orderCode:'MO261218001',orderName:'更换皮带（备用机）:6月1次',orderStatus:'已保养'},
+      {deviceCode:'W01-BIO2201',deviceName:'刮泥机01',itemCode:'1002',itemName:'检查刮板',maintType:'月度保养',part:'刮板',content:'检查刮板磨损与固定螺栓，调整刮板间隙。',maintTime:'2026-12-17 16:20:44',done:'是',keeper:'陈国忠',orderCode:'MO261217002',orderName:'刮泥机保养:6月1次',orderStatus:'已保养'},
+      {deviceCode:'IS0001',deviceName:'氨氮在线监测仪03',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'2026-12-17 09:10:37',done:'是',keeper:'周琦',orderCode:'MO261217001',orderName:'探头清洗:7天1次',orderStatus:'已保养'},
+      {deviceCode:'W01-BIO2210',deviceName:'叠螺机01',itemCode:'1005',itemName:'轴承',maintType:'月度保养',part:'轴承',content:'检查轴承磨损与润滑状态，异响时更换。',maintTime:'2026-12-16 14:35:08',done:'是',keeper:'陈国忠',orderCode:'MO261216009',orderName:'叶轮油封检查:6月1次',orderStatus:'已保养'},
+      {deviceCode:'W01-BIO2210',deviceName:'叠螺机01',itemCode:'1004',itemName:'叶轮，油封',maintType:'月度保养',part:'齿轮',content:'检查叶轮与油封磨损情况，必要时更换。',maintTime:'2026-12-16 14:35:08',done:'是',keeper:'陈国忠',orderCode:'MO261216009',orderName:'叶轮油封检查:6月1次',orderStatus:'已保养'},
+      {deviceCode:'IS0002',deviceName:'PH在线监测仪03',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'2026-12-15 10:26:40',done:'是',keeper:'周琦',orderCode:'MO261216008',orderName:'探头清洗:7天1次',orderStatus:'已保养'},
+      {deviceCode:'W01-BIO2419',deviceName:'污泥回流泵01',itemCode:'1008',itemName:'更换机油',maintType:'月度保养',part:'电机',content:'排放旧机油，更换同型号机油并检查油封。',maintTime:'2026-12-15 18:02:55',done:'是',keeper:'陈国忠',orderCode:'MO261215001',orderName:'更换机油:6月1次',orderStatus:'已保养'},
+      {deviceCode:'W01-BIO2412',deviceName:'计量泵01',itemCode:'1011',itemName:'清洗泵头',maintType:'月度保养',part:'泵头',content:'拆洗泵头，清理结垢与残留药剂。',maintTime:'2026-12-14 15:20:11',done:'是',keeper:'周琦',orderCode:'MO261214001',orderName:'清洗泵头:3月1次',orderStatus:'已保养'},
+      {deviceCode:'W01-BIO2231',deviceName:'电动阀门01',itemCode:'1006',itemName:'检查或更换阀门',maintType:'月度保养',part:'阀门',content:'检查阀门开关是否灵活，密封面渗漏时更换阀芯。',maintTime:'2026-12-13 14:10:49',done:'是',keeper:'陈国忠',orderCode:'MO261213001',orderName:'检查或更换阀门:6月1次',orderStatus:'已保养'},
+      {deviceCode:'W01-BIO2411',deviceName:'加药泵01',itemCode:'1010',itemName:'加润滑油',maintType:'月度保养',part:'泵头',content:'检查加药泵泵头油位并补充润滑油。',maintTime:'2026-12-12 11:05:26',done:'是',keeper:'周琦',orderCode:'MO261212001',orderName:'加润滑油:6月1次',orderStatus:'已保养'},
+      {deviceCode:'W01-BIO2431',deviceName:'污泥泵01',itemCode:'1009',itemName:'更换机油',maintType:'月度保养',part:'电机',content:'排放旧机油，更换同型号机油并检查油封。',maintTime:'2026-12-11 09:40:31',done:'是',keeper:'陈国忠',orderCode:'MO261211001',orderName:'更换机油:6月1次',orderStatus:'已保养'},
+      {deviceCode:'IS0003',deviceName:'ORP在线检测仪08',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'',done:'否',keeper:'',orderCode:'MO261216007',orderName:'探头清洗:7天1次',orderStatus:'保养中'},
+      {deviceCode:'IS0011',deviceName:'溶解氧在线检测仪01',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'',done:'否',keeper:'',orderCode:'MO261218002',orderName:'探头清洗:7天1次',orderStatus:'待接单'},
+      {deviceCode:'IS0006',deviceName:'亚硝氮在线检测仪02',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'',done:'否',keeper:'',orderCode:'MO261216001',orderName:'探头清洗:7天1次',orderStatus:'待接单'},
+      {deviceCode:'IS0008',deviceName:'氨氮在线监测仪02',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'',done:'否',keeper:'',orderCode:'MO261216002',orderName:'探头清洗:7天1次',orderStatus:'待接单'},
+      {deviceCode:'IS0012',deviceName:'污泥浓度在线检测仪01',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'',done:'否',keeper:'',orderCode:'MO261216003',orderName:'探头清洗:7天1次',orderStatus:'已过期'},
+      {deviceCode:'IS0010',deviceName:'ORP在线检测仪04',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'',done:'否',keeper:'',orderCode:'MO261216004',orderName:'探头清洗:7天1次',orderStatus:'待接单'},
+      {deviceCode:'IS0004',deviceName:'溶解氧在线检测仪04',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'',done:'否',keeper:'',orderCode:'MO261216005',orderName:'探头清洗:7天1次',orderStatus:'待接单'},
+      {deviceCode:'IS0005',deviceName:'污泥浓度在线检测仪03',itemCode:'1007',itemName:'清洗探头',maintType:'日常保养',part:'探头',content:'取出探头清洗表面附着物，复位后核对测量值。',maintTime:'',done:'否',keeper:'',orderCode:'MO261216006',orderName:'探头清洗:7天1次',orderStatus:'待接单'}
+    ];
+    const RECORDS=BASE.map(r=>({...r,plant:PLANT,remark:'',photos:r.done==='是'?1:0}));
+
+    let query={deviceKeyword:'',itemName:'',maintType:'',done:'',orderCode:'',orderStatus:'',keeper:'',start:'',end:''};
+    let page=1,size=5;
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function doneTag(v){return `<span class="vc-tag ${v==='是'?'vc-tag--ok':'vc-tag--warn'}">${esc(v)}</span>`}
+    function orderTag(s){return `<span class="vc-tag ${s==='已保养'?'vc-tag--ok':s==='保养中'?'vc-tag--info':s==='已过期'?'vc-tag--err':'vc-tag--warn'}">${esc(s)}</span>`}
+    function filtered(){
+      return RECORDS.filter(r=>
+        (!query.deviceKeyword||r.deviceCode.toLowerCase().includes(query.deviceKeyword.toLowerCase())||r.deviceName.includes(query.deviceKeyword))&&
+        (!query.itemName||r.itemName.includes(query.itemName))&&
+        (!query.maintType||r.maintType===query.maintType)&&
+        (!query.done||r.done===query.done)&&
+        (!query.orderCode||r.orderCode.toLowerCase().includes(query.orderCode.toLowerCase()))&&
+        (!query.orderStatus||r.orderStatus===query.orderStatus)&&
+        (!query.keeper||r.keeper.includes(query.keeper))&&
+        (!query.start||(r.maintTime&&r.maintTime.slice(0,10)>=query.start))&&
+        (!query.end||(r.maintTime&&r.maintTime.slice(0,10)<=query.end))
+      ).sort((a,b)=>(b.maintTime||'').localeCompare(a.maintTime||'')||b.orderCode.localeCompare(a.orderCode));
+    }
+
+    function showList(){
+      $('title').textContent='保养记录';$('query').hidden=false;$('list').hidden=false;
+      renderList();
+    }
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([button('导出',()=>{})]);
+      $('tbody').innerHTML=visible.map((r,i)=>`<tr>
+        <td class="vc-table__mono">${esc(r.deviceCode)}</td>
+        <td>${esc(r.deviceName)}</td>
+        <td class="vc-table__mono">${esc(r.itemCode)}</td>
+        <td>${esc(r.itemName)}</td>
+        <td><span class="vc-tag vc-tag--muted">${esc(r.maintType)}</span></td>
+        <td>${esc(r.part)}</td>
+        <td>${esc(r.content)}</td>
+        <td>${esc(r.maintTime)||'—'}</td>
+        <td>${doneTag(r.done)}</td>
+        <td>${esc(r.keeper)||'—'}</td>
+        <td class="vc-table__mono">${esc(r.orderCode)}</td>
+        <td>${esc(r.orderName)}</td>
+        <td>${orderTag(r.orderStatus)}</td>
+        <td>${esc(r.plant)}</td>
+        <td>${esc(r.remark)||'—'}</td>
+        <td class="vc-table__ops"><span class="row-ops">${r.photos?`<button class="vc-table__link" type="button" data-photo="${i}">照片</button>`:'<span class="vc-muted" title="暂无照片">照片</span>'}</span></td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="16">暂无数据</td></tr>';
+      document.querySelectorAll('[data-photo]').forEach(el=>el.onclick=()=>openPhotos(visible[+el.dataset.photo]));
+      $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${page===pages?'disabled':''}>下一页</button></div>`;
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+      $('prevPage').onclick=()=>{page--;renderList()};
+      $('nextPage').onclick=()=>{page++;renderList()};
+    }
+
+    function photoLargeSvg(){return '<svg viewBox="0 0 960 540" role="img" aria-label="现场照片演示图"><defs><linearGradient id="phg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCE6F1"/><stop offset="1" stop-color="#EEF3F9"/></linearGradient></defs><rect width="960" height="540" fill="url(#phg)"/><circle cx="760" cy="120" r="54" fill="#CFE4ED"/><path d="M0 420l210-170 140 110 180-150 430 250v80H0z" fill="#A9BFD4"/><text x="480" y="285" text-anchor="middle" font-size="24" fill="#54697F" font-family="sans-serif">现场照片（原型演示）</text></svg>'}
+    function openPhotos(r){
+      if(!r)return;
+      const meta=`<div class="photo-meta"><span>设备：${esc(r.deviceCode)} ${esc(r.deviceName)}</span><span>保养项：${esc(r.itemName)}</span><span>保养时间：${esc(r.maintTime)||'未执行'}</span></div>`;
+      $('dialogTitle').textContent='现场照片';
+      $('dialogBody').innerHTML=meta+(r.photos?`<div class="photo-large">${photoLargeSvg()}</div>`:'<div class="photo-empty">该保养项暂无现场照片。</div>');
+      $('dialogFoot').replaceChildren(button('关闭',closeDialog));
+      $('mask').hidden=false;$('dialog').hidden=false;$('dialog').scrollTop=0;
+    }
+    function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
+
+    $('dialogClose').onclick=closeDialog;
+    $('mask').onclick=closeDialog;
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeDialog()});
+    $('search').onclick=()=>{query={deviceKeyword:$('q-deviceKeyword').value.trim(),itemName:$('q-itemName').value.trim(),maintType:$('q-maintType').value,done:$('q-done').value,orderCode:$('q-orderCode').value.trim(),orderStatus:$('q-orderStatus').value,keeper:$('q-keeper').value.trim(),start:$('q-start').value,end:$('q-end').value};page=1;renderList()};
+    $('reset').onclick=()=>{['q-deviceKeyword','q-itemName','q-orderCode','q-keeper','q-start','q-end'].forEach(id=>$(id).value='');$('q-maintType').value='';$('q-done').value='';$('q-orderStatus').value='';query={deviceKeyword:'',itemName:'',maintType:'',done:'',orderCode:'',orderStatus:'',keeper:'',start:'',end:''};page=1;renderList()};
+    showList();
+  </script>
+</body>
+</html>

@@ -212,7 +212,7 @@
     function edit(row){
       draft=row?{...row}:{id:'',materialCode:'',materialName:'',inspectType:'',inspectItem:'',method:'',standard:'',photo:'是',status:'启用',plant:plant,creator:currentUser,created:'',remark:''};
       stage(row?'编辑IQC检验标准':'新增IQC检验标准',[button('返回列表',showList),button('保存',save,'primary')]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('物料编码',`<button type="button" class="control supplier-select" id="f-material" data-code="${esc(draft.materialCode)}" title="${esc(draft.materialCode)||'请选择'}" aria-label="选择物料"><span class="supplier-text">${esc(draft.materialCode)||'请选择'}</span><svg class="supplier-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg></button>`,{required:true})}
         ${field('物料名称',input('materialName',draft.materialName,true))}
         ${field('检验类型',select('type',inspectTypes,draft.inspectType),{required:true})}
@@ -262,7 +262,7 @@
     }
     function view(row){
       stage('IQC检验标准详情',[button('返回列表',showList)]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('物料编码',`<span class="mtext">${esc(row.materialCode)}</span>`)}
         ${field('物料名称',`<span class="mtext">${esc(row.materialName)}</span>`)}
         ${field('检验类型',`<span class="mtext">${esc(row.inspectType)}</span>`)}

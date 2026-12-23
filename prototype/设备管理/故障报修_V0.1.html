@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>故障报修</title>
+  <!--
+    2026-12-21：依据用户截图生成故障报修原型。
+    菜单依据：智驾_菜单页_V0.1.html「设备管理／设备维修／故障报修」。
+    业务口径：
+    1. 列表字段：报修工单、状态、紧急程度、设备编码、设备名称、设备位置编码、设备位置、设备位置路径、来源、来源单据、处理人、报修人、报修时间、操作（派单、编辑、删除）；查询条件：报修工单、设备名称或编码、状态、报修人、来源、来源单据、报修时间（范围）。2026-12-21调整：列表不增加是否停机列；去除影响范围字段。2026-12-21调整：查询条件增加报修时间范围；新增、编辑去除设备下拉，改为设备编码弹窗选择（弹窗列表：序号、设备编码、设备名称、设备类型、设备位置、设备位置路径；查询条件：关键字）。
+    2. 报修工单点击进入详情；新增、编辑、详情、派单使用页面视图（截图中的弹窗仅作字段参考）；新增、编辑标题行右侧为“返回列表、保存”，派单为“返回列表、提交”。
+    3. 新增、编辑字段：报修工单（保存后生成）、设备编码（必填，选择器按钮“文本+搜索图标”样式参照 IQC检验标准物料编码选择，点击打开设备选择弹窗；弹窗查询区四列栅格、标签在上，列表含选择（单选）、序号、设备编码、设备名称、设备类型、设备位置、设备位置路径，查询条件为关键字）、设备名称、设备位置编码、设备位置、设备位置路径（只读，随设备选择带出）、所属工厂、报修人、报修时间、紧急程度（必填）、是否停机（否/是，默认否）、停机开始时间（是否停机为是时必填，默认取报修时间）、来源（只读，自动识别：新增默认人工提报，告警跟踪工单触发为告警触发）、来源单据（只读，告警触发时记录告警编号）、故障描述（必填，纯文本多行，单独成行）、现场照片；详情、派单基础信息字段与之一致（详情另含状态）。
+    4. 派单信息字段：派单时间（只读）、处理人（必填，下拉多选）、备注（单行输入）。
+    5. 待派单可派单、编辑、删除；已派单后行内派单、编辑、删除不可用；批量删除仅删除待派单记录。勾选整行浅青高亮，查询或重置后取消勾选。
+    6. 列表按报修时间倒序；分页默认5条，可选5/10/20/50；勾选列与报修工单列固定左侧，操作列固定右侧；删除不二次确认、不提示成功。
+    7. 输入框、下拉、多行文本聚焦或输入时不显示高亮描边；只读字段不可点击、不可聚焦；备注使用单行输入框。
+    演示假设（待确认）：报修工单号按“TB+YYMMDD+3位流水”生成（每日从001起，如 TB261221001；2026-12-21 按用户要求调整，覆盖此前 TB+YYYYMMDD+5位流水口径）；状态取待派单、已派单；来源取人工提报、告警触发，人工提报的来源单据为空，告警触发的来源单据记录告警编号（演示样例 GJ261127001，编号口径沿用告警模块 GJ+YYMMDD+三位流水）；是否停机默认否，为是时停机开始时间必填且默认等于报修时间（2026-12-22 用户确认），正式停机事实以维修单及停机管理记录为准；处理人候选为演示人员，派单时下拉多选；设备候选沿用设备台账、保养计划演示设备并补充截图设备，设备选择弹窗按关键字匹配设备编码、设备名称、设备类型、设备位置、设备位置路径，实际应以设备台账为准；现场照片为本地演示预览，不接入附件服务；保存、派单、删除后返回列表，不弹成功提示。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:8px;justify-content:flex-start}
+    .list .vc-table th.vc-table__ops,.list .vc-table td.vc-table__ops{position:sticky;right:0;z-index:3;min-width:150px;background:var(--panel-bg);box-shadow:-2px 0 3px #14263d12}
+    .list .vc-table th.vc-table__ops{z-index:5;background:var(--bg-soft);text-align:left}
+    .list .vc-table tbody tr:hover td.vc-table__ops{background:#f8fbfc}
+    .list .vc-table tbody tr.is-selected td.vc-table__ops{background:var(--info-bg)}
+    .vc-table__link:disabled{color:var(--gray-l);cursor:not-allowed;text-decoration:none}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:24px 0 12px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px}
+    .field.span2{grid-column:span 2}
+    .field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .field>.value>textarea.vc-textarea{min-height:76px;padding:8px 10px;line-height:1.65}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly]{pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+    .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);font-size:12px;color:var(--ink)}
+    .chip button{padding:0;border:0;background:none;color:var(--gray-l);font-size:14px;line-height:1}
+    .chip button:hover{color:var(--err)}
+    .photo-list{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+    .photo-item{position:relative;display:inline-flex;width:104px;height:104px;padding:0;border:1px solid var(--line-soft);border-radius:4px;overflow:hidden;background:var(--bg-soft)}
+    .photo-item img{display:block;width:100%;height:100%;object-fit:cover}
+    .photo-add{display:inline-flex;align-items:center;justify-content:center;width:104px;height:104px;border:1px dashed var(--line);border-radius:4px;background:var(--bg-soft);color:var(--gray-l);font-size:34px;font-weight:300;line-height:1}
+    .photo-add:hover{border-color:var(--teal);color:var(--teal)}
+    .photo-del{position:absolute;top:2px;right:2px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:rgba(22,40,66,.62);color:#fff;font-size:13px;line-height:18px;text-align:center}
+    .photo-del:hover{background:var(--err)}
+    .photo-view{cursor:zoom-in}
+    .photo-large{display:flex;justify-content:center}
+    .photo-large img{max-width:100%;max-height:68vh;border:1px solid var(--line-soft);border-radius:4px}
+    .vc-error{margin-bottom:0}
+    .code-select{display:flex;align-items:center;gap:6px;width:100%;height:30px;padding:0 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-size:13px;text-align:left}
+    .code-select .code-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .code-select .code-text.is-placeholder{color:var(--gray-l)}
+    .code-select svg{width:15px;height:15px;flex:none;color:var(--gray);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+    .multi-select{position:relative;width:100%}
+    .ms-trigger{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-size:13px;text-align:left}
+    .ms-trigger:hover{border-color:var(--teal)}
+    .ms-trigger .ms-value{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ms-trigger .ms-value.is-placeholder{color:var(--gray-l)}
+    .ms-trigger svg{width:14px;height:14px;flex:none;color:var(--gray);fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+    .ms-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:12;max-height:220px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-bg);box-shadow:var(--sh-pop)}
+    .ms-option{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:3px;color:var(--ink);font-size:13px;cursor:pointer}
+    .ms-option:hover{background:var(--bg-soft)}
+    .ms-option input{width:14px;height:14px;margin:0;accent-color:var(--teal)}
+    .vc-modal{width:min(900px,94vw)}
+    .vc-modal.mid{width:min(560px,92vw)}
+    .modal-query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+    .modal-query label{display:flex;flex-direction:column;gap:6px;color:var(--gray);white-space:nowrap}
+    .modal-query .vc-input{height:32px;line-height:30px}
+    .modal-query .query-ops{grid-column:4/-1;align-self:end;display:flex;justify-content:flex-end;gap:8px}
+    .modal-table{max-height:46vh}
+    .modal-table tbody tr{cursor:pointer}
+    .modal-table tbody tr.is-selected td,.modal-table tbody tr.is-selected:hover td{background:var(--info-bg)}
+    .modal-table .vc-table__check{width:44px;min-width:44px;text-align:center;white-space:nowrap}
+    .modal-table input[type="radio"]{width:15px;height:15px;margin:0;accent-color:var(--teal);vertical-align:middle}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-toast{margin:0}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search .vc-search__ops,.vc-search[data-ops-inline="true"][data-ops-start] .vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:700px){.modal-query{grid-template-columns:repeat(2,minmax(0,1fr))}.modal-query .query-ops{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.vc-search__item.range{grid-column:1/-1}.range-inputs{flex-wrap:wrap}.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}.vc-section-head{align-items:flex-start;flex-direction:column;gap:10px}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">故障报修</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="vc-search" id="query" data-ops-inline="true" data-ops-start="4">
+      <div class="vc-search__item"><label for="q-code">报修工单</label><input class="vc-input" id="q-code" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-deviceKeyword">设备名称或编码</label><input class="vc-input" id="q-deviceKeyword" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-status">状态</label><select class="vc-select" id="q-status"><option value="">请选择</option><option>待派单</option><option>已派单</option></select></div>
+      <div class="vc-search__item"><label for="q-reporter">报修人</label><input class="vc-input" id="q-reporter" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-source">来源</label><select class="vc-select" id="q-source"><option value="">请选择</option><option>人工提报</option><option>告警触发</option></select></div>
+      <div class="vc-search__item"><label for="q-sourceNo">来源单据</label><input class="vc-input" id="q-sourceNo" placeholder="请输入"></div>
+      <div class="vc-search__item range"><label>报修时间</label><span class="range-inputs"><input class="vc-input" type="date" id="q-start" aria-label="报修时间起"><span>至</span><input class="vc-input" type="date" id="q-end" aria-label="报修时间止"></span></div>
+      <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" style="--table-min:1909px">
+          <colgroup>
+            <col style="width:44px"><col style="width:175px"><col style="width:90px"><col style="width:90px"><col style="width:135px"><col style="width:150px"><col style="width:115px"><col style="width:130px"><col style="width:140px"><col style="width:100px"><col style="width:190px"><col style="width:140px"><col style="width:100px"><col style="width:160px"><col style="width:150px">
+          </colgroup>
+          <thead>
+            <tr><th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th class="vc-table__id">报修工单</th><th>状态</th><th>紧急程度</th><th class="vc-table__mono">设备编码</th><th>设备名称</th><th class="vc-table__mono">设备位置编码</th><th>设备位置</th><th>设备位置路径</th><th>来源</th><th class="vc-table__mono">来源单据</th><th>处理人</th><th>报修人</th><th>报修时间</th><th class="vc-table__ops">操作</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+
+    <section class="panel form" id="form" hidden></section>
+  </main>
+
+  <div class="vc-toast" id="toast" hidden></div>
+  <div class="vc-modal__mask" id="mask" hidden></div>
+  <div class="vc-modal" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="vc-modal__head"><h3 id="dialogTitle"></h3><button class="vc-modal__close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="vc-modal__body" id="dialogBody"></div>
+    <div class="vc-modal__foot" id="dialogFoot"></div>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT='德清水厂';
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+
+    // 处理人候选（演示人员），实际应取具备维修派单条件的人员。
+    const PEOPLE=['周凤坤','忻建章','周琦','张贵测试','陈国忠','沈华仙','杨忠英','任健忠','吴叶波'];
+
+    // 设备候选：沿用设备台账、保养计划演示设备，并补充截图中的设备；设备类型为演示口径。
+    const DEVICES=[
+      {code:'W01-BIO1647',name:'叠螺机',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',type:'叠螺机'},
+      {code:'W01-BIO2063',name:'刮泥机03',locCode:'EQCSC',loc:'二期初沉池',path:'二期初沉池',type:'刮泥机'},
+      {code:'W01-BIO2433',name:'粗格栅01',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',type:'格栅'},
+      {code:'W01-BIO2428',name:'提升泵02',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',type:'提升泵'},
+      {code:'W01-BIO2103',name:'刮泥机02',locCode:'YQESC',loc:'一期二沉池',path:'一期二沉池',type:'刮泥机'},
+      {code:'W01-BIO2268',name:'回流泵01',locCode:'YQCSC',loc:'一期初沉池',path:'一期初沉池',type:'污泥回流泵'},
+      {code:'W01-BIO2253',name:'潜水搅拌推流器08',locCode:'YQYYC',loc:'一期厌氧池',path:'一期厌氧池',type:'搅拌设备'},
+      {code:'W01-BIO1857',name:'污泥回流泵03',locCode:'EHCHN',loc:'二号磁混凝',path:'二号磁混凝',type:'污泥回流泵'},
+      {code:'W01-BIO1901',name:'污泥回流泵02',locCode:'YHCHN',loc:'一号磁混凝',path:'一号磁混凝',type:'污泥回流泵'},
+      {code:'W01-BIO1806',name:'PAM制备装置',locCode:'CHNJYJ',loc:'磁混凝加药间',path:'磁混凝加药间',type:'加药装置'},
+      {code:'W01-BIO2221',name:'鼓风机01',locCode:'YQPQC',loc:'一期曝气池',path:'一期曝气池',type:'鼓风机'},
+      {code:'W01-BIO2222',name:'鼓风机02',locCode:'YQPQC',loc:'一期曝气池',path:'一期曝气池',type:'鼓风机'},
+      {code:'W01-BIO2223',name:'鼓风机03',locCode:'EQPQC',loc:'二期曝气池',path:'二期曝气池',type:'鼓风机'},
+      {code:'W01-BIO2210',name:'叠螺机01',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',type:'叠螺机'},
+      {code:'W01-BIO2211',name:'叠螺机02',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',type:'叠螺机'},
+      {code:'W01-BIO2212',name:'叠螺机03',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',type:'叠螺机'},
+      {code:'W01-BIO2201',name:'刮泥机01',locCode:'YQCSC',loc:'一期初沉池',path:'一期初沉池',type:'刮泥机'},
+      {code:'W01-BIO2231',name:'电动阀门01',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',type:'电动阀门'},
+      {code:'W01-BIO2232',name:'电动阀门02',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',type:'电动阀门'},
+      {code:'W01-BIO2419',name:'污泥回流泵01',locCode:'YQESC',loc:'一期二沉池',path:'一期二沉池',type:'污泥回流泵'},
+      {code:'W01-BIO2418',name:'污泥回流泵02',locCode:'EQESC',loc:'二期二沉池',path:'二期二沉池',type:'污泥回流泵'},
+      {code:'W01-BIO2411',name:'加药泵01',locCode:'CHNJYJ',loc:'磁混凝加药间',path:'磁混凝加药间',type:'加药泵'},
+      {code:'W01-BIO2412',name:'计量泵01',locCode:'CHNJYJ',loc:'磁混凝加药间',path:'磁混凝加药间',type:'计量泵'},
+      {code:'W01-BIO2431',name:'污泥泵01',locCode:'WNC',loc:'污泥池',path:'污泥池',type:'污泥泵'},
+      {code:'W01-BIO2430',name:'污泥泵02',locCode:'WNC',loc:'污泥池',path:'污泥池',type:'污泥泵'},
+      {code:'W01-BIO2407',name:'在线COD仪',locCode:'ZXJCF',loc:'在线监测房',path:'在线监测房',type:'在线分析仪表'}
+    ];
+    const deviceOf=code=>code?DEVICES.find(d=>d.code===code):null;
+
+    // 现场照片演示图（本地内联 SVG，不接入附件服务）。
+    const DEMO_PHOTO='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><rect width="640" height="480" fill="#d8dfe7"/><rect x="60" y="90" width="380" height="250" rx="10" fill="#8ea2b6"/><rect x="95" y="125" width="310" height="110" rx="4" fill="#bccad8"/><circle cx="440" cy="320" r="78" fill="#5b7086"/><circle cx="440" cy="320" r="30" fill="#d8dfe7"/><path d="M60 400h520" stroke="#6f8398" stroke-width="14"/><text x="320" y="452" text-anchor="middle" font-size="24" fill="#54697f" font-family="sans-serif">现场照片（原型演示）</text></svg>');
+
+    // 样例数据：前 10 条编号、设备、位置、来源、处理人、报修人、报修时间取自用户截图；
+    // 追加 2 条待派单样例（TB261221001、TB261221002）用于演示派单、编辑、删除与批量删除；TB261127001 为告警触发样例（来源单据 GJ261127001）。
+    let rows=[
+      {code:'TB261221002',stop:'是',stopStart:'2026-12-21 09:10:00',status:'待派单',urgency:'急',deviceCode:'W01-BIO2407',deviceName:'在线COD仪',locCode:'ZXJCF',loc:'在线监测房',path:'在线监测房',source:'人工提报',sourceNo:'',handlers:[],reporter:'周琦',reportedAt:'2026-12-21 09:12:40',desc:'测量值持续漂移，疑似电极污染。',photos:[],dispatchedAt:'',remark:''},
+      {code:'TB261221001',status:'待派单',urgency:'一般',deviceCode:'W01-BIO2210',deviceName:'叠螺机01',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',source:'人工提报',sourceNo:'',handlers:[],reporter:'张贵测试',reportedAt:'2026-12-21 08:35:18',desc:'运行时有异响，出泥含水率偏高。',photos:[{src:DEMO_PHOTO,name:'现场照片.svg'}],dispatchedAt:'',remark:''},
+      {code:'TB261215002',stop:'是',stopStart:'2026-12-15 11:42:00',status:'已派单',urgency:'急',deviceCode:'W01-BIO1647',deviceName:'叠螺机',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',source:'人工提报',sourceNo:'',handlers:['周凤坤','忻建章'],reporter:'周琦',reportedAt:'2026-12-15 11:45:54',desc:'絮凝混合槽搅拌电机运行异响。',photos:[],dispatchedAt:'2026-12-15 11:50:12',remark:''},
+      {code:'TB261215001',status:'已派单',urgency:'急',deviceCode:'W01-BIO2063',deviceName:'刮泥机03',locCode:'EQCSC',loc:'二期初沉池',path:'二期初沉池',source:'人工提报',sourceNo:'',handlers:['周凤坤','忻建章'],reporter:'周琦',reportedAt:'2026-12-15 11:44:32',desc:'碳刷老化',photos:[{src:DEMO_PHOTO,name:'现场照片.svg'}],dispatchedAt:'2026-12-15 11:45:30',remark:''},
+      {code:'TB261214002',status:'已派单',urgency:'急',deviceCode:'W01-BIO2433',deviceName:'粗格栅01',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',source:'人工提报',sourceNo:'',handlers:['周凤坤','忻建章'],reporter:'德清威德',reportedAt:'2026-12-14 09:01:54',desc:'栅条传动链条松动，运行时抖动。',photos:[],dispatchedAt:'2026-12-14 09:05:12',remark:''},
+      {code:'TB261214001',status:'已派单',urgency:'急',deviceCode:'W01-BIO2428',deviceName:'提升泵02',locCode:'TFSB',loc:'提升泵房',path:'提升泵房',source:'人工提报',sourceNo:'',handlers:['周凤坤','忻建章'],reporter:'德清威德',reportedAt:'2026-12-14 09:01:27',desc:'泵体密封渗漏。',photos:[],dispatchedAt:'2026-12-14 09:05:02',remark:''},
+      {code:'TB261130001',status:'已派单',urgency:'一般',deviceCode:'W01-BIO2103',deviceName:'刮泥机02',locCode:'YQESC',loc:'一期二沉池',path:'一期二沉池',source:'人工提报',sourceNo:'',handlers:['周凤坤','忻建章'],reporter:'忻建章',reportedAt:'2026-11-30 08:40:34',desc:'刮板磨损，池面浮渣清理不彻底。',photos:[],dispatchedAt:'2026-11-30 08:46:10',remark:''},
+      {code:'TB261127001',status:'已派单',urgency:'一般',deviceCode:'W01-BIO2268',deviceName:'回流泵01',locCode:'YQCSC',loc:'一期初沉池',path:'一期初沉池',source:'告警触发',sourceNo:'GJ261127001',handlers:['忻建章'],reporter:'SCADA',reportedAt:'2026-11-27 08:36:45',desc:'泵体振动值偏高，疑似叶轮缠绕异物。',photos:[],dispatchedAt:'2026-11-27 08:41:20',remark:''},
+      {code:'TB261103001',status:'已派单',urgency:'一般',deviceCode:'W01-BIO2253',deviceName:'潜水搅拌推流器08',locCode:'YQYYC',loc:'一期厌氧池',path:'一期厌氧池',source:'人工提报',sourceNo:'',handlers:['忻建章'],reporter:'周琦',reportedAt:'2026-11-03 09:37:47',desc:'设备无法启动，现场检查无响应。',photos:[],dispatchedAt:'2026-11-03 09:42:05',remark:''},
+      {code:'TB260516001',status:'已派单',urgency:'急',deviceCode:'W01-BIO1857',deviceName:'污泥回流泵03',locCode:'EHCHN',loc:'二号磁混凝',path:'二号磁混凝',source:'人工提报',sourceNo:'',handlers:['周凤坤'],reporter:'周琦',reportedAt:'2026-05-16 08:08:00',desc:'轴承温度偏高。',photos:[],dispatchedAt:'2026-05-16 08:12:40',remark:''},
+      {code:'TB260514001',status:'已派单',urgency:'一般',deviceCode:'W01-BIO1901',deviceName:'污泥回流泵02',locCode:'YHCHN',loc:'一号磁混凝',path:'一号磁混凝',source:'人工提报',sourceNo:'',handlers:['忻建章'],reporter:'周琦',reportedAt:'2026-05-14 08:11:00',desc:'机械密封渗漏。',photos:[],dispatchedAt:'2026-05-14 08:16:22',remark:''},
+      {code:'TB260511001',status:'已派单',urgency:'一般',deviceCode:'W01-BIO1806',deviceName:'PAM制备装置',locCode:'CHNJYJ',loc:'磁混凝加药间',path:'磁混凝加药间',source:'人工提报',sourceNo:'',handlers:['忻建章'],reporter:'吴叶波',reportedAt:'2026-05-11 14:36:49',desc:'螺杆泵供料不足，出料不稳定。',photos:[],dispatchedAt:'2026-05-11 14:40:15',remark:''}
+    ];
+    // 停机字段演示默认值：未单独标注的报修工单按“未停机”处理。
+    rows.forEach(r=>{r.stop=r.stop||'否';r.stopStart=r.stopStart||''});
+
+    let query={code:'',deviceKeyword:'',status:'',reporter:'',source:'',sourceNo:'',start:'',end:''};
+    let page=1,size=5,selected=new Set(),draft=null,editingCode='',mode='list';
+    let dispatchTime='',pick={q:'',sel:''};
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function statusTag(s){return `<span class="vc-tag ${s==='已派单'?'vc-tag--info':'vc-tag--warn'}">${esc(s)}</span>`}
+    function urgencyTag(u){return `<span class="vc-tag ${u==='急'?'vc-tag--warn':'vc-tag--info'}">${esc(u)}</span>`}
+    function stopTag(v){return `<span class="vc-tag ${v==='是'?'vc-tag--warn':'vc-tag--muted'}">${esc(v||'否')}</span>`}
+    function sourceTag(s){return `<span class="vc-tag ${s==='告警触发'?'vc-tag--muted':'vc-tag--info'}">${esc(s)}</span>`}
+    const joinNames=a=>(a||[]).join('、');
+
+    function filtered(){
+      return rows.filter(r=>
+        (!query.code||r.code.toLowerCase().includes(query.code.toLowerCase()))&&
+        (!query.deviceKeyword||r.deviceCode.toLowerCase().includes(query.deviceKeyword.toLowerCase())||r.deviceName.toLowerCase().includes(query.deviceKeyword.toLowerCase()))&&
+        (!query.status||r.status===query.status)&&
+        (!query.reporter||r.reporter.includes(query.reporter))&&
+        (!query.source||r.source===query.source)&&
+        (!query.sourceNo||r.sourceNo.toLowerCase().includes(query.sourceNo.toLowerCase()))&&
+        (!query.start||r.reportedAt.slice(0,10)>=query.start)&&
+        (!query.end||r.reportedAt.slice(0,10)<=query.end)
+      ).sort((a,b)=>b.reportedAt.localeCompare(a.reportedAt)||b.code.localeCompare(a.code));
+    }
+
+    function showList(targetCode){
+      mode='list';draft=null;editingCode='';
+      const has=typeof targetCode==='string'&&!!targetCode;
+      if(has){const idx=filtered().findIndex(r=>r.code===targetCode);if(idx>=0)page=Math.floor(idx/size)+1}
+      $('title').textContent='故障报修';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+
+    function rowOps(r){
+      const dis=r.status!=='待派单';
+      return `<span class="row-ops">
+        <button class="vc-table__link" type="button" data-dispatch="${esc(r.code)}" ${dis?'disabled':''}>派单</button>
+        <button class="vc-table__link" type="button" data-edit="${esc(r.code)}" ${dis?'disabled':''}>编辑</button>
+        <button class="vc-table__link" type="button" data-delete="${esc(r.code)}" ${dis?'disabled':''}>删除</button>
+      </span>`;
+    }
+
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([
+        button('批量删除',removeSelected,'batch-danger',!selected.size),
+        button('新增',openCreate,'vc-btn--primary')
+      ]);
+      $('tbody').innerHTML=visible.map(r=>`<tr class="${selected.has(r.code)?'is-selected':''}">
+        <td class="vc-table__check"><input type="checkbox" data-check="${esc(r.code)}" ${selected.has(r.code)?'checked':''} aria-label="选择${esc(r.code)}"></td>
+        <td class="vc-table__id"><button class="vc-table__link" type="button" data-view="${esc(r.code)}">${esc(r.code)}</button></td>
+        <td>${statusTag(r.status)}</td>
+        <td>${urgencyTag(r.urgency)}</td>
+        <td class="vc-table__mono">${esc(r.deviceCode)}</td>
+        <td>${esc(r.deviceName)}</td>
+        <td class="vc-table__mono">${esc(r.locCode)}</td>
+        <td>${esc(r.loc)}</td>
+        <td>${esc(r.path)}</td>
+        <td>${sourceTag(r.source)}</td>
+        <td class="vc-table__mono">${esc(r.sourceNo)||'—'}</td>
+        <td>${esc(joinNames(r.handlers))||'—'}</td>
+        <td>${esc(r.reporter)||'—'}</td>
+        <td class="vc-table__mono">${esc(r.reportedAt)||'—'}</td>
+        <td class="vc-table__ops">${rowOps(r)}</td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="15">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.code));
+      $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.code):selected.delete(r.code));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
+      document.querySelectorAll('[data-dispatch]').forEach(el=>el.onclick=()=>{if(!el.disabled)openDispatch(el.dataset.dispatch)});
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>{if(!el.disabled)openEdit(el.dataset.edit)});
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>{if(!el.disabled)removeOne(el.dataset.delete)});
+      $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${page===pages?'disabled':''}>下一页</button></div>`;
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+      $('prevPage').onclick=()=>{page--;renderList()};
+      $('nextPage').onclick=()=>{page++;renderList()};
+    }
+
+    function removeOne(code){
+      const r=rows.find(x=>x.code===code);if(!r||r.status!=='待派单')return;
+      rows=rows.filter(x=>x.code!==code);selected.delete(code);renderList();
+    }
+    function removeSelected(){
+      if(!selected.size)return;
+      const picked=rows.filter(r=>selected.has(r.code));
+      if(picked.some(r=>r.status!=='待派单')){toast('已派单的报修工单不可删除。');return}
+      rows=rows.filter(r=>!selected.has(r.code));selected.clear();renderList();
+    }
+
+    // ── 表单 / 详情共用 ───────────────────────────────────────
+    function field(label,content,o={}){return `<div class="field${o.span2?' span2':''}${o.span3?' span3':''}"><label>${o.req?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`}
+    const txt=v=>`<span class="mtext">${esc(v)||'—'}</span>`;
+    const roInput=(id,val,ph='')=>`<input class="vc-input" id="${id}" value="${esc(val)}" ${!val&&ph?`placeholder="${ph}"`:''} readonly tabindex="-1">`;
+    const inputHtml=(id,val,extra='')=>`<input class="vc-input" id="${id}" value="${esc(val)}" ${extra}>`;
+    const dtInputValue=v=>v?String(v).replace(' ','T').slice(0,16):'';
+    const dtStoreValue=v=>v?String(v).replace('T',' ')+':00':'';
+    function selectHtml(id,items,value,placeholder='请选择'){return `<select class="vc-select" id="${id}"><option value="">${placeholder}</option>${items.map(it=>{const [v,t]=Array.isArray(it)?it:[it,it];return `<option value="${esc(v)}" ${v===value?'selected':''}>${esc(t)}</option>`}).join('')}</select>`}
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions);$('form').scrollTop=0}
+    function fail(message,id){
+      const err=$('error');if(err){err.textContent=message;err.scrollIntoView({block:'center'})}
+      const el=id?$(id):null;if(el&&el.focus)try{el.focus()}catch(e){}
+    }
+    function nextCode(){
+      // 每天从 001 起编；如 2026-12-21 首页为 TB261221001。
+      const ymd=now().slice(2,10).replace(/-/g,'');
+      const re=new RegExp('^TB'+ymd+'(\\d{3})$');
+      const max=rows.reduce((m,r)=>{const x=String(r.code).match(re);return x?Math.max(m,+x[1]):m},0);
+      return `TB${ymd}${String(max+1).padStart(3,'0')}`;
+    }
+
+    // ── 现场照片 ─────────────────────────────────────────────
+    function photosEditHtml(){
+      const list=(draft.photos||[]).map((p,i)=>`<span class="photo-item"><img src="${esc(p.src)}" alt="现场照片"><button class="photo-del" type="button" data-photo-del="${i}" aria-label="删除照片" title="删除照片">×</button></span>`).join('');
+      return `<div class="photo-list">${list}<button class="photo-add" type="button" id="photoAdd" title="上传现场照片" aria-label="上传现场照片"><span>+</span></button></div><input type="file" id="photoInput" accept="image/*" multiple hidden>`;
+    }
+    function photosDetailHtml(photos){
+      if(!photos||!photos.length)return '<span class="vc-muted">—</span>';
+      return `<div class="photo-list">${photos.map((p,i)=>`<button class="photo-item photo-view" type="button" data-photo-view="${i}" title="查看照片"><img src="${esc(p.src)}" alt="现场照片"></button>`).join('')}</div>`;
+    }
+    function renderPhotoField(){
+      const box=$('photoField');if(!box)return;
+      box.innerHTML=photosEditHtml();bindPhotoEdit();
+    }
+    function bindPhotoEdit(){
+      const add=$('photoAdd'),input=$('photoInput');
+      if(add&&input){
+        add.onclick=()=>input.click();
+        input.onchange=()=>{
+          const files=[...input.files];input.value='';
+          files.forEach(file=>{
+            if(!file.type||!file.type.startsWith('image/'))return;
+            const reader=new FileReader();
+            reader.onload=()=>{draft.photos.push({src:reader.result,name:file.name});renderPhotoField()};
+            reader.readAsDataURL(file);
+          });
+        };
+      }
+      document.querySelectorAll('[data-photo-del]').forEach(b=>b.onclick=()=>{draft.photos.splice(+b.dataset.photoDel,1);renderPhotoField()});
+    }
+    function bindPhotoViews(){
+      document.querySelectorAll('[data-photo-view]').forEach(b=>b.onclick=()=>{
+        const p=(draft.photos||[])[+b.dataset.photoView];if(!p)return;
+        openDialog('查看照片',`<div class="photo-large"><img src="${esc(p.src)}" alt="现场照片"></div>`,[button('关闭',closeDialog)],'mid');
+      });
+    }
+
+    // ── 新增 / 编辑 ──────────────────────────────────────────
+    function collectBase(){
+      if(!draft||(mode!=='create'&&mode!=='edit'))return;
+      const g=id=>{const el=$(id);return el?el.value:''};
+      draft.urgency=g('f-urgency');
+      draft.stop=g('f-stop')||'否';
+      draft.stopStart=draft.stop==='是'?dtStoreValue(g('f-stopStart')):'';
+      draft.desc=g('f-desc').trim();
+      const d=deviceOf(draft.deviceCode);
+      draft.deviceName=d?d.name:'';draft.locCode=d?d.locCode:'';draft.loc=d?d.loc:'';draft.path=d?d.path:'';
+    }
+    function baseEditableGrid(){
+      return `<div class="grid">
+        ${field('报修工单',roInput('f-code',draft.code,'保存后自动生成'))}
+        ${field('设备编码',`<button type="button" class="code-select" id="pickDevice" aria-label="选择设备"><span class="code-text${draft.deviceCode?'':' is-placeholder'}">${esc(draft.deviceCode)||'请选择'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>`,{req:true})}
+        ${field('设备名称',roInput('f-deviceName',draft.deviceName))}
+        ${field('设备位置编码',roInput('f-locCode',draft.locCode))}
+        ${field('设备位置',roInput('f-loc',draft.loc))}
+        ${field('设备位置路径',roInput('f-path',draft.path))}
+        ${field('所属工厂',roInput('f-plant',draft.plant||PLANT))}
+        ${field('报修人',roInput('f-reporter',draft.reporter||currentUser))}
+        ${field('报修时间',roInput('f-reportedAt',draft.reportedAt||now()))}
+        ${field('紧急程度',selectHtml('f-urgency',['急','一般'],draft.urgency,'请选择'),{req:true})}
+        ${field('是否停机',selectHtml('f-stop',['否','是'],draft.stop||'否','请选择'))}
+        ${field('停机开始时间',`<input class="vc-input" type="datetime-local" id="f-stopStart" value="${dtInputValue(draft.stop==='是'?(draft.stopStart||draft.reportedAt||now()):draft.stopStart)}" ${draft.stop==='是'?'':'disabled'}>`)}
+        ${field('来源',roInput('f-source',draft.source||'人工提报'))}
+        ${field('来源单据',roInput('f-sourceNo',draft.sourceNo),{span2:true})}
+        ${field('故障描述',`<textarea class="vc-textarea" id="f-desc" maxlength="500" placeholder="请输入">${esc(draft.desc)}</textarea>`,{span3:true,req:true})}
+        ${field('现场照片',`<div id="photoField">${photosEditHtml()}</div>`,{span3:true})}
+      </div><p class="vc-error" id="error" role="alert"></p>`;
+    }
+    function bindBaseEditable(){
+      const pd=$('pickDevice');if(pd)pd.onclick=openDevicePicker;
+      const urg=$('f-urgency');
+      if(urg)urg.onchange=()=>collectBase();
+      const stop=$('f-stop');
+      if(stop)stop.onchange=()=>{
+        collectBase();
+        const on=draft.stop==='是';
+        const el=$('f-stopStart');
+        if(!on){draft.stopStart='';if(el)el.value=''}
+        else if(!draft.stopStart){draft.stopStart=draft.reportedAt||now();if(el)el.value=dtInputValue(draft.stopStart)}
+        if(el)el.disabled=!on;
+      };
+      const dd=$('f-desc');if(dd)dd.oninput=()=>collectBase();
+      bindPhotoEdit();
+    }
+    function renderForm(){
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div>${baseEditableGrid()}`;
+      bindBaseEditable();
+    }
+    function openCreate(){
+      mode='create';editingCode='';
+      draft={code:'',status:'待派单',urgency:'',stop:'否',stopStart:'',deviceCode:'',deviceName:'',locCode:'',loc:'',path:'',plant:PLANT,reporter:currentUser,reportedAt:now(),source:'人工提报',sourceNo:'',desc:'',photos:[],handlers:[],dispatchedAt:'',remark:''};
+      stage('新增报修工单',[button('返回列表',()=>showList()),button('保存',save,'vc-btn--primary')]);
+      renderForm();
+    }
+    function openEdit(code){
+      const r=rows.find(x=>x.code===code);if(!r||r.status!=='待派单')return;
+      mode='edit';editingCode=code;draft=structuredClone(r);
+      stage('编辑报修工单',[button('返回列表',()=>showList()),button('保存',save,'vc-btn--primary')]);
+      renderForm();
+    }
+    function save(){
+      if(mode!=='create'&&mode!=='edit')return;
+      collectBase();
+      if(!draft.deviceCode)return fail('请选择设备。','pickDevice');
+      const dev=deviceOf(draft.deviceCode);
+      if(!dev)return fail('请选择设备。','pickDevice');
+      if(!draft.urgency)return fail('请选择紧急程度。','f-urgency');
+      if(draft.stop==='是'&&!draft.stopStart)return fail('请选择停机开始时间。','f-stopStart');
+      if(!draft.desc)return fail('请输入故障描述。','f-desc');
+      draft.deviceCode=dev.code;draft.deviceName=dev.name;draft.locCode=dev.locCode;draft.loc=dev.loc;draft.path=dev.path;
+      if(mode==='create'){
+        const record={...draft,code:nextCode(),status:'待派单',reporter:draft.reporter||currentUser,reportedAt:draft.reportedAt||now(),source:'人工提报',sourceNo:'',handlers:[],dispatchedAt:'',remark:'',photos:[...(draft.photos||[])]};
+        rows.unshift(record);
+        selected.clear();showList(record.code);
+      }else{
+        const i=rows.findIndex(r=>r.code===editingCode);if(i<0)return;
+        const old=rows[i];
+        rows[i]={...old,deviceCode:draft.deviceCode,deviceName:draft.deviceName,locCode:draft.locCode,loc:draft.loc,path:draft.path,urgency:draft.urgency,stop:draft.stop,stopStart:draft.stopStart,desc:draft.desc,photos:[...(draft.photos||[])]};
+        selected.clear();showList(editingCode);
+      }
+    }
+
+    // ── 详情 / 派单 ──────────────────────────────────────────
+    function detailBaseGrid(r){
+      return `<div class="grid">
+        ${field('报修工单',txt(r.code))}
+        ${field('状态',statusTag(r.status))}
+        ${field('设备编码',txt(r.deviceCode))}
+        ${field('设备名称',txt(r.deviceName))}
+        ${field('设备位置编码',txt(r.locCode))}
+        ${field('设备位置',txt(r.loc))}
+        ${field('设备位置路径',txt(r.path))}
+        ${field('所属工厂',txt(r.plant||PLANT))}
+        ${field('报修人',txt(r.reporter))}
+        ${field('报修时间',txt(r.reportedAt))}
+        ${field('紧急程度',r.urgency?urgencyTag(r.urgency):'<span class="vc-muted">—</span>')}
+        ${field('是否停机',stopTag(r.stop))}
+        ${field('停机开始时间',txt(r.stopStart))}
+        ${field('来源',sourceTag(r.source))}
+        ${field('来源单据',txt(r.sourceNo))}
+        ${field('故障描述',txt(r.desc),{span3:true})}
+        ${field('现场照片',photosDetailHtml(r.photos),{span3:true})}
+      </div>`;
+    }
+    function detailDispatchGrid(r){
+      return `<div class="grid">
+        ${field('派单时间',txt(r.dispatchedAt))}
+        ${field('处理人',(r.handlers&&r.handlers.length)?`<span class="chips">${r.handlers.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</span>`:'<span class="vc-muted">—</span>')}
+        ${field('备注',txt(r.remark))}
+      </div>`;
+    }
+    function openDetail(code){
+      const r=rows.find(x=>x.code===code);if(!r)return;
+      mode='detail';editingCode=code;draft=structuredClone(r);
+      stage('查看报修工单',[button('返回列表',()=>showList())]);
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div>${detailBaseGrid(draft)}
+        <div class="vc-section-head"><h2>派单信息</h2></div>${detailDispatchGrid(draft)}`;
+      bindPhotoViews();
+    }
+    function openDispatch(code){
+      const r=rows.find(x=>x.code===code);if(!r||r.status!=='待派单')return;
+      mode='dispatch';editingCode=code;draft=structuredClone(r);draft.handlers=draft.handlers||[];
+      dispatchTime=now();
+      stage('报修派单',[button('返回列表',()=>showList()),button('提交',confirmDispatch,'vc-btn--primary')]);
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div>${detailBaseGrid(draft)}
+        <div class="vc-section-head"><h2>派单信息</h2></div>
+        <div class="grid">
+          ${field('派单时间',roInput('f-dispatchedAt',dispatchTime))}
+          ${field('处理人',`<div class="multi-select" id="handlerSelect"><button type="button" class="ms-trigger" id="handlerTrigger" aria-haspopup="listbox" aria-expanded="false"><span class="ms-value${draft.handlers.length?'':' is-placeholder'}" id="handlerValue">${esc(draft.handlers.join('、'))||'请选择'}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button><div class="ms-panel" id="handlerPanel" role="listbox" aria-multiselectable="true" hidden>${PEOPLE.map(n=>`<label class="ms-option"><input type="checkbox" value="${esc(n)}" ${draft.handlers.includes(n)?'checked':''}><span>${esc(n)}</span></label>`).join('')}</div></div>`,{req:true})}
+          ${field('备注',inputHtml('f-remark',draft.remark,'maxlength="200" placeholder="请输入"'))}
+        </div>
+        <p class="vc-error" id="error" role="alert"></p>`;
+      bindPhotoViews();
+      bindHandlerSelect();
+    }
+    function bindHandlerSelect(){
+      const trigger=$('handlerTrigger'),panel=$('handlerPanel');
+      if(!trigger||!panel)return;
+      trigger.onclick=e=>{
+        e.stopPropagation();
+        panel.hidden=!panel.hidden;
+        trigger.setAttribute('aria-expanded',String(!panel.hidden));
+      };
+      panel.onclick=e=>e.stopPropagation();
+      panel.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.onchange=()=>{
+        draft.handlers=[...panel.querySelectorAll('input[type="checkbox"]:checked')].map(el=>el.value);
+        const val=$('handlerValue');
+        val.textContent=draft.handlers.join('、')||'请选择';
+        val.classList.toggle('is-placeholder',!draft.handlers.length);
+      });
+    }
+    function confirmDispatch(){
+      if(!draft.handlers.length)return fail('请选择处理人。','handlerTrigger');
+      draft.remark=($('f-remark')?$('f-remark').value.trim():'');
+      draft.status='已派单';draft.dispatchedAt=dispatchTime||now();
+      const i=rows.findIndex(r=>r.code===draft.code);if(i>=0)rows[i]=structuredClone(draft);
+      selected.clear();showList(draft.code);
+    }
+
+    // ── 弹窗（设备选择、处理人选择、照片查看）──────────────────
+    function openDialog(title,body,foot,size=''){
+      $('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;$('dialogFoot').replaceChildren(...foot);
+      $('dialog').className='vc-modal'+(size?' '+size:'');
+      $('mask').hidden=false;$('dialog').hidden=false;$('dialog').scrollTop=0;
+    }
+    function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
+    function openDevicePicker(){
+      collectBase();
+      pick={q:'',sel:deviceOf(draft.deviceCode)?draft.deviceCode:''};
+      $('dialogTitle').textContent='选择设备';
+      $('dialogBody').innerHTML=`<div class="modal-query"><label>关键字<input class="vc-input" id="devSearch" placeholder="请输入" value=""></label><div class="query-ops"><button class="vc-btn" type="button" id="pickReset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="pickSearch">查询</button></div></div><div id="pickBody"></div>`;
+      $('dialogFoot').replaceChildren(button('取消',closeDialog),button('确定',confirmDevice,'vc-btn--primary',!pick.sel));
+      $('dialog').className='vc-modal';
+      renderPickBody();
+      $('pickReset').onclick=()=>{$('devSearch').value='';pick.q='';renderPickBody()};
+      $('pickSearch').onclick=()=>{pick.q=$('devSearch').value.trim();renderPickBody()};
+      $('devSearch').onkeydown=e=>{if(e.key==='Enter'){pick.q=$('devSearch').value.trim();renderPickBody()}};
+      $('mask').hidden=false;$('dialog').hidden=false;$('dialog').scrollTop=0;
+    }
+    function pickCandidates(){
+      const q=pick.q.toLowerCase();
+      return DEVICES.filter(d=>!q||[d.code,d.name,d.type,d.loc,d.path].some(v=>String(v||'').toLowerCase().includes(q)));
+    }
+    function renderPickBody(){
+      const list=pickCandidates();
+      $('pickBody').innerHTML=`<div class="vc-table-block modal-table"><table class="vc-table" style="--table-block-min:834px">
+        <colgroup><col style="width:44px"><col style="width:60px"><col style="width:150px"><col style="width:170px"><col style="width:130px"><col style="width:130px"><col style="width:150px"></colgroup>
+        <thead><tr><th class="vc-table__check">选择</th><th>序号</th><th>设备编码</th><th>设备名称</th><th>设备类型</th><th>设备位置</th><th>设备位置路径</th></tr></thead>
+        <tbody>${list.map((d,i)=>`<tr class="${pick.sel===d.code?'is-selected':''}" data-pick-row="${esc(d.code)}">
+          <td class="vc-table__check"><input type="radio" name="pickDev" data-pick="${esc(d.code)}" value="${esc(d.code)}" ${pick.sel===d.code?'checked':''} aria-label="选择${esc(d.name)}"></td>
+          <td>${i+1}</td><td class="vc-table__mono">${esc(d.code)}</td><td>${esc(d.name)}</td><td>${esc(d.type)}</td><td>${esc(d.loc)}</td><td>${esc(d.path)}</td>
+        </tr>`).join('')||'<tr><td class="empty" colspan="7">暂无匹配设备</td></tr>'}</tbody>
+      </table></div>`;
+      document.querySelectorAll('[data-pick]').forEach(el=>el.onchange=()=>{if(el.checked){pick.sel=el.value;markPickRow();updatePickFoot()}});
+      document.querySelectorAll('[data-pick-row]').forEach(tr=>{
+        tr.onclick=e=>{
+          if(e.target&&e.target.matches&&e.target.matches('input'))return;
+          pick.sel=tr.dataset.pickRow;markPickRow();updatePickFoot();
+        };
+        tr.ondblclick=e=>{
+          if(e.target&&e.target.matches&&e.target.matches('input'))return;
+          pick.sel=tr.dataset.pickRow;confirmDevice();
+        };
+      });
+    }
+    function markPickRow(){
+      document.querySelectorAll('[data-pick-row]').forEach(tr=>tr.classList.toggle('is-selected',tr.dataset.pickRow===pick.sel));
+      document.querySelectorAll('[data-pick]').forEach(r=>{r.checked=r.value===pick.sel});
+    }
+    function updatePickFoot(){const btn=$('dialogFoot').querySelector('.vc-btn--primary');if(btn)btn.disabled=!pick.sel}
+    function confirmDevice(){
+      const d=deviceOf(pick.sel);if(!d)return;
+      draft.deviceCode=d.code;draft.deviceName=d.name;draft.locCode=d.locCode;draft.loc=d.loc;draft.path=d.path;
+      closeDialog();renderForm();
+    }
+
+    $('dialogClose').onclick=closeDialog;
+    $('mask').onclick=closeDialog;
+    document.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&!$('dialog').hidden)closeDialog();
+      if(e.key==='Escape'){const p=$('handlerPanel'),t=$('handlerTrigger');if(p&&!p.hidden){p.hidden=true;if(t)t.setAttribute('aria-expanded','false')}}
+    });
+    document.addEventListener('click',e=>{
+      const p=$('handlerPanel');
+      if(p&&!p.hidden&&!e.target.closest('#handlerSelect')){p.hidden=true;const t=$('handlerTrigger');if(t)t.setAttribute('aria-expanded','false')}
+    });
+
+    $('search').onclick=()=>{query={code:$('q-code').value.trim(),deviceKeyword:$('q-deviceKeyword').value.trim(),status:$('q-status').value,reporter:$('q-reporter').value.trim(),source:$('q-source').value,sourceNo:$('q-sourceNo').value.trim(),start:$('q-start').value,end:$('q-end').value};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{['q-code','q-deviceKeyword','q-reporter','q-sourceNo','q-start','q-end'].forEach(id=>$(id).value='');['q-status','q-source'].forEach(id=>$(id).value='');query={code:'',deviceKeyword:'',status:'',reporter:'',source:'',sourceNo:'',start:'',end:''};page=1;selected.clear();renderList()};
+
+    (function init(){
+      const p=new URLSearchParams(location.search),code=p.get('code');
+      if(code&&rows.some(r=>r.code===code))openDetail(code);else showList();
+    })();
+  </script>
+</body>
+</html>

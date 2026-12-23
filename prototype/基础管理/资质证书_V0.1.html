@@ -272,7 +272,7 @@
     function edit(row){
       draft=row?{...row}:{id:'',personId:'',personName:'',category:'',number:'',first:'',validTo:'',lastReview:'',cycle:3,nextReview:'',issuer:'',plant:currentPlant,creator:currentUser,created:'',remark:''};
       stage(row?'编辑资质证书':'新增资质证书',[button('返回列表',showList),button('保存',save,'primary')]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('姓名',`<div class="picker"><input class="control picker-input" id="f-person" value="${esc(draft.personName)}" readonly placeholder="请选择" aria-label="姓名"><button class="btn picker-btn" id="pick-person" type="button">选择</button></div>`,{required:true})}
         ${field('状态',`<span id="f-status-wrap"><span class="status pending">—</span></span>`)}
         ${field('证书类别',`<select class="control" id="f-category"><option value="">请选择</option>${CATEGORIES.map(c=>`<option value="${esc(c.name)}" ${c.name===draft.category?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`,{required:true})}
@@ -336,7 +336,7 @@
 
     function view(row){
       stage('资质证书详情',[button('返回列表',showList)]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('姓名',esc(row.personName))}
         ${field('状态',statusTag(row))}
         ${field('证书类别',esc(row.category))}

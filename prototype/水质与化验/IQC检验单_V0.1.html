@@ -13,7 +13,7 @@
        4. 详情检验结果：序号、使用决策、数量、备注；数量必填，默认0，提交时校验合计等于点收数量。
        5. 详情检验项目：序号、检验类型、检验项、检验方法、检验标准、现场照片、是否停检、检验值、检验人、备注、操作（上传照片，按IQC检验标准的“是否拍照”自动置灰）；是否停检为单选按钮，默认否。
        6. 状态：待接单、检验中、已检验；检验中显示“保存、提交”，保存当前输入后返回列表，提交校验通过后置为已检验并写入完成时间，随后返回列表页；待接单显示“接单”。
-       7. 右上角“检验责任人”打开弹窗选择责任人（可多选）；现场照片上传后显示缩略图，点击查看大图。
+       7. 右上角“检验责任人”打开弹窗只读查看当前责任人，不再提供选择与确认；现场照片上传后显示缩略图，点击查看大图。
        8. 反审核：列表右上角“反审核”，勾选已检验单据反审核为检验中并清空完成时间；非已检验不允许；来源采购入库单已入库的不支持反审核，草稿状态支持。
        演示假设（待确认）：页面不提供手工新增、导入与删除（单据由采购入库生成）；使用决策选项为“接收、拒收”；照片为原型占位图，不接入真实附件；
        “是否停检=是”时检验值与照片上传不可填；检验责任人候选取自演示人员；样例数据为虚构演示，不代表现场检验记录。 -->
@@ -108,11 +108,10 @@
     .dialog-close{display:flex;padding:2px;border:0;background:none;color:var(--gray)}
     .dialog-close:hover{color:var(--teal)}
     .dialog-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
-    .dialog-body{padding:22px 20px;overflow:auto}
+    .dialog-body{padding:20px;overflow:auto}
     .dialog-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line-soft);flex:none}
-    .person-list{display:flex;gap:12px;flex-wrap:wrap}
-    .person-option{padding:7px 24px;border:1px solid var(--gold-l);border-radius:4px;background:var(--bg-callout);color:var(--gold);font-size:13px;cursor:pointer}
-    .person-option.selected{border-color:var(--gold-d);background:#FBE6BF;color:var(--gold-d);font-weight:600}
+    .chips{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .chip{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);color:var(--ink);font-size:13px}
     .photo-large{display:flex;justify-content:center}
     .photo-large svg{width:min(680px,100%);height:auto;border:1px solid var(--line-soft);border-radius:4px}
     [hidden]{display:none!important}
@@ -206,7 +205,7 @@
     // 来源采购入库单状态：PRI26051401、PRI26051301 已入库，其余为演示草稿单；反审核按该状态判断。
     const RECEIPT_STATUS={'IQC26051401':'已入库','IQC26051301':'已入库'};
     rows.forEach(r=>{r.sourceStatus=RECEIPT_STATUS[r.id]||'草稿'});
-    let query={id:'',status:'',code:'',name:'',wh:'',source:'',owner:'',start:'',end:''},page=1,size=5,draft=null,ownerSelection=new Set(),selected=new Set(),currentVisible=[];
+    let query={id:'',status:'',code:'',name:'',wh:'',source:'',owner:'',start:'',end:''},page=1,size=5,draft=null,selected=new Set(),currentVisible=[];
     function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
     function statusTag(status){const cls=status==='待接单'?'wait':status==='已检验'?'done':'';return `<span class="status ${cls}">${esc(status)}</span>`}
     function filtered(){return rows.filter(r=>(!query.id||r.id.includes(query.id))&&(!query.status||r.status===query.status)&&(!query.code||r.materialCode.includes(query.code))&&(!query.name||r.materialName.includes(query.name))&&(!query.wh||r.wh===query.wh)&&(!query.source||r.sourceId.includes(query.source))&&(!query.owner||(r.owner||[]).join('、').includes(query.owner))&&(!query.start||r.submittedAt.slice(0,10)>=query.start)&&(!query.end||r.submittedAt.slice(0,10)<=query.end)).sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt))}
@@ -269,7 +268,7 @@
       document.querySelectorAll('[data-item-remark]').forEach(el=>{draft.items[+el.dataset.itemRemark].remark=el.value});
     }
     function detailGrid(){
-      return `<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      return `<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('IQC检验单',`<span class="mtext">${esc(draft.id)}</span>`)}
         ${field('状态',statusTag(draft.status))}
         ${field('送检人',`<span class="mtext">${esc(draft.submitter)||'—'}</span>`)}
@@ -370,17 +369,10 @@
     }
     function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
     function openOwner(){
-      collect();syncDraft();
-      ownerSelection=new Set(draft.owner||[]);
-      const body=`<div class="person-list">${OWNERS.map(name=>`<button type="button" class="person-option ${ownerSelection.has(name)?'selected':''}" data-owner="${esc(name)}">${esc(name)}</button>`).join('')}</div>`;
-      openDialog('检验负责人',body,[button('取消',closeDialog),button('确定',confirmOwner,'primary')]);
-      document.querySelectorAll('[data-owner]').forEach(el=>el.onclick=()=>{
-        const name=el.dataset.owner;
-        if(ownerSelection.has(name))ownerSelection.delete(name);else ownerSelection.add(name);
-        el.classList.toggle('selected',ownerSelection.has(name));
-      });
+      const owners=draft.owner||[];
+      const body=owners.length?`<div class="chips">${owners.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:'<span class="muted">—</span>';
+      openDialog('检验责任人',body,[button('关闭',closeDialog)]);
     }
-    function confirmOwner(){draft.owner=[...ownerSelection];syncDraft();closeDialog()}
     function openPhoto(index,photoIndex){
       const total=draft.items[index].photoCount;
       openDialog(`查看照片（${photoIndex+1}/${total}）`,`<div class="photo-large">${photoLargeSvg()}</div>`,[button('关闭',closeDialog)],true);

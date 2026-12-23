@@ -185,7 +185,7 @@
     function edit(row){
       draft=row?{...row,originalId:row.id}:{id:'',agent:'',unit:'',plant:currentPlant,creator:currentUser,created:'',remark:'',originalId:null};
       stage(row?'编辑工艺智控':'新增工艺智控',[button('返回列表',showList),button('保存',save,'primary')]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('智能体',input('agent',draft.agent),{required:true})}
         ${field('工艺单元',unitSelect(draft.unit),{required:true})}
         ${field('所属工厂',input('plant',draft.plant,true))}
@@ -207,7 +207,7 @@
     }
     function view(row){
       stage('工艺智控详情',[button('返回列表',showList)]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('智能体',esc(row.agent))}
         ${field('工艺单元',esc(unitName(row.unit)))}
         ${field('所属工厂',esc(row.plant))}

@@ -181,7 +181,7 @@
     function edit(row){
       draft=row?{...row,originalId:row.id}:{id:'',name:'',plant:currentPlant,creator:currentUser,created:'',remark:'',originalId:null};
       stage(row?'编辑工艺单元':'新增工艺单元',[button('返回列表',showList),button('保存',save,'primary')]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('工艺单元编码',input('id',draft.id),{required:true})}
         ${field('工艺单元',input('name',draft.name),{required:true})}
         ${field('所属工厂',input('plant',draft.plant,true))}
@@ -206,7 +206,7 @@
 
     function view(row){
       stage('工艺单元详情',[button('返回列表',showList)]);
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('工艺单元编码',esc(row.id))}
         ${field('工艺单元',esc(row.name))}
         ${field('所属工厂',esc(row.plant))}

@@ -11,7 +11,7 @@
        2. 状态仅“待关联、已关联”：未关联水质检验单为待关联，关联后转为已关联。
        3. “关联水质检验单”在本页只读：由水质检验单选择样品条码后反写检验单号，并同步状态为已关联。
        4. 一个样品只关联一张水质检验单；一张水质检验单可关联多个样品。
-       5. 列表操作列提供编辑、删除，操作列横向滚动时固定右侧；删除仅允许“待关联”样品，已关联样品不允许删除。
+       5. 列表操作列提供编辑、删除，操作列横向滚动时固定右侧；编辑、删除仅允许“待关联”样品，已关联样品按钮置灰不可用（2026-12-22 用户确认）。
        6. 编辑沿用页面视图，可改采样点、采样时间、备注；样品条码、状态、关联水质检验单、所属工厂、创建信息只读。
        演示假设（待确认）：样品条码按“S+日期+三位流水”演示生成；水质检验单候选及人员、时间均为虚构演示；
        关联推荐规则为同采样点且同日送检，实际可按采样时间窗配置。 -->
@@ -180,7 +180,7 @@
         <td>${esc(r.creator)||'—'}</td>
         <td>${esc(r.createdAt)||'—'}</td>
         <td>${esc(r.remark)||'—'}</td>
-        <td class="ops"><div class="row-ops"><button class="link" data-edit="${esc(r.id)}">编辑</button><button class="link" data-delete="${esc(r.id)}" ${r.status==='待关联'?'':'disabled title="已关联样品不可删除"'}>删除</button></div></td>
+        <td class="ops"><div class="row-ops"><button class="link" data-edit="${esc(r.id)}" ${r.status==='待关联'?'':'disabled title="已关联样品不可编辑"'}>编辑</button><button class="link" data-delete="${esc(r.id)}" ${r.status==='待关联'?'':'disabled title="已关联样品不可删除"'}>删除</button></div></td>
       </tr>`).join('')||'<tr><td class="empty" colspan="12">暂无数据</td></tr>';
       $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.id));
       $('all').onchange=e=>{visible.forEach(r=>e.target.checked?selected.add(r.id):selected.delete(r.id));renderList()};
@@ -211,7 +211,7 @@
     function openDetail(row){draft=structuredClone(row);stage(detailActions(),'样品登记详情');renderDetail();$('form').scrollTop=0}
     function syncDraft(){const i=rows.findIndex(r=>r.id===draft.id);if(i>=0)rows[i]=structuredClone(draft)}
     function detailGrid(){
-      return `<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      return `<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('样品条码',`<span class="mtext">${esc(draft.id)}</span>`)}
         ${field('状态',statusTag(draft.status))}
         ${field('采样点',`<span class="mtext">${esc(draft.point)||'—'}</span>`)}
@@ -231,7 +231,7 @@
       renderForm({id:genBarcode(),status:'待关联',point:'',sampledAt:'',sampler:currentUser,sheetId:'',factory:FACTORY,creator:currentUser,createdAt:now(),remark:''},false);
     }
     function openEdit(row){
-      if(!row)return;
+      if(!row||row.status!=='待关联')return;
       renderForm(structuredClone(row),true);
     }
     function renderForm(data,isEdit){
@@ -239,7 +239,7 @@
       $('query').hidden=true;$('list').hidden=true;$('form').hidden=false;
       $('actions').replaceChildren(button('返回列表',showList),button('保存',()=>saveForm(data,isEdit),'primary'));
       const timeValue=data.sampledAt?data.sampledAt.slice(0,16).replace(' ','T'):nowLocal();
-      $('form').innerHTML=`<div class="tabs"><span class="tab">基础信息</span></div><div class="grid">
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
         ${field('样品条码',`<span class="mtext">${esc(data.id)}</span>`)}
         ${field('状态',statusTag(data.status))}
         ${field('采样点',`<select class="control" id="f-point"><option value="">请选择</option>${POINTS.map(p=>`<option ${p===data.point?'selected':''}>${p}</option>`).join('')}</select>`)}

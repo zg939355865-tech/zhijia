@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>故障溯源</title>
+  <!--
+    2026-12-21：依据设备管理需求表生成故障溯源首版原型（事件编号、时间线、关联记录、相似案例、原因分析）。
+    2026-12-22：按用户要求重构为记录型页面。
+    用户原话：“故障溯源按字段这样去做：设备编码、设备名称、设备位置路径、报修时间、故障描述、故障类型、故障原因、预防措施、关联维修工单、关联报修工单；下方页签：报修信息、维修信息、告警信息。”
+    2026-12-22二次修订：告警信息去除“告警内容”列，告警编号可点击弹窗查看告警详情；详情分区标题“故障溯源信息”改为“基础信息”。
+    2026-12-22三次修订：告警弹窗字段参照生产监测“告警详情”；“预防措施”改为“处理措施”；列表去除操作列，点击设备编码进入详情；去除导出按钮。
+    2026-12-22四次修订：按用户要求，告警编号暂不支持点击，取消告警详情弹窗。
+    2026-12-22五次修订：报修信息去除故障描述，增加处理人、派单时间；维修信息去除故障类型、关联报修工单、维修内容。
+    2026-12-22六次修订：报修信息去除设备编码、设备名称、设备位置路径。
+    业务口径：
+    1. 列表字段按上述10项顺序展示（预防措施按后续要求改为处理措施）；勾选列与设备编码列固定左侧；点击设备编码进入详情；按报修时间倒序。
+    2. 查询条件：设备名称或编码、故障类型、报修时间范围、关联报修工单、关联维修工单。
+    3. 详情上方为“基础信息”（同10项字段），下方页签：报修信息、维修信息、告警信息，默认报修信息。
+    4. 报修信息只读引用故障报修工单，维修信息只读引用故障维修工单，告警信息只读引用生产监测告警。
+    5. 本页不新增、编辑、删除报修/维修/告警数据，不设状态与溯源流程；不设导出入口。
+    演示假设（待确认）：故障原因、处理措施为维修完成后的溯源结论，本页只读展示，是否允许在本页维护待确认；
+    报修工单号沿用 TB+YYMMDD+三位流水，维修工单号沿用 WO+YYMMDD+三位流水，告警编号沿用 GJ+YYMMDD+三位流水；
+    关联报修、维修、告警及照片为演示数据，人员、时间、告警内容为虚构；照片为内联占位图，不接入附件服务。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:24px 0 12px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .form .vc-tabs{margin:22px 0 16px}
+    .vc-tabs__item{letter-spacing:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px}
+    .field.span2{grid-column:span 2}
+    .field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-table-block .vc-table th,.vc-table-block .vc-table td{height:40px}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .thumbs{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .thumb{width:120px;height:90px;padding:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--bg-soft);display:inline-flex}
+    .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .photo-large img{max-width:100%;display:block;border-radius:4px}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search .vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.range-inputs{flex-wrap:wrap}.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">故障溯源</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="vc-search" id="query" data-ops-inline="true" data-ops-start="3">
+      <div class="vc-search__item"><label for="q-device">设备名称或编码</label><input class="vc-input" id="q-device" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-type">故障类型</label><select class="vc-select" id="q-type"><option value="">请选择</option><option>机械故障</option><option>电气故障</option><option>仪表故障</option><option>管道故障</option><option>其他</option></select></div>
+      <div class="vc-search__item range"><label>报修时间</label><span class="range-inputs"><input class="vc-input" type="date" id="q-start" aria-label="报修开始日期"><span>至</span><input class="vc-input" type="date" id="q-end" aria-label="报修结束日期"></span></div>
+      <div class="vc-search__item"><label for="q-tb">关联报修工单</label><input class="vc-input" id="q-tb" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-wo">关联维修工单</label><input class="vc-input" id="q-wo" placeholder="请输入"></div>
+      <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" style="--table-min:1760px">
+          <colgroup>
+            <col style="width:44px"><col style="width:150px"><col style="width:125px"><col style="width:180px"><col style="width:150px"><col style="width:240px"><col style="width:100px"><col style="width:220px"><col style="width:220px"><col style="width:150px"><col style="width:150px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th>
+              <th class="vc-table__id">设备编码</th>
+              <th>设备名称</th>
+              <th>设备位置路径</th>
+              <th>报修时间</th>
+              <th>故障描述</th>
+              <th>故障类型</th>
+              <th>故障原因</th>
+              <th>处理措施</th>
+              <th class="vc-table__mono">关联维修工单</th>
+              <th class="vc-table__mono">关联报修工单</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+
+    <section class="panel form" id="form" hidden></section>
+  </main>
+
+  <div class="vc-modal__mask" id="mask" hidden></div>
+  <div class="vc-modal" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="vc-modal__head"><h3 id="dialogTitle"></h3><button class="vc-modal__close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="vc-modal__body" id="dialogBody"></div>
+    <div class="vc-modal__foot" id="dialogFoot"></div>
+  </div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    // 现场照片占位图（本地内联 SVG，不接入附件服务）。
+    const DEMO_PHOTO='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><rect width="640" height="480" fill="#d8dfe7"/><rect x="60" y="90" width="380" height="250" rx="10" fill="#8ea2b6"/><rect x="95" y="125" width="310" height="110" rx="4" fill="#bccad8"/><circle cx="440" cy="320" r="78" fill="#5b7086"/><circle cx="440" cy="320" r="30" fill="#d8dfe7"/><path d="M60 400h520" stroke="#6f8398" stroke-width="14"/><text x="320" y="452" text-anchor="middle" font-size="24" fill="#54697f" font-family="sans-serif">现场照片</text></svg>');
+
+    // 报修派单演示口径：处理人与派单时间，按报修工单对应。
+    const DISPATCH={
+      'TB261220001':{handler:'周凤坤',dispatchedAt:'2026-12-20 14:12'},
+      'TB261219001':{handler:'忻建章',dispatchedAt:'2026-12-19 09:10'},
+      'TB261218001':{handler:'周凤坤',dispatchedAt:'2026-12-18 22:08'},
+      'TB261217001':{handler:'忻建章',dispatchedAt:'2026-12-17 10:32'},
+      'TB261216001':{handler:'周凤坤',dispatchedAt:'2026-12-16 08:16'},
+      'TB261215001':{handler:'忻建章',dispatchedAt:'2026-12-15 16:02'},
+      'TB261214001':{handler:'周凤坤',dispatchedAt:'2026-12-14 11:26'},
+      'TB261213001':{handler:'周凤坤',dispatchedAt:'2026-12-13 07:42'},
+      'TB261212001':{handler:'忻建章',dispatchedAt:'2026-12-12 13:06'},
+      'TB261211001':{handler:'周凤坤',dispatchedAt:'2026-12-11 09:08'},
+      'TB261210001':{handler:'忻建章',dispatchedAt:'2026-12-10 16:26'},
+      'TB261209001':{handler:'周凤坤',dispatchedAt:'2026-12-09 10:21'}
+    };
+
+    // 故障溯源记录：列表字段 + 报修/维修/告警来源数据（演示）。
+    const RECORDS=[
+      {woCode:'WO261220001',tbCode:'TB261220001',deviceCode:'W01-BIO2221',deviceName:'鼓风机01',path:'一期曝气池',reportAt:'2026-12-20 14:05:18',faultType:'机械故障',faultDesc:'运行异响，振动值升高，轴承温度偏高。',faultCause:'轴承磨损、润滑不足',prevention:'按润滑周期补充润滑脂；每月检测轴承振动值。',
+        report:{reporter:'周琦',urgency:'急',stop:'是',stopStart:'2026-12-20 14:05',source:'人工提报',sourceNo:'',photos:2},
+        repair:{status:'已完成',level:'小修',receiver:'周凤坤',receivedAt:'2026-12-20 15:10',completedAt:'2026-12-20 16:05',stop:'是',stopStart:'2026-12-20 14:05',stopEnd:'2026-12-20 16:05',content:'更换驱动端轴承并补充润滑脂，复测振动值恢复正常。',photos:1},
+        alarms:[{id:'GJ261220001',time:'2026-12-20 14:03:12',rule:'鼓风机轴承振动高',level:'高',content:'鼓风机01 振动值 7.8 mm/s，超过报警值',recoveredAt:'2026-12-20 16:08:30',status:'已处理'},{id:'GJ261220002',time:'2026-12-20 14:04:05',rule:'鼓风机轴承温度高',level:'中',content:'轴承温度 82℃，超过预警值',recoveredAt:'2026-12-20 16:09:10',status:'已处理'}]},
+      {woCode:'WO261219001',tbCode:'TB261219001',deviceCode:'W01-BIO2429',deviceName:'提升泵01',path:'提升泵房',reportAt:'2026-12-19 09:00:42',faultType:'机械故障',faultDesc:'电流波动，出口流量下降。',faultCause:'叶轮缠绕异物',prevention:'格栅前池加强清捞；每季度检查叶轮。',
+        report:{reporter:'张贵',urgency:'急',stop:'是',stopStart:'2026-12-19 09:00',source:'人工提报',sourceNo:'',photos:1},
+        repair:{status:'已完成',level:'小修',receiver:'忻建章',receivedAt:'2026-12-19 09:25',completedAt:'2026-12-19 11:40',stop:'是',stopStart:'2026-12-19 09:00',stopEnd:'2026-12-19 11:40',content:'停机清理叶轮缠绕物，试运行流量恢复。',photos:1},
+        alarms:[{id:'GJ261219001',time:'2026-12-19 08:58:20',rule:'提升泵电流波动',level:'中',content:'提升泵01 电流在 18.6—27.4 A 之间波动',recoveredAt:'2026-12-19 11:45:00',status:'已处理'}]},
+      {woCode:'WO261218001',tbCode:'TB261218001',deviceCode:'W01-BIO2063',deviceName:'刮泥机03',path:'二期初沉池',reportAt:'2026-12-18 22:00:10',faultType:'电气故障',faultDesc:'变频器报故障，设备停机。',faultCause:'变频器散热风扇故障',prevention:'每季度清理变频器风道并检查散热风扇。',
+        report:{reporter:'周琦',urgency:'急',stop:'是',stopStart:'2026-12-18 22:00',source:'人工提报',sourceNo:'',photos:0},
+        repair:{status:'已完成',level:'中修',receiver:'周凤坤',receivedAt:'2026-12-18 22:20',completedAt:'2026-12-19 01:15',stop:'是',stopStart:'2026-12-18 22:00',stopEnd:'2026-12-19 01:15',content:'清理风道并更换散热风扇，设备恢复运行。',photos:1},
+        alarms:[{id:'GJ261218001',time:'2026-12-18 21:58:44',rule:'刮泥机变频器故障',level:'高',content:'刮泥机03 变频器故障码 OH',recoveredAt:'2026-12-19 01:20:12',status:'已处理'},{id:'GJ261218002',time:'2026-12-18 21:59:30',rule:'设备停机告警',level:'中',content:'刮泥机03 运行状态变为停机',recoveredAt:'2026-12-19 01:20:40',status:'已处理'}]},
+      {woCode:'WO261217001',tbCode:'TB261217001',deviceCode:'W01-BIO2210',deviceName:'叠螺机01',path:'脱泥车间',reportAt:'2026-12-17 10:25:33',faultType:'机械故障',faultDesc:'滤布跑偏，出泥含水率偏高。',faultCause:'滤布张紧不足，纠偏辊偏移',prevention:'每班检查滤布张紧与纠偏状态。',
+        report:{reporter:'周琦',urgency:'一般',stop:'否',stopStart:'',source:'人工提报',sourceNo:'',photos:1},
+        repair:{status:'已完成',level:'小修',receiver:'忻建章',receivedAt:'2026-12-17 10:40',completedAt:'2026-12-17 12:00',stop:'否',stopStart:'',stopEnd:'',content:'调整滤布张紧度并校正纠偏辊，出泥恢复正常。',photos:0},
+        alarms:[{id:'GJ261217001',time:'2026-12-17 10:22:05',rule:'叠螺机出泥含水率高',level:'中',content:'叠螺机01 出泥含水率 82.6%，超过上限',recoveredAt:'2026-12-17 12:10:00',status:'已处理'}]},
+      {woCode:'WO261216001',tbCode:'TB261216001',deviceCode:'W01-BIO2231',deviceName:'电动阀门01',path:'提升泵房',reportAt:'2026-12-16 08:10:05',faultType:'电气故障',faultDesc:'执行器跳闸，阀门不动作。',faultCause:'阀杆卡涩导致电机过载',prevention:'每月对阀杆加注润滑脂并活动阀门。',
+        report:{reporter:'周琦',urgency:'急',stop:'否',stopStart:'',source:'人工提报',sourceNo:'',photos:0},
+        repair:{status:'已完成',level:'小修',receiver:'周凤坤',receivedAt:'2026-12-16 08:20',completedAt:'2026-12-16 08:45',stop:'否',stopStart:'',stopEnd:'',content:'清理阀杆卡涩并复位执行器，开关恢复正常。',photos:0},
+        alarms:[{id:'GJ261216001',time:'2026-12-16 08:08:32',rule:'阀门执行器故障',level:'高',content:'电动阀门01 执行器过载跳闸',recoveredAt:'2026-12-16 08:50:10',status:'已处理'}]},
+      {woCode:'WO261215001',tbCode:'TB261215001',deviceCode:'W01-BIO2418',deviceName:'污泥回流泵02',path:'二期二沉池',reportAt:'2026-12-15 15:55:26',faultType:'机械故障',faultDesc:'泵体渗漏，出口压力下降。',faultCause:'机械密封磨损',prevention:'每季度检查机械密封渗漏情况。',
+        report:{reporter:'张贵',urgency:'急',stop:'是',stopStart:'2026-12-15 15:55',source:'人工提报',sourceNo:'',photos:1},
+        repair:{status:'已完成',level:'中修',receiver:'忻建章',receivedAt:'2026-12-15 16:10',completedAt:'2026-12-15 17:10',stop:'是',stopStart:'2026-12-15 15:55',stopEnd:'2026-12-15 17:10',content:'更换机械密封并试运行，渗漏消除。',photos:1},
+        alarms:[{id:'GJ261215001',time:'2026-12-15 15:52:48',rule:'回流泵出口压力低',level:'中',content:'污泥回流泵02 出口压力 0.18 MPa，低于下限',recoveredAt:'2026-12-15 17:15:20',status:'已处理'}]},
+      {woCode:'WO261214001',tbCode:'TB261214001',deviceCode:'W01-BIO2253',deviceName:'潜水搅拌推流器08',path:'一期厌氧池',reportAt:'2026-12-14 11:20:40',faultType:'电气故障',faultDesc:'过载报警，设备停机。',faultCause:'电机绕组受潮，绝缘下降',prevention:'定期检测绝缘电阻，检查电缆密封。',
+        report:{reporter:'周琦',urgency:'一般',stop:'是',stopStart:'2026-12-14 11:20',source:'人工提报',sourceNo:'',photos:0},
+        repair:{status:'已完成',level:'中修',receiver:'周凤坤',receivedAt:'2026-12-14 11:35',completedAt:'2026-12-14 12:05',stop:'是',stopStart:'2026-12-14 11:20',stopEnd:'2026-12-14 12:05',content:'烘干电机绕组并处理电缆密封，绝缘测试合格。',photos:1},
+        alarms:[{id:'GJ261214001',time:'2026-12-14 11:18:22',rule:'潜水搅拌器过载',level:'高',content:'潜水搅拌推流器08 电流 16.8 A，超过额定值',recoveredAt:'2026-12-14 12:10:00',status:'已处理'},{id:'GJ261214002',time:'2026-12-14 11:19:10',rule:'设备停机告警',level:'中',content:'潜水搅拌推流器08 运行状态变为停机',recoveredAt:'2026-12-14 12:10:30',status:'已处理'}]},
+      {woCode:'WO261213001',tbCode:'TB261213001',deviceCode:'W01-BIO2428',deviceName:'提升泵02',path:'提升泵房',reportAt:'2026-12-13 07:35:12',faultType:'其他',faultDesc:'多台设备同时停机，进水量下降。',faultCause:'外部供电中断',prevention:'定期开展备用电源切换演练，关注厂区停电通知。',
+        report:{reporter:'张贵',urgency:'急',stop:'是',stopStart:'2026-12-13 07:35',source:'告警触发',sourceNo:'GJ261213001',photos:0},
+        repair:{status:'已完成',level:'小修',receiver:'周凤坤',receivedAt:'2026-12-13 07:50',completedAt:'2026-12-13 11:20',stop:'是',stopStart:'2026-12-13 07:35',stopEnd:'2026-12-13 11:20',content:'切换备用电源，恢复供电后逐台启动设备并检查运行状态。',photos:0},
+        alarms:[{id:'GJ261213001',time:'2026-12-13 07:33:50',rule:'进水泵房供电中断',level:'高',content:'提升泵房进线失电，多台设备停机',recoveredAt:'2026-12-13 11:18:00',status:'已处理'},{id:'GJ261213002',time:'2026-12-13 07:36:20',rule:'进水流量低',level:'中',content:'进水流量 320 m³/h，低于下限',recoveredAt:'2026-12-13 11:30:00',status:'已处理'}]},
+      {woCode:'WO261212001',tbCode:'TB261212001',deviceCode:'W01-BIO2433',deviceName:'粗格栅01',path:'提升泵房',reportAt:'2026-12-12 13:00:08',faultType:'机械故障',faultDesc:'链条卡阻，运行抖动。',faultCause:'链条松动并有异物卡阻',prevention:'每班清渣，每月检查链条张紧度。',
+        report:{reporter:'周琦',urgency:'一般',stop:'否',stopStart:'',source:'人工提报',sourceNo:'',photos:1},
+        repair:{status:'已完成',level:'小修',receiver:'忻建章',receivedAt:'2026-12-12 13:10',completedAt:'2026-12-12 13:35',stop:'否',stopStart:'',stopEnd:'',content:'清理卡阻异物并调整链条张紧度，运行恢复平稳。',photos:0},
+        alarms:[{id:'GJ261212001',time:'2026-12-12 12:57:40',rule:'格栅运行故障',level:'中',content:'粗格栅01 运行抖动，链条卡阻',recoveredAt:'2026-12-12 13:40:00',status:'已处理'}]},
+      {woCode:'WO261211001',tbCode:'TB261211001',deviceCode:'W01-BIO2222',deviceName:'鼓风机02',path:'一期曝气池',reportAt:'2026-12-11 09:00:30',faultType:'电气故障',faultDesc:'软启动器报故障，设备无法启动。',faultCause:'软启动器控制板故障',prevention:'每半年检查软启动器控制回路。',
+        report:{reporter:'张贵',urgency:'急',stop:'否',stopStart:'',source:'人工提报',sourceNo:'',photos:0},
+        repair:{status:'已完成',level:'中修',receiver:'周凤坤',receivedAt:'2026-12-11 09:15',completedAt:'2026-12-11 12:00',stop:'否',stopStart:'',stopEnd:'',content:'更换软启动器控制板并试运行，设备正常启动。',photos:1},
+        alarms:[{id:'GJ261211001',time:'2026-12-11 08:58:05',rule:'鼓风机软启动故障',level:'高',content:'鼓风机02 软启动器报故障，无法启动',recoveredAt:'2026-12-11 12:05:00',status:'已处理'}]},
+      {woCode:'WO261210001',tbCode:'TB261210001',deviceCode:'W01-BIO2407',deviceName:'在线COD仪',path:'在线监测房',reportAt:'2026-12-10 16:20:15',faultType:'仪表故障',faultDesc:'测量值持续漂移，与手工比对偏差大。',faultCause:'电极污染，校准失效',prevention:'每周清洗电极，按月校准并做手工比对。',
+        report:{reporter:'周琦',urgency:'一般',stop:'否',stopStart:'',source:'告警触发',sourceNo:'GJ261210002',photos:1},
+        repair:{status:'已完成',level:'小修',receiver:'忻建章',receivedAt:'2026-12-10 16:30',completedAt:'2026-12-10 17:40',stop:'否',stopStart:'',stopEnd:'',content:'清洗电极并重新校准，手工比对结果恢复正常。',photos:0},
+        alarms:[{id:'GJ261210002',time:'2026-12-10 16:15:33',rule:'在线COD数据持续漂移',level:'中',content:'在线COD仪 测量值连续 6 小时漂移',recoveredAt:'2026-12-10 17:45:00',status:'已处理'}]},
+      {woCode:'WO261209001',tbCode:'TB261209001',deviceCode:'W01-BIO2412',deviceName:'计量泵01',path:'磁混凝加药间',reportAt:'2026-12-09 10:15:50',faultType:'管道故障',faultDesc:'出口压力波动，计量偏差增大。',faultCause:'单向阀堵塞',prevention:'每月清洗单向阀及管路过滤器。',
+        report:{reporter:'张贵',urgency:'一般',stop:'否',stopStart:'',source:'人工提报',sourceNo:'',photos:0},
+        repair:{status:'已完成',level:'小修',receiver:'周凤坤',receivedAt:'2026-12-09 10:25',completedAt:'2026-12-09 11:05',stop:'否',stopStart:'',stopEnd:'',content:'拆洗单向阀并试运行，计量恢复准确。',photos:1},
+        alarms:[{id:'GJ261209001',time:'2026-12-09 10:12:18',rule:'加药泵出口压力低',level:'中',content:'计量泵01 出口压力 0.16 MPa，低于下限',recoveredAt:'2026-12-09 11:10:00',status:'已处理'}]}
+    ];
+
+    let query={device:'',type:'',tb:'',wo:'',start:'',end:''};
+    let page=1,size=5,selected=new Set(),draft=null,activeTab='report';
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function txt(v){return `<span class="mtext">${esc(v)||'—'}</span>`}
+    function monoTxt(v){return `<span class="mtext vc-table__mono">${esc(v)||'—'}</span>`}
+    function field(label,content,o={}){return `<div class="field${o.span2?' span2':''}${o.span3?' span3':''}"><label>${label}</label><div class="value">${content}</div></div>`}
+    function statusTag(s){const cls=(s==='已完成'||s==='已关闭')?'vc-tag--ok':'vc-tag--info';return `<span class="vc-tag ${cls}">${esc(s)}</span>`}
+    function levelTag(l){const cls=l==='高'?'vc-tag--warn':(l==='中'?'vc-tag--info':'');return `<span class="vc-tag ${cls}">${esc(l)}</span>`}
+    function urgencyTag(u){return u?`<span class="vc-tag ${u==='急'?'vc-tag--warn':'vc-tag--info'}">${esc(u)}</span>`:'<span class="vc-muted">—</span>'}
+    function stopHours(a,b){if(!a||!b)return '—';const s=new Date(a.replace(' ','T')),e=new Date(b.replace(' ','T'));if(isNaN(s)||isNaN(e)||e<s)return '—';return ((e-s)/3600000).toFixed(2)}
+
+    function filtered(){
+      const kw=query.device.trim().toLowerCase(),tb=query.tb.trim().toLowerCase(),wo=query.wo.trim().toLowerCase();
+      return RECORDS.filter(r=>
+        (!kw||r.deviceName.toLowerCase().includes(kw)||r.deviceCode.toLowerCase().includes(kw))&&
+        (!query.type||r.faultType===query.type)&&
+        (!tb||r.tbCode.toLowerCase().includes(tb))&&
+        (!wo||r.woCode.toLowerCase().includes(wo))&&
+        (!query.start||r.reportAt.slice(0,10)>=query.start)&&
+        (!query.end||r.reportAt.slice(0,10)<=query.end)
+      ).sort((a,b)=>b.reportAt.localeCompare(a.reportAt)||b.woCode.localeCompare(a.woCode));
+    }
+
+    function showList(targetWo){
+      draft=null;closeDialog();
+      if(typeof targetWo==='string'&&targetWo){const idx=filtered().findIndex(r=>r.woCode===targetWo);if(idx>=0)page=Math.floor(idx/size)+1}
+      $('title').textContent='故障溯源';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+    function renderList(){
+      const data=filtered(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([]);
+      $('tbody').innerHTML=visible.map(r=>`<tr class="${selected.has(r.woCode)?'is-selected':''}">
+        <td class="vc-table__check"><input type="checkbox" data-check="${esc(r.woCode)}" ${selected.has(r.woCode)?'checked':''} aria-label="选择${esc(r.deviceName)} ${esc(r.reportAt)}"></td>
+        <td class="vc-table__id"><button class="vc-table__link" type="button" data-view="${esc(r.woCode)}">${esc(r.deviceCode)}</button></td>
+        <td>${esc(r.deviceName)}</td>
+        <td>${esc(r.path)}</td>
+        <td class="vc-table__mono">${esc(r.reportAt)}</td>
+        <td>${esc(r.faultDesc)}</td>
+        <td>${esc(r.faultType)}</td>
+        <td>${esc(r.faultCause)}</td>
+        <td>${esc(r.prevention)}</td>
+        <td class="vc-table__mono">${esc(r.woCode)}</td>
+        <td class="vc-table__mono">${esc(r.tbCode)}</td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="11">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(r=>selected.has(r.woCode));
+      $('all').onchange=ev=>{visible.forEach(r=>ev.target.checked?selected.add(r.woCode):selected.delete(r.woCode));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
+      $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${page===pages?'disabled':''}>下一页</button></div>`;
+      $('pageSize').onchange=ev=>{size=+ev.target.value;page=1;renderList()};
+      $('prevPage').onclick=()=>{page--;renderList()};
+      $('nextPage').onclick=()=>{page++;renderList()};
+    }
+
+    // ── 详情 ────────────────────────────────────────────────
+    function stage(title,actions){closeDialog();$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions);$('form').scrollTop=0}
+
+    function baseGrid(r){
+      return `<div class="grid">
+        ${field('设备编码',monoTxt(r.deviceCode))}
+        ${field('设备名称',txt(r.deviceName))}
+        ${field('设备位置路径',txt(r.path))}
+        ${field('报修时间',monoTxt(r.reportAt))}
+        ${field('关联维修工单',monoTxt(r.woCode))}
+        ${field('关联报修工单',monoTxt(r.tbCode))}
+        ${field('故障描述',txt(r.faultDesc),{span2:true})}
+        ${field('故障类型',txt(r.faultType))}
+        ${field('故障原因',txt(r.faultCause),{span3:true})}
+        ${field('处理措施',txt(r.prevention),{span3:true})}
+      </div>`;
+    }
+    function photoThumbs(n,kind){
+      if(!n)return '<span class="vc-muted">—</span>';
+      return `<span class="thumbs">${Array.from({length:n},(_,i)=>`<button class="thumb" type="button" data-photo="${kind}" data-idx="${i}" aria-label="查看照片${i+1}"><img src="${DEMO_PHOTO}" alt="现场照片${i+1}"></button>`).join('')}</span>`;
+    }
+    function reportGrid(r){
+      const p=r.report||{},d=DISPATCH[r.tbCode]||{};
+      return `<div class="grid">
+        ${field('报修工单',monoTxt(r.tbCode))}
+        ${field('状态',statusTag('已派单'))}
+        ${field('紧急程度',urgencyTag(p.urgency))}
+        ${field('报修人',txt(p.reporter))}
+        ${field('报修时间',monoTxt(r.reportAt))}
+        ${field('处理人',txt(d.handler))}
+        ${field('派单时间',monoTxt(d.dispatchedAt))}
+        ${field('是否停机',txt(p.stop))}
+        ${field('停机开始时间',monoTxt(p.stopStart))}
+        ${field('来源',txt(p.source))}
+        ${field('来源单据',monoTxt(p.sourceNo))}
+        ${field('现场照片',photoThumbs(p.photos,'report'),{span3:true})}
+      </div>`;
+    }
+    function repairGrid(r){
+      const p=r.repair||{};
+      return `<div class="grid">
+        ${field('维修工单',monoTxt(r.woCode))}
+        ${field('状态',statusTag(p.status||'已完成'))}
+        ${field('维修级别',txt(p.level))}
+        ${field('接单人',txt(p.receiver))}
+        ${field('接单时间',monoTxt(p.receivedAt))}
+        ${field('完成时间',monoTxt(p.completedAt))}
+        ${field('是否停机',txt(p.stop))}
+        ${field('停机开始时间',monoTxt(p.stopStart))}
+        ${field('停机结束时间',monoTxt(p.stopEnd))}
+        ${field('停机时长（h）',txt(stopHours(p.stopStart,p.stopEnd)))}
+        ${field('维修照片',photoThumbs(p.photos,'repair'),{span3:true})}
+      </div>`;
+    }
+    function alarmsPanel(r){
+      const rows=(r.alarms||[]).map(a=>`<tr>
+        <td class="vc-table__mono">${esc(a.id)}</td>
+        <td class="vc-table__mono">${esc(a.time)}</td>
+        <td>${esc(a.rule)}</td>
+        <td>${levelTag(a.level)}</td>
+        <td class="vc-table__mono">${esc(a.recoveredAt||'—')}</td>
+        <td>${esc(a.status)}</td>
+      </tr>`).join('')||'<tr><td colspan="6" class="vc-table__empty">暂无数据</td></tr>';
+      return `<div class="vc-table-block"><table class="vc-table" style="--table-block-min:800px"><colgroup><col style="width:140px"><col style="width:160px"><col style="width:190px"><col style="width:80px"><col style="width:160px"><col style="width:90px"></colgroup><thead><tr><th>告警编号</th><th>告警时间</th><th>告警规则</th><th>告警级别</th><th>恢复时间</th><th>处理状态</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
+    function renderDetail(){
+      stage('故障溯源详情',[button('返回列表',()=>showList(draft.woCode))]);
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div>${baseGrid(draft)}
+        <div class="vc-tabs">
+          ${[['report','报修信息'],['repair','维修信息'],['alarm','告警信息']].map(([k,t])=>`<button class="vc-tabs__item ${activeTab===k?'vc-tabs__item--active':''}" type="button" data-tab="${k}">${t}</button>`).join('')}
+        </div>
+        <div class="tab-panel" id="tab-report" ${activeTab==='report'?'':'hidden'}>${reportGrid(draft)}</div>
+        <div class="tab-panel" id="tab-repair" ${activeTab==='repair'?'':'hidden'}>${repairGrid(draft)}</div>
+        <div class="tab-panel" id="tab-alarm" ${activeTab==='alarm'?'':'hidden'}>${alarmsPanel(draft)}</div>`;
+      bindDetail();
+    }
+    function bindDetail(){
+      document.querySelectorAll('#form [data-tab]').forEach(b=>b.onclick=()=>{
+        activeTab=b.dataset.tab;
+        document.querySelectorAll('#form [data-tab]').forEach(x=>x.classList.toggle('vc-tabs__item--active',x.dataset.tab===activeTab));
+        $('tab-report').hidden=activeTab!=='report';
+        $('tab-repair').hidden=activeTab!=='repair';
+        $('tab-alarm').hidden=activeTab!=='alarm';
+      });
+      document.querySelectorAll('#form [data-photo]').forEach(el=>el.onclick=()=>{
+        openDialog('查看照片',`<div class="photo-large"><img src="${DEMO_PHOTO}" alt="现场照片"></div>`,[button('关闭',closeDialog)]);
+      });
+    }
+    function openDetail(wo){
+      const r=RECORDS.find(x=>x.woCode===wo);if(!r)return;
+      draft=r;activeTab='report';renderDetail();
+    }
+
+    // ── 弹窗 ────────────────────────────────────────────────
+    function openDialog(title,body,foot){
+      $('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;
+      $('dialogFoot').replaceChildren(...foot);
+      $('mask').hidden=false;$('dialog').hidden=false;
+    }
+    function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
+    $('dialogClose').onclick=closeDialog;
+    $('mask').onclick=closeDialog;
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeDialog()});
+
+    $('search').onclick=()=>{query={device:$('q-device').value.trim(),type:$('q-type').value,tb:$('q-tb').value.trim(),wo:$('q-wo').value.trim(),start:$('q-start').value,end:$('q-end').value};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{['q-device','q-tb','q-wo','q-start','q-end'].forEach(id=>$(id).value='');$('q-type').value='';query={device:'',type:'',tb:'',wo:'',start:'',end:''};page=1;selected.clear();renderList()};
+
+    (function init(){
+      const p=new URLSearchParams(location.search),wo=p.get('wo')||p.get('code');
+      if(wo&&RECORDS.some(r=>r.woCode===wo))openDetail(wo);else showList();
+    })();
+  </script>
+</body>
+</html>

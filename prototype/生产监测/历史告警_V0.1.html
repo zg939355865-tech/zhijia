@@ -191,7 +191,7 @@
     function levelTag(level){const n={'低':1,'中':2,'高':3,'紧急':4}[level]||2;return `<span class="tag lv-${n}">${esc(level)}</span>`}
     function statusTag(status){const cls={'待处理':'todo','处理中':'doing','已处理':'done'}[status]||'done';return `<span class="status ${cls}">${esc(status)}</span>`}
     function recoveryTag(recovery){return `<span class="rev ${recovery==='未恢复'?'no':'yes'}">${esc(recovery)}</span>`}
-    function relatedText(a){return a.eventNo||a.workOrderNo?[a.eventNo?'事件 '+a.eventNo:'',a.workOrderNo?'工单 '+a.workOrderNo:''].filter(Boolean).join('；'):'—'}
+    function relatedText(a){return a.eventNo||a.workOrderNo?[a.eventNo?'事件 '+a.eventNo:'',a.workOrderNo?(a.workOrderKind==='repair'?'报修 ':'工单 ')+a.workOrderNo:''].filter(Boolean).join('；'):'—'}
     function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
     function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
     function alarmById(id){return alarms.find(a=>a.id===id&&a.plant===currentPlant)}

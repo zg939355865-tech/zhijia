@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>设备位置</title>
+  <!--
+    2026-12-18：依据用户提供的设备位置列表与修改截图生成设备位置原型。
+    菜单依据：智驾_菜单页_V0.1.html「设备管理／设备基础／设备位置」。
+    业务口径：
+    1. 设备位置为父子层级台账；初始样例均为顶级位置，列表呈平铺展示；新增下级后按层级缩进并显示展开/收起。
+    2. 查询条件：设备位置编码、设备位置；查询时保留命中节点及其上级路径，并自动展开。
+    3. 新增/编辑/详情按项目规则使用页面视图（截图中的修改弹窗仅作字段参考）；表单字段：父级分类、设备位置编码、设备位置、工艺单元、所属工厂、创建人、创建时间、备注。
+    2026-12-23：按用户要求在“所属工厂”前增加“工艺单元”，支持下拉选择（演示字典：预处理单元、生化处理单元、深度处理单元、污泥处理单元、加药消毒单元、辅助生产单元、其他，待确认）；列表同步增加工艺单元列；初始样例的工艺单元为演示赋值。
+    4. 父级分类通过树形下拉选择，可选择“顶级分类”；编辑时不可选择自身及下级。
+    5. 列表页头按钮顺序按项目规则：导入、导出、批量删除、新增；导入、导出仅作界面入口。
+    6. 勾选整行浅青高亮；分页默认5条，可选5/10/20/50；删除不二次确认、不提示成功，含下级的位置不可删除。
+    7. 输入框聚焦/输入不高亮；只读字段不可点击、不可聚焦。
+    演示假设（待确认）：编码取自截图（拼音缩写，如 TFSB、YQSSC），编码规则、长度及唯一范围待确认；初始样例均为顶级位置，补足 16 条为演示数据；
+    编码修改时不改变下级编码，仅同步下级父级引用；所属工厂取当前工厂（德清水厂）；备注为空；父级分类初始显示“顶级分类”。
+    2026-12-18：参照设备类型、物料分组、物料类型页面统一组件视觉；表单行高 42px、控件 30px，查询标签左对齐。
+    2026-12-18：父级分类下拉搜索图标已按 14px 尺寸/灰色描边渲染。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .tree-code{display:flex;align-items:center;gap:2px;min-height:28px}
+    .tree-toggle{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;padding:0;border:0;border-radius:2px;background:none;color:var(--gray)}
+    .tree-toggle:hover{color:var(--teal);background:var(--bg-soft)}
+    .tree-toggle svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+    .tree-toggle[aria-expanded="false"] svg{transform:rotate(-90deg)}
+    .tree-spacer{width:16px;flex:none}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .row-ops{display:flex;align-items:center;justify-content:flex-start;gap:12px}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-tabs{margin-bottom:20px}
+    .vc-tabs__item{cursor:default}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:28px;line-height:26px}
+    .field.span2{grid-column:span 2}
+    .field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere}
+    .required{color:var(--err);margin-right:3px}
+    .tree-select{position:relative;width:100%}
+    .tree-select>.parent-input{border:1px solid var(--line-soft);background:var(--panel-bg);cursor:pointer;padding-right:26px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tree-select>.parent-input:hover{border-color:var(--teal)}
+    .field>.value>.vc-input[readonly]{pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none}
+    .tree-select .tree-select__ico{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:14px;height:14px;fill:none;stroke:var(--gray-l);stroke-width:1.5;pointer-events:none}
+    .tree-panel{position:absolute;left:0;top:calc(100% + 4px);z-index:15;width:100%;min-width:260px;max-width:340px;display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:4px;box-shadow:var(--sh-pop)}
+    .tree-panel__search{position:relative;flex:none;padding:8px;border-bottom:1px solid var(--line-soft)}
+    .tree-panel__search .vc-input{height:28px;line-height:26px;padding-right:26px}
+    .tree-panel__search .tree-select__ico{right:16px}
+    .tree-panel__list{overflow:auto;max-height:240px;padding:4px 0}
+    .tree-option{display:flex;align-items:center;gap:4px;padding:6px 10px;color:var(--ink);font-size:13px;white-space:nowrap;cursor:pointer}
+    .tree-option:hover{background:var(--bg-soft)}
+    .tree-option.is-selected{background:var(--info-bg);color:var(--teal)}
+    .tree-option--top{color:var(--gray)}
+    .tree-option__toggle{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;padding:0;border:0;background:none;color:var(--gray)}
+    .tree-option__toggle:hover{color:var(--teal)}
+    .tree-option__toggle svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .tree-option__toggle[aria-expanded="false"] svg{transform:rotate(-90deg)}
+    .tree-option__spacer{width:16px;flex:none}
+    .tree-option__code{margin-left:auto;padding-left:10px;color:var(--gray-l);font-family:var(--font-num);font-size:12px}
+    .tree-option.is-selected .tree-option__code{color:var(--teal)}
+    .tree-empty{margin:8px 10px;color:var(--gray)}
+    .vc-error{margin-bottom:0}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.grid{grid-template-columns:1fr}}
+    /* 2026-12-18：参照物料分组、物料类型页面，统一标签对齐、按钮、表头、表单控件与分页的尺寸和字距。 */
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-table td.vc-table__ops .row-ops{justify-content:flex-end}
+    .form .field{min-height:42px}
+    .field>.value>.vc-input,.field>.value>.vc-select{height:30px;line-height:28px;font-size:13px}
+    .field .parent-input{height:30px;line-height:28px;font-size:13px}
+    .field>.value>.vc-input[readonly]{padding:0}
+    .tree-panel__search .vc-input{font-size:13px}
+    .vc-tabs__item{letter-spacing:0}
+    .vc-pager__btn{padding:0 14px}
+  </style>
+</head>
+<body>
+  <main class="page" data-component-baseline="veridix-component-baseline-v1">
+    <header class="page-head">
+      <h1 id="title">设备位置</h1>
+      <div class="actions" id="actions"></div>
+    </header>
+
+    <section class="vc-search" id="query" data-fields="2">
+      <div class="vc-search__item"><label for="q-code">设备位置编码</label><input class="vc-input" id="q-code" placeholder="请输入"></div>
+      <div class="vc-search__item"><label for="q-name">设备位置</label><input class="vc-input" id="q-name" placeholder="请输入"></div>
+      <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>
+    </section>
+
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" style="--table-min:1080px">
+          <colgroup>
+            <col style="width:44px"><col style="width:190px"><col style="width:230px"><col style="width:160px"><col><col style="width:220px">
+          </colgroup>
+          <thead>
+            <tr><th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th><th class="vc-table__id">设备位置编码</th><th>设备位置</th><th>工艺单元</th><th>备注</th><th class="vc-table__ops">操作</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+
+    <section class="panel form" id="form" hidden></section>
+  </main>
+
+  <div class="vc-toast" id="toast" hidden></div>
+
+  <script>
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const PLANT='德清水厂';
+    // 工艺单元下拉字典（演示假设，待用户确认）
+    const PROCESS_UNITS=['预处理单元','生化处理单元','深度处理单元','污泥处理单元','加药消毒单元','辅助生产单元','其他'];
+    const currentUser=(()=>{try{return localStorage.getItem('waterplant.user')||'德清威德'}catch(e){return '德清威德'}})();
+    function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}
+    function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+
+    // 样例数据：名称与可见编码取自用户截图，补充编码与时间为演示数据；初始均为顶级位置。
+    let rows=[
+      {code:'TFSB',name:'提升泵房',parent:'',unit:'预处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-16 09:20:15',remark:''},
+      {code:'ZXJCF',name:'在线监测房',parent:'',unit:'辅助生产单元',plant:PLANT,creator:'德清威德',created:'2026-12-15 15:40:22',remark:''},
+      {code:'TJC',name:'调节池',parent:'',unit:'预处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-15 11:10:08',remark:''},
+      {code:'YQSSC',name:'一期水解池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-14 16:30:41',remark:''},
+      {code:'YQCSC',name:'一期初沉池',parent:'',unit:'预处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-13 10:20:35',remark:''},
+      {code:'YQYYC',name:'一期厌氧池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-12 14:05:19',remark:''},
+      {code:'YQQYC',name:'一期缺氧池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-11 09:50:47',remark:''},
+      {code:'YQPQC',name:'一期曝气池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-10 16:15:03',remark:''},
+      {code:'YQESC',name:'一期二沉池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-09 11:25:56',remark:''},
+      {code:'YQESC (PB)',name:'一期二沉池（旁边）',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-08 15:35:12',remark:''},
+      {code:'EQSC',name:'二期水解池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-07 10:45:28',remark:''},
+      {code:'EQCSC',name:'二期初沉池',parent:'',unit:'预处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-06 14:20:09',remark:''},
+      {code:'EQYYC',name:'二期厌氧池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-05 09:30:44',remark:''},
+      {code:'EQQYC',name:'二期缺氧池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-04 16:10:31',remark:''},
+      {code:'EQPQC',name:'二期曝气池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-03 11:05:18',remark:''},
+      {code:'EQESC',name:'二期二沉池',parent:'',unit:'生化处理单元',plant:PLANT,creator:'德清威德',created:'2026-12-02 15:50:07',remark:''}
+    ];
+
+    let query={code:'',name:''},page=1,size=5,selected=new Set(),draft=null,editingCode='';
+    let collapsed=new Set(); // 折叠节点；默认全部展开
+    let pickState={query:'',expanded:new Set()};
+
+    const sortDesc=(a,b)=>b.created.localeCompare(a.created)||a.code.localeCompare(b.code);
+    const byCode=code=>rows.find(r=>r.code===code);
+    const childrenOf=code=>rows.filter(r=>r.parent===code).sort(sortDesc);
+    const roots=()=>rows.filter(r=>!r.parent||!byCode(r.parent)).sort(sortDesc);
+    function pathOf(code){const names=[];let n=byCode(code),guard=0;while(n&&guard++<20){names.unshift(n.name);n=n.parent?byCode(n.parent):null}return names.join(' / ')}
+    function descendantSet(code){const set=new Set();const walk=c=>{childrenOf(c).forEach(k=>{if(!set.has(k.code)){set.add(k.code);walk(k.code)}})};walk(code);return set}
+    function levelOf(code){let level=0,n=byCode(code);while(n&&n.parent){level++;n=byCode(n.parent)}return level}
+
+    function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+    function setActions(items){$('actions').replaceChildren(...items)}
+    function searchActive(){return !!(query.code||query.name)}
+    function matches(r){return (!query.code||r.code.toLowerCase().includes(query.code.toLowerCase()))&&(!query.name||r.name.includes(query.name))}
+    function flatten(){
+      const active=searchActive();
+      const memo=new Map();
+      const branchMatch=code=>{
+        if(memo.has(code))return memo.get(code);
+        const hit=childrenOf(code).some(c=>matches(c)||branchMatch(c.code));
+        memo.set(code,hit);return hit;
+      };
+      const forced=new Set();
+      if(active)rows.forEach(r=>{if(matches(r)){let p=r.parent,guard=0;while(p&&guard++<20){forced.add(p);const n=byCode(p);p=n?n.parent:''}}});
+      const out=[];
+      const walk=(nodes,level)=>{
+        nodes.forEach(n=>{
+          if(active&&!matches(n)&&!branchMatch(n.code))return;
+          const kids=childrenOf(n.code);
+          const expanded=active&&forced.has(n.code)?true:!collapsed.has(n.code);
+          out.push({node:n,level,hasChildren:kids.length>0,expanded});
+          if(kids.length&&expanded)walk(kids,level+1);
+        });
+      };
+      walk(roots(),0);
+      return out;
+    }
+
+    function showList(targetCode){
+      draft=null;editingCode='';
+      const hasTarget=typeof targetCode==='string'&&!!targetCode;
+      if(hasTarget){
+        let p=byCode(targetCode)?.parent,guard=0;
+        while(p&&guard++<20){collapsed.delete(p);const n=byCode(p);p=n?n.parent:''}
+        const idx=flatten().findIndex(x=>x.node.code===targetCode);
+        if(idx>=0)page=Math.floor(idx/size)+1;
+      }
+      $('title').textContent='设备位置';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+      renderList();
+    }
+
+    function renderList(){
+      const data=flatten(),pages=Math.max(1,Math.ceil(data.length/size));
+      page=Math.min(page,pages);
+      const visible=data.slice((page-1)*size,page*size);
+      setActions([
+        button('导入',()=>{}),
+        button('导出',()=>{}),
+        button('批量删除',removeSelected,'batch-danger',!selected.size),
+        button('新增',()=>openCreate(''),'vc-btn--primary')
+      ]);
+      $('tbody').innerHTML=visible.map(({node:n,level,hasChildren,expanded})=>`<tr class="${selected.has(n.code)?'is-selected':''}">
+        <td class="vc-table__check"><input type="checkbox" data-check="${esc(n.code)}" ${selected.has(n.code)?'checked':''} aria-label="选择${esc(n.name)}"></td>
+        <td class="vc-table__id"><div class="tree-code" style="padding-left:${level*20}px">${hasChildren?`<button class="tree-toggle" type="button" data-toggle="${esc(n.code)}" aria-expanded="${expanded}" aria-label="${expanded?'收起':'展开'}${esc(n.name)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>`:'<span class="tree-spacer" aria-hidden="true"></span>'}<button class="vc-table__link" type="button" data-view="${esc(n.code)}">${esc(n.code)}</button></div></td>
+        <td>${esc(n.name)}</td>
+        <td>${esc(n.unit)||'—'}</td>
+        <td>${esc(n.remark)||'—'}</td>
+        <td class="vc-table__ops"><span class="row-ops"><button class="vc-table__link" type="button" data-addchild="${esc(n.code)}">新增下级</button><button class="vc-table__link" type="button" data-edit="${esc(n.code)}">编辑</button><button class="vc-table__link" type="button" data-delete="${esc(n.code)}">删除</button></span></td>
+      </tr>`).join('')||'<tr><td class="empty" colspan="6">暂无数据</td></tr>';
+      $('all').checked=visible.length>0&&visible.every(x=>selected.has(x.node.code));
+      $('all').onchange=e=>{visible.forEach(x=>e.target.checked?selected.add(x.node.code):selected.delete(x.node.code));renderList()};
+      document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.check):selected.delete(el.dataset.check);renderList()});
+      document.querySelectorAll('[data-toggle]').forEach(el=>el.onclick=()=>{
+        const code=el.dataset.toggle;
+        if(collapsed.has(code))collapsed.delete(code);else collapsed.add(code);
+        renderList();
+      });
+      document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>openDetail(el.dataset.view));
+      document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>openEdit(el.dataset.edit));
+      document.querySelectorAll('[data-addchild]').forEach(el=>el.onclick=()=>openCreate(el.dataset.addchild));
+      document.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>removeOne(el.dataset.delete));
+      $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${page===pages?'disabled':''}>下一页</button></div>`;
+      $('pageSize').onchange=e=>{size=+e.target.value;page=1;renderList()};
+      $('prevPage').onclick=()=>{page--;renderList()};
+      $('nextPage').onclick=()=>{page++;renderList()};
+    }
+
+    function removeOne(code){
+      if(childrenOf(code).length){toast('该设备位置存在下级位置，无法删除。');return}
+      rows=rows.filter(r=>r.code!==code);selected.delete(code);renderList();
+    }
+    function removeSelected(){
+      const codes=[...selected];if(!codes.length)return;
+      const blocked=codes.filter(c=>childrenOf(c).length>0);
+      const deletable=codes.filter(c=>childrenOf(c).length===0);
+      if(deletable.length)rows=rows.filter(r=>!deletable.includes(r.code));
+      selected.clear();
+      if(blocked.length)toast(`所选设备位置中有 ${blocked.length} 条存在下级位置，未删除。`);
+      renderList();
+    }
+
+    function field(label,content,options={}){
+      return `<div class="field${options.span2?' span2':''}${options.span3?' span3':''}"><label>${options.required?'<span class="required">*</span>':''}${label}</label><div class="value">${content}</div></div>`;
+    }
+    function stage(title,actions){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(actions);$('form').scrollTop=0}
+
+    function openDetail(code){
+      const row=byCode(code);if(!row)return;
+      stage('设备位置详情',[button('返回列表',()=>showList())]);
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
+        ${field('父级分类',`<span class="mtext">${esc(row.parent?pathOf(row.parent):'—')}</span>`)}
+        ${field('设备位置编码',`<span class="mtext">${esc(row.code)}</span>`)}
+        ${field('设备位置',`<span class="mtext">${esc(row.name)}</span>`)}
+        ${field('工艺单元',`<span class="mtext">${esc(row.unit)||'—'}</span>`)}
+        ${field('所属工厂',`<span class="mtext">${esc(row.plant)}</span>`)}
+        ${field('创建人',`<span class="mtext">${esc(row.creator)||'—'}</span>`)}
+        ${field('创建时间',`<span class="mtext">${esc(row.created)||'—'}</span>`)}
+        ${field('备注',`<span class="mtext">${esc(row.remark)||'—'}</span>`,{span2:true})}
+      </div>`;
+    }
+
+    function openCreate(parentCode){
+      draft={code:'',name:'',parent:parentCode||'',unit:'',plant:PLANT,creator:currentUser,created:'',remark:''};
+      editingCode='';
+      pickState={query:'',expanded:new Set(rows.map(r=>r.code))};
+      stage('新增设备位置',[button('返回列表',()=>showList()),button('保存',save,'vc-btn--primary')]);
+      renderForm();
+    }
+    function openEdit(code){
+      const row=byCode(code);if(!row)return;
+      draft={...row};editingCode=code;
+      pickState={query:'',expanded:new Set(rows.map(r=>r.code))};
+      stage('编辑设备位置',[button('返回列表',()=>showList()),button('保存',save,'vc-btn--primary')]);
+      renderForm();
+    }
+
+    function parentField(){
+      return `<div class="tree-select" id="parentSelect">
+        <button type="button" class="vc-input parent-input" id="f-parent" aria-haspopup="tree" aria-expanded="false">${esc(draft.parent?pathOf(draft.parent):'顶级分类')}</button>
+        <svg class="tree-select__ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 14 14"/></svg>
+        <div class="tree-panel" id="parentPanel" hidden>
+          <div class="tree-panel__search"><input class="vc-input" id="parentSearch" placeholder="请输入" aria-label="搜索设备位置"><svg class="tree-select__ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 14 14"/></svg></div>
+          <div class="tree-panel__list" id="parentList"></div>
+        </div>
+      </div>`;
+    }
+
+    function renderForm(){
+      $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">
+        ${field('父级分类',parentField())}
+        ${field('设备位置编码',`<input class="vc-input" id="f-code" maxlength="30" value="${esc(draft.code)}" placeholder="请输入">`,{required:true})}
+        ${field('设备位置',`<input class="vc-input" id="f-name" maxlength="50" value="${esc(draft.name)}" placeholder="请输入">`,{required:true})}
+        ${field('工艺单元',`<select class="vc-select" id="f-unit" aria-label="工艺单元"><option value="">请选择</option>${PROCESS_UNITS.map(u=>`<option value="${esc(u)}" ${draft.unit===u?'selected':''}>${esc(u)}</option>`).join('')}</select>`)}
+        ${field('所属工厂',`<input class="vc-input" id="f-plant" value="${esc(draft.plant||PLANT)}" readonly tabindex="-1">`)}
+        ${field('创建人',`<input class="vc-input" id="f-creator" value="${esc(draft.creator||currentUser)}" readonly tabindex="-1">`)}
+        ${field('创建时间',`<input class="vc-input" id="f-created" value="${esc(draft.created||'')}" readonly tabindex="-1">`)}
+        ${field('备注',`<input class="vc-input" id="f-remark" maxlength="200" value="${esc(draft.remark||'')}" placeholder="请输入">`,{span2:true})}
+      </div><p class="vc-error" id="error" role="alert"></p>`;
+      bindParentPicker();
+    }
+
+    function bindParentPicker(){
+      const input=$('f-parent');if(!input)return;
+      input.onclick=()=>togglePanel();
+      $('parentSearch').oninput=()=>{pickState.query=$('parentSearch').value;renderParentList()};
+    }
+    function togglePanel(){
+      const panel=$('parentPanel');if(!panel)return;
+      const open=panel.hidden;
+      panel.hidden=!open;
+      $('f-parent').setAttribute('aria-expanded',String(open));
+      if(open){
+        pickState.query='';
+        $('parentSearch').value='';
+        renderParentList();
+        requestAnimationFrame(()=>{
+          const sel=$('parentList').querySelector('.is-selected');
+          if(sel)sel.scrollIntoView({block:'nearest'});
+          $('parentSearch').focus();
+        });
+      }
+    }
+    function renderParentList(){
+      const list=$('parentList');if(!list)return;
+      const excluded=editingCode?descendantSet(editingCode):new Set();
+      if(editingCode)excluded.add(editingCode);
+      const q=pickState.query.trim();
+      const items=[];
+      const walk=(nodes,level)=>{
+        nodes.forEach(n=>{
+          if(excluded.has(n.code))return;
+          if(q){
+            if(n.code.toLowerCase().includes(q.toLowerCase())||n.name.includes(q))items.push({node:n,level,hasChildren:false});
+            walk(childrenOf(n.code),level+1);
+          }else{
+            const kids=childrenOf(n.code);
+            items.push({node:n,level,hasChildren:kids.length>0});
+            if(kids.length&&pickState.expanded.has(n.code))walk(kids,level+1);
+          }
+        });
+      };
+      walk(roots(),0);
+      const top=`<div class="tree-option tree-option--top${draft.parent?'':' is-selected'}" data-parent="">顶级分类</div>`;
+      list.innerHTML=top+items.map(({node:n,level,hasChildren})=>`<div class="tree-option${draft.parent===n.code?' is-selected':''}" data-parent="${esc(n.code)}" style="padding-left:${10+level*16}px">
+        ${hasChildren?`<button class="tree-option__toggle" type="button" data-pexpand="${esc(n.code)}" aria-expanded="${pickState.expanded.has(n.code)}" aria-label="${pickState.expanded.has(n.code)?'收起':'展开'}${esc(n.name)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>`:'<span class="tree-option__spacer" aria-hidden="true"></span>'}
+        <span>${esc(n.name)}</span><span class="tree-option__code">${esc(n.code)}</span>
+      </div>`).join('')+(q&&!items.length?'<p class="tree-empty">暂无匹配设备位置</p>':'');
+      list.querySelectorAll('[data-parent]').forEach(el=>el.onclick=e=>{
+        if(e.target.closest('[data-pexpand]'))return;
+        draft.parent=el.dataset.parent;
+        $('f-parent').textContent=draft.parent?pathOf(draft.parent):'顶级分类';
+        togglePanel();
+      });
+      list.querySelectorAll('[data-pexpand]').forEach(el=>el.onclick=e=>{
+        e.stopPropagation();
+        const code=el.dataset.pexpand;
+        if(pickState.expanded.has(code))pickState.expanded.delete(code);else pickState.expanded.add(code);
+        renderParentList();
+      });
+    }
+
+    function save(){
+      const code=$('f-code').value.trim(),name=$('f-name').value.trim(),unit=$('f-unit').value,remark=$('f-remark').value.trim(),err=$('error');
+      if(!code){err.textContent='请输入设备位置编码。';$('f-code').focus();return}
+      if(!name){err.textContent='请输入设备位置。';$('f-name').focus();return}
+      if(rows.some(r=>r.code===code&&r.code!==editingCode)){err.textContent='设备位置编码已存在。';$('f-code').focus();return}
+      if(editingCode&&draft.parent&&(draft.parent===editingCode||descendantSet(editingCode).has(draft.parent))){err.textContent='父级分类不能选择当前位置或其下级。';return}
+      const parent=draft.parent||'';
+      if(!editingCode){
+        rows.push({code,name,parent,unit,plant:PLANT,creator:draft.creator||currentUser,created:draft.created||now(),remark});
+        selected.clear();showList(code);return;
+      }
+      const old=byCode(editingCode);
+      if(code!==editingCode){
+        // 设备位置编码不要求层级前缀；编码变更时仅同步下级父级引用。
+        rows.forEach(r=>{if(r.parent===editingCode)r.parent=code});
+        selected=new Set([...selected].map(c=>c===editingCode?code:c));
+      }
+      old.code=code;old.name=name;old.remark=remark;old.parent=parent;old.unit=unit;
+      selected.clear();showList(code);
+    }
+
+    document.addEventListener('click',e=>{
+      const root=$('parentSelect');if(!root)return;
+      if(root.contains(e.target))return;
+      const panel=$('parentPanel');
+      if(panel&&!panel.hidden){panel.hidden=true;$('f-parent').setAttribute('aria-expanded','false')}
+    });
+    document.addEventListener('keydown',e=>{
+      if(e.key!=='Escape')return;
+      const panel=$('parentPanel');
+      if(panel&&!panel.hidden){panel.hidden=true;$('f-parent').setAttribute('aria-expanded','false')}
+    });
+
+    $('search').onclick=()=>{query={code:$('q-code').value.trim(),name:$('q-name').value.trim()};page=1;selected.clear();renderList()};
+    $('reset').onclick=()=>{$('q-code').value='';$('q-name').value='';query={code:'',name:''};page=1;selected.clear();renderList()};
+    showList();
+  </script>
+</body>
+</html>
