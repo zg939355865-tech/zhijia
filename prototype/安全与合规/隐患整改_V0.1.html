@@ -471,7 +471,7 @@ function openDetail(row){
   const acts=[button('返回列表',showList,'vc-btn'),button('整改责任人',()=>openOwners(r),'vc-btn')];
   if(r.status==='待接单'){acts.push(button('接单',()=>acceptRectify(r),'vc-btn vc-btn--primary'));}
   if(r.status==='待安全确认'){acts.push(button('安全确认',()=>openSafetyConfirm(r),'vc-btn vc-btn--primary'));}
-  if(r.status==='整改中'){acts.push(button('重新确认',()=>reconfirmSafety(r),'vc-btn'));acts.push(button('保存',()=>saveRectifyDetail(r),'vc-btn'));acts.push(button('提交',()=>submitRectify(r),'vc-btn vc-btn--primary'));}
+  if(r.status==='整改中'){acts.push(button('重新确认',()=>reconfirmSafety(r),'vc-btn',!needNo(r.needTicket)));acts.push(button('保存',()=>saveRectifyDetail(r),'vc-btn'));acts.push(button('提交',()=>submitRectify(r),'vc-btn vc-btn--primary'));}
   if(r.status==='待复查')acts.push(button('复查',()=>openAudit(r),'vc-btn vc-btn--primary'));
   stage('隐患整改详情',acts);
   const canRectify=r.status==='整改中';
@@ -595,6 +595,7 @@ function goPermit(r){
   location.href='安全作业票_V0.1.html';
 }
 function reconfirmSafety(r){
+  if(!needNo(r.needTicket))return;
   r.status='待安全确认';r.safetyConfirmedAt='';r.safetyConfirmedBy='';
   addLog(r,'重新确认安全条件','作业方式或作业票信息变更，退回待安全确认，需重新进行安全确认。');
   saveRectifyRow(r);reloadAndOpen(r.code);
