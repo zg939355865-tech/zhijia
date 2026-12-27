@@ -10,7 +10,7 @@
     业务口径：
     1. 列表字段：报修工单、状态、紧急程度、设备编码、设备名称、设备位置编码、设备位置、设备位置路径、来源、来源单据、处理人、报修人、报修时间、操作（派单、编辑、删除）；查询条件：报修工单、设备名称或编码、状态、报修人、来源、来源单据、报修时间（范围）。2026-12-21调整：列表不增加是否停机列；去除影响范围字段。2026-12-21调整：查询条件增加报修时间范围；新增、编辑去除设备下拉，改为设备编码弹窗选择（弹窗列表：序号、设备编码、设备名称、设备类型、设备位置、设备位置路径；查询条件：关键字）。
     2. 报修工单点击进入详情；新增、编辑、详情、派单使用页面视图（截图中的弹窗仅作字段参考）；新增、编辑标题行右侧为“返回列表、保存”，派单为“返回列表、提交”。
-    3. 新增、编辑字段：报修工单（保存后生成）、设备编码（必填，选择器按钮“文本+搜索图标”样式参照 IQC检验标准物料编码选择，点击打开设备选择弹窗；弹窗查询区四列栅格、标签在上，列表含选择（单选）、序号、设备编码、设备名称、设备类型、设备位置、设备位置路径，查询条件为关键字）、设备名称、设备位置编码、设备位置、设备位置路径（只读，随设备选择带出）、所属工厂、报修人、报修时间、紧急程度（必填）、是否停机（否/是，默认否）、停机开始时间（是否停机为是时必填，默认取报修时间）、来源（只读，自动识别：新增默认人工提报，告警跟踪工单触发为告警触发）、来源单据（只读，告警触发时记录告警编号）、故障描述（必填，纯文本多行，单独成行）、现场照片；详情、派单基础信息字段与之一致（详情另含状态）。
+    3. 新增、编辑字段：报修工单（保存后生成）、设备编码（必填，选择器按钮“文本+搜索图标”样式参照 IQC检验标准物料编码选择，点击打开设备选择弹窗；弹窗查询区四列栅格、标签在上，列表含选择（单选）、序号、设备编码、设备名称、设备类型、设备位置、设备位置路径，查询条件为关键字）、设备名称、设备位置编码、设备位置、设备位置路径（只读，随设备选择带出）、所属工厂、报修人、报修时间、紧急程度（必填，特急/急/一般）、是否停机（否/是，默认否）、停机开始时间（是否停机为是时必填，默认取报修时间）、来源（只读，自动识别：新增默认人工提报，告警跟踪工单触发为告警触发）、来源单据（只读，告警触发时记录告警编号）、故障描述（必填，纯文本多行，单独成行）、现场照片；详情、派单基础信息字段与之一致（详情另含状态）。
     4. 派单信息字段：派单时间（只读）、处理人（必填，下拉多选）、备注（单行输入）。
     5. 待派单可派单、编辑、删除；已派单后行内派单、编辑、删除不可用；批量删除仅删除待派单记录。勾选整行浅青高亮，查询或重置后取消勾选。
     6. 列表按报修时间倒序；分页默认5条，可选5/10/20/50；勾选列与报修工单列固定左侧，操作列固定右侧；删除不二次确认、不提示成功。
@@ -205,7 +205,7 @@
     // 样例数据：前 10 条编号、设备、位置、来源、处理人、报修人、报修时间取自用户截图；
     // 追加 2 条待派单样例（TB261221001、TB261221002）用于演示派单、编辑、删除与批量删除；TB261127001 为告警触发样例（来源单据 GJ261127001）。
     let rows=[
-      {code:'TB261221002',stop:'是',stopStart:'2026-12-21 09:10:00',status:'待派单',urgency:'急',deviceCode:'W01-BIO2407',deviceName:'在线COD仪',locCode:'ZXJCF',loc:'在线监测房',path:'在线监测房',source:'人工提报',sourceNo:'',handlers:[],reporter:'周琦',reportedAt:'2026-12-21 09:12:40',desc:'测量值持续漂移，疑似电极污染。',photos:[],dispatchedAt:'',remark:''},
+      {code:'TB261221002',stop:'是',stopStart:'2026-12-21 09:10:00',status:'待派单',urgency:'特急',deviceCode:'W01-BIO2407',deviceName:'在线COD仪',locCode:'ZXJCF',loc:'在线监测房',path:'在线监测房',source:'人工提报',sourceNo:'',handlers:[],reporter:'周琦',reportedAt:'2026-12-21 09:12:40',desc:'测量值持续漂移，疑似电极污染。',photos:[],dispatchedAt:'',remark:''},
       {code:'TB261221001',status:'待派单',urgency:'一般',deviceCode:'W01-BIO2210',deviceName:'叠螺机01',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',source:'人工提报',sourceNo:'',handlers:[],reporter:'张贵测试',reportedAt:'2026-12-21 08:35:18',desc:'运行时有异响，出泥含水率偏高。',photos:[{src:DEMO_PHOTO,name:'现场照片.svg'}],dispatchedAt:'',remark:''},
       {code:'TB261215002',stop:'是',stopStart:'2026-12-15 11:42:00',status:'已派单',urgency:'急',deviceCode:'W01-BIO1647',deviceName:'叠螺机',locCode:'TNCJ',loc:'脱泥车间',path:'脱泥车间',source:'人工提报',sourceNo:'',handlers:['周凤坤','忻建章'],reporter:'周琦',reportedAt:'2026-12-15 11:45:54',desc:'絮凝混合槽搅拌电机运行异响。',photos:[],dispatchedAt:'2026-12-15 11:50:12',remark:''},
       {code:'TB261215001',status:'已派单',urgency:'急',deviceCode:'W01-BIO2063',deviceName:'刮泥机03',locCode:'EQCSC',loc:'二期初沉池',path:'二期初沉池',source:'人工提报',sourceNo:'',handlers:['周凤坤','忻建章'],reporter:'周琦',reportedAt:'2026-12-15 11:44:32',desc:'碳刷老化',photos:[{src:DEMO_PHOTO,name:'现场照片.svg'}],dispatchedAt:'2026-12-15 11:45:30',remark:''},
@@ -228,7 +228,7 @@
     function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className='vc-btn '+cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
     function setActions(items){$('actions').replaceChildren(...items)}
     function statusTag(s){return `<span class="vc-tag ${s==='已派单'?'vc-tag--info':'vc-tag--warn'}">${esc(s)}</span>`}
-    function urgencyTag(u){return `<span class="vc-tag ${u==='急'?'vc-tag--warn':'vc-tag--info'}">${esc(u)}</span>`}
+    function urgencyTag(u){return `<span class="vc-tag ${u==='特急'?'vc-tag--err':(u==='急'?'vc-tag--warn':'vc-tag--info')}">${esc(u)}</span>`}
     function stopTag(v){return `<span class="vc-tag ${v==='是'?'vc-tag--warn':'vc-tag--muted'}">${esc(v||'否')}</span>`}
     function sourceTag(s){return `<span class="vc-tag ${s==='告警触发'?'vc-tag--muted':'vc-tag--info'}">${esc(s)}</span>`}
     const joinNames=a=>(a||[]).join('、');
@@ -391,7 +391,7 @@
         ${field('所属工厂',roInput('f-plant',draft.plant||PLANT))}
         ${field('报修人',roInput('f-reporter',draft.reporter||currentUser))}
         ${field('报修时间',roInput('f-reportedAt',draft.reportedAt||now()))}
-        ${field('紧急程度',selectHtml('f-urgency',['急','一般'],draft.urgency,'请选择'),{req:true})}
+        ${field('紧急程度',selectHtml('f-urgency',['特急','急','一般'],draft.urgency,'请选择'),{req:true})}
         ${field('是否停机',selectHtml('f-stop',['否','是'],draft.stop||'否','请选择'))}
         ${field('停机开始时间',`<input class="vc-input" type="datetime-local" id="f-stopStart" value="${dtInputValue(draft.stop==='是'?(draft.stopStart||draft.reportedAt||now()):draft.stopStart)}" ${draft.stop==='是'?'':'disabled'}>`)}
         ${field('来源',roInput('f-source',draft.source||'人工提报'))}

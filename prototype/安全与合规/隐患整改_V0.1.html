@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>隐患整改</title>
+  <!--
+    2026-12-27：隐患整改主流程状态为 待接单 → 待安全确认 → 整改中 → 待复查 → 已销项（复查不通过退回整改中）；待接单不提供退回；待安全确认详情只读、不显示保存，点击“安全确认”弹窗填写是否需要安全票与原因（需要安全票时原因必填），无需安全票直接进入整改中，需要安全票须关联安全作业票办妥后再确认进入整改中。
+    开工前安全确认放在“整改中”页面：是否需要作业票（必填）、判断依据（必填）；需要作业票时选择作业类型、关联作业票号与作业票状态（办理中/已办妥）；作业方式变化重新确认；界面提示安全确认未完成 / 无需作业票 / 作业票办理中 / 已具备开工条件。
+    接单前可退回：填写退回原因，隐患上报对应记录退回为待派单。
+    详情：右上角“整改责任人”弹窗查看（隐患上报处理人）；上方隐患信息，下方“整改信息 / 过程记录”两个页签。
+   2026-12-25：过程记录按时间倒序排列；安全作业票确认为开工前步骤——整改中先完成“开工前安全确认”（确认后整改实施解锁），未确认前仅可保存安全确认信息，可重新确认；确认人与确认时间写入记录与过程节点。
+    样例覆盖全部状态与安全确认提示：待接单YH260002、YH260013、待安全确认YH260004(安全确认未完成)/YH260005(作业票办理中)、整改中YH260010(否、复查不通过退回)/YH260014(是、关联ZY-2026-013已办妥)/YH260015(是、关联ZY-2026-014已办妥)、待复查YH260007(已具备开工条件)、已销项YH260009。
+    2026-12-25：详情调整为隐患信息固定展示在上方，下方为 整改信息 / 过程记录 两个页签；整改信息含风险类别、安全作业票、作业票原因、作业票单号、作业票状态、整改文件；过程记录按单据创建到销项的上下节点流程展示。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:8px;justify-content:flex-start;white-space:nowrap}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:16px 0 10px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px;width:100%}
+    .field .vc-textarea{width:100%;min-height:76px;padding:8px 10px;line-height:1.65;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-size:13px;resize:vertical}
+    .field .vc-textarea[readonly]{background:transparent;border-color:transparent;pointer-events:none;resize:none}
+    .field.span2{grid-column:span 2}
+    .field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly],.field>.value>.vc-select:disabled{background:transparent;border-color:transparent;color:var(--ink);opacity:1;pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-error{margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-tabs{margin:0 0 16px}
+    .form .vc-tabs{margin:22px 0 16px}
+    .vc-tabs__item{letter-spacing:0}
+    .stat-strip{display:flex;flex-wrap:wrap;gap:24px;padding:0 0 12px;color:var(--gray);flex:none}
+    .stat-strip b{color:var(--ink);font-weight:600;margin-left:4px}
+    .sub-table{max-height:320px;margin-bottom:8px}
+    .sub-table .vc-table{min-width:0}
+    .sub-table .vc-input.cell,.sub-table .vc-select.cell{height:28px;line-height:26px;font-size:13px;width:100%;min-width:80px}
+    .detail-block{margin-bottom:8px}
+    .checks{display:flex;flex-wrap:wrap;gap:6px 16px}
+    .chk{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+    .toolbar{display:flex;gap:8px}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search .vc-search__ops,.vc-search[data-ops-inline="true"][data-ops-start] .vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2{grid-column:1/-1}.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.vc-search__item.range{grid-column:1/-1}.range-inputs{flex-wrap:wrap}.grid{grid-template-columns:1fr}.field.span2{grid-column:1/-1}}
+    .vc-table th.vc-table__ops{z-index:3}
+      .page>.vc-search>.vc-search__ops{grid-column:auto / span 2;justify-content:flex-end}
+    .rect-edit{width:100%;min-height:76px;padding:8px 10px;line-height:1.65;border:1px solid var(--line-soft);border-radius:3px;font:inherit;font-size:13px;resize:vertical}
+    .vc-table th.vc-table__ops{z-index:3}
+    @media(max-width:1000px){.page>.vc-search>.vc-search__ops{grid-column:1/-1}}
+      .vc-modal{width:min(420px,94vw)}
+    .owner-list{display:flex;flex-wrap:wrap;gap:8px}
+    .owner-chip{display:inline-block;padding:4px 10px;border-radius:3px;background:var(--info-bg);color:var(--teal);font-size:13px}
+    .vc-modal--safety{top:50%;transform:translate(-50%,-50%);width:min(600px,94vw)}
+    .vc-modal--safety .vc-modal__head{padding:20px 24px}
+    .vc-modal--safety .vc-modal__head h3{font-size:18px}
+    .vc-modal--safety .vc-modal__body{padding:24px}
+    .vc-modal--safety .vc-modal__foot{padding:16px 24px;gap:12px}
+    .vc-modal--safety .vc-modal__close svg{width:18px;height:18px}
+    .vc-modal--safety .vc-btn{height:36px;padding:0 20px;font-size:14px}
+    .safety-form{display:flex;flex-direction:column;gap:20px}
+    .sf-item{display:flex;flex-direction:column;gap:8px}
+    .sf-item>label{font-size:14px;font-weight:400;color:var(--ink);display:flex;align-items:center;gap:4px}
+    .sf-hint{font-size:12px;font-weight:400;color:var(--gray)}
+    .sf-control{height:38px;line-height:36px;font-size:14px;width:100%}
+    .sf-textarea{width:100%;min-height:120px;padding:10px 12px;line-height:1.65;font-size:14px;border:1px solid var(--line-soft);border-radius:4px;background:var(--panel-bg);color:var(--ink);resize:vertical}
+    .dual{display:flex;gap:6px;width:100%}
+    .dual .vc-select{flex:1;min-width:0}
+    .chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+    .chip{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);color:var(--ink);font-size:13px}
+    .file-input{height:28px;line-height:26px;max-width:260px;font-size:12px}
+    .timeline{display:flex;flex-direction:column}
+    .tl-node{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:12px;position:relative;padding-bottom:14px}
+    .tl-node:last-child{padding-bottom:0}
+    .tl-node:not(:last-child)::before{content:'';position:absolute;left:7px;top:14px;bottom:0;width:2px;background:var(--line)}
+    .tl-dot{width:16px;height:16px;border-radius:50%;border:3px solid var(--teal);background:var(--panel-bg);margin-top:3px;position:relative;z-index:1}
+    .tl-node:first-child .tl-dot{background:var(--teal)}
+    .tl-node--pending .tl-dot{border-color:var(--line);background:var(--panel-bg)}
+    .tl-node--pending .tl-step{color:var(--gray)}
+    .tl-node--pending .tl-content{background:var(--panel-bg)}
+    .tl-node--active .tl-dot{border-color:var(--teal);background:var(--teal)}
+    .tl-content{border:1px solid var(--line-soft);border-radius:4px;background:var(--bg-soft);padding:8px 12px}
+    .tl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .tl-step{font-weight:600;color:var(--ink)}
+    .tl-time{color:var(--gray);font-size:12px}
+    .tl-op{color:var(--gray);font-size:12px}
+    .tl-note{margin-top:4px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1 id="title">隐患整改</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query" data-ops-inline="true"></section>
+    <section class="panel list" id="list">
+      <div class="stat-strip" id="stats" hidden></div>
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" id="table"><colgroup id="cols"></colgroup><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="vc-modal__mask" id="ownerMask" hidden></div>
+  <div class="vc-modal" id="ownerDialog" role="dialog" aria-modal="true" aria-labelledby="ownerTitle" hidden>
+    <div class="vc-modal__head"><h3 id="ownerTitle">整改责任人</h3><button class="vc-modal__close" type="button" id="ownerClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="vc-modal__body" id="ownerBody"></div>
+    <div class="vc-modal__foot"><button class="vc-btn" type="button" id="ownerOk">关闭</button></div>
+  </div>
+  <div class="vc-modal__mask" id="safetyMask" hidden></div>
+  <div class="vc-modal vc-modal--safety" id="safetyDialog" role="dialog" aria-modal="true" aria-labelledby="safetyTitle" hidden>
+    <div class="vc-modal__head"><h3 id="safetyTitle">安全确认</h3><button class="vc-modal__close" type="button" id="safetyClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="vc-modal__body">
+      <div class="safety-form">
+        <div class="sf-item">
+          <label for="sf-needTicket"><span class="required">*</span>是否需要安全票</label>
+          <select class="vc-select sf-control" id="sf-needTicket"><option value="">请选择</option><option value="是">是</option><option value="否">否</option></select>
+        </div>
+        <div class="sf-item">
+          <label for="sf-reason"><span class="required" id="sf-req-star" hidden>*</span>原因<span class="sf-hint">（需要安全票时必填）</span></label>
+          <textarea class="sf-textarea" id="sf-reason" placeholder="请输入原因"></textarea>
+        </div>
+      </div>
+      <p class="vc-error" id="sf-error" role="alert" style="margin:16px 0 0"></p>
+    </div>
+    <div class="vc-modal__foot"><button class="vc-btn" type="button" id="safetyCancel">取消</button><button class="vc-btn vc-btn--primary" type="button" id="safetyOk">确定</button></div>
+  </div>
+  <div class="vc-modal__mask" id="auditMask" hidden></div>
+  <div class="vc-modal vc-modal--safety" id="auditDialog" role="dialog" aria-modal="true" aria-labelledby="auditTitle" hidden>
+    <div class="vc-modal__head"><h3 id="auditTitle">整改复查</h3><button class="vc-modal__close" type="button" id="auditClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="vc-modal__body">
+      <div class="safety-form">
+        <div class="sf-item">
+          <label for="auditResult"><span class="required">*</span>复查结果</label>
+          <select class="vc-select sf-control" id="auditResult"><option value="">请选择</option><option value="通过">通过</option><option value="驳回">驳回</option></select>
+        </div>
+        <div class="sf-item">
+          <label for="auditOpinion"><span class="required">*</span>复查意见</label>
+          <textarea class="sf-textarea" id="auditOpinion" placeholder="请输入复查意见/驳回原因"></textarea>
+        </div>
+        <div class="vc-muted" style="font-size:13px">复查人：<span id="auditReviewer"></span>　复查时间：<span id="auditTime"></span></div>
+      </div>
+      <p class="vc-error" id="auditError" role="alert" style="margin:16px 0 0"></p>
+    </div>
+    <div class="vc-modal__foot"><button class="vc-btn" type="button" id="auditCancel">取消</button><button class="vc-btn vc-btn--primary" type="button" id="auditOk">确定</button></div>
+  </div>
+  <div class="vc-toast" id="toast" hidden></div>
+  <script>
+'use strict';
+/* 2026-12-25：一次性清除旧缓存样例数据（localStorage），确保加载最新内置样例 */
+const SAFETY_CACHE_VER='2026-12-27.6';
+try{
+  if(localStorage.getItem('waterplant.safetyCacheVersion')!==SAFETY_CACHE_VER){
+    ['waterplant.hazardRows','waterplant.safetyCheckRows','waterplant.rectifyRecords.v2','waterplant.rectifyRecords.v3','waterplant.emergencyPlans','waterplant.hazardResult','waterplant.hazardPrefill','waterplant.workTickets','waterplant.permitPrefill'].forEach(k=>localStorage.removeItem(k));
+    localStorage.setItem('waterplant.safetyCacheVersion',SAFETY_CACHE_VER);
+  }
+}catch(e){}
+
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function nowShort(){return now().slice(0,16)}
+function today(){return now().slice(0,10)}
+function addMonths(dateStr,m){const d=new Date(dateStr);if(isNaN(d))return '';d.setMonth(d.getMonth()+m);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(window._tt);window._tt=setTimeout(()=>t.hidden=true,3500)}
+function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+let state={page:1,size:5,selected:new Set(),query:{},draft:null,formOpts:null,tab:0,current:null};
+const PAGE_HANDLERS={};const PAGE_RENDER={};
+PAGE_HANDLERS.create=()=>openForm(null);
+function genCode(prefix){const year=new Date().getFullYear();const pre=prefix+'-'+year+'-';const max=ROWS.reduce((m,r)=>{const c=String(r[CFG.key]||'');return c.startsWith(pre)?Math.max(m,+(c.slice(pre.length))||0):m},0);return pre+String(max+1).padStart(3,'0')}
+function init(){buildQuery();$('title').textContent=CFG.title;renderList()}
+function buildQuery(){
+  const q=$('query');
+  q.innerHTML=CFG.filters.map(f=>{
+    if(f.type==='select')return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><select class="vc-select" id="q-${f.key}"><option value="">请选择</option>${f.options.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`;
+    if(f.type==='range')return `<div class="vc-search__item range"><label>${esc(f.label)}</label><span class="range-inputs"><input class="vc-input" type="date" id="q-${f.key}Start" aria-label="${esc(f.label)}开始"><span>至</span><input class="vc-input" type="date" id="q-${f.key}End" aria-label="${esc(f.label)}结束"></span></div>`;
+    return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><input class="vc-input" id="q-${f.key}" placeholder="请输入"></div>`;
+  }).join('')+`<div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>`;
+  $('reset').onclick=()=>{CFG.filters.forEach(f=>{if(f.type==='range'){$('q-'+f.key+'Start').value='';$('q-'+f.key+'End').value='';}else $('q-'+f.key).value='';});state.query={};state.page=1;state.selected.clear();renderList()};
+  $('search').onclick=()=>{const qv={};CFG.filters.forEach(f=>{if(f.type==='range'){qv[f.key+'Start']=$('q-'+f.key+'Start').value;qv[f.key+'End']=$('q-'+f.key+'End').value;}else qv[f.key]=$('q-'+f.key).value.trim();});state.query=qv;state.page=1;state.selected.clear();renderList()};
+}
+function filtered(){
+  const q=state.query;
+  return ROWS.filter(r=>CFG.filters.every(f=>{
+    if(f.type==='range'){const v=String(r[f.key]||'').slice(0,10);const s=q[f.key+'Start'],e=q[f.key+'End'];return (!s||v>=s)&&(!e||v<=e)}
+    const val=q[f.key];if(!val)return true;
+    if(f.type==='select')return r[f.key]===val;
+    const keys=f.keys||[f.key];return keys.some(k=>String(r[k]??'').toLowerCase().includes(val.toLowerCase()));
+  })).sort((a,b)=>String(b[CFG.sortKey||'createdAt']||'').localeCompare(String(a[CFG.sortKey||'createdAt']||'')));
+}
+function setActions(items){$('actions').replaceChildren(...items)}
+function setupTable(){
+  const cols=CFG.columns;const hasOps=(CFG.rowActions||[]).length>0;let total=44+(CFG.selectable?44:0)+(hasOps?160:0);
+  $('cols').innerHTML=(CFG.selectable?'<col style="width:44px">':'')+cols.map(c=>`<col style="width:${c.width||120}px">`).join('')+'<col style="width:170px">';
+  $('thead').innerHTML='<tr>'+(CFG.selectable?'<th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th>':'')+cols.map((c,i)=>{total+=(c.width||120);const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');return `<th${cls.length?` class="${cls.join(' ')}"`:''}>${esc(c.label)}</th>`}).join('')+(hasOps?'<th class="vc-table__ops">操作</th>':'')+'</tr>';
+  $('table').style.setProperty('--table-min',total+'px');
+}
+function headerButtons(){
+  return (CFG.headerActions||[]).map(a=>{
+    const cls='vc-btn '+(a.act==='batchDelete'?'batch-danger ':'')+(a.style==='primary'?'vc-btn--primary':'');
+    return button(a.label,()=>{
+      if(a.act==='batchDelete'){removeSelected();return}
+      if(a.act==='export'){exportCsv();return}
+      if(a.act==='import'){toast('导入功能仅作界面展示，暂不接入文件解析。');return}
+      PAGE_HANDLERS[a.act]?.();
+    },cls.trim(),a.act==='batchDelete'&&!state.selected.size);
+  });
+}
+function renderList(){
+  const data=filtered(),pages=Math.max(1,Math.ceil(data.length/state.size));state.page=Math.min(state.page,pages);
+  const visible=data.slice((state.page-1)*state.size,state.page*state.size);
+  setActions(headerButtons());setupTable();
+  $('tbody').innerHTML=visible.map(r=>{
+    const id=esc(r[CFG.key]);
+    const cells=CFG.columns.map((c,i)=>{
+      const v=r[c.key];let h;
+      if(c.type==='code'&&i===0)h=`<button class="vc-table__link" type="button" data-open="${id}">${esc(v)}</button>`;
+      else if(c.type==='tag')h=`<span class="vc-tag ${(c.tagMap&&c.tagMap[v])||'vc-tag--info'}">${esc(v)}</span>`;
+      else h=esc(v===''||v==null?'—':v);
+      const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');
+      return `<td${cls.length?` class="${cls.join(' ')}"`:''}>${h}</td>`;
+    }).join('');
+    const ops=(CFG.rowActions||[]).filter(a=>!a.showWhen||a.showWhen.in.includes(r[a.showWhen.key])).map(a=>`<button class="vc-table__link" type="button" data-act="${a.act}" data-id="${id}">${esc(a.label)}</button>`).join('');
+    return `<tr class="${state.selected.has(r[CFG.key])?'is-selected':''}">${CFG.selectable?`<td class="vc-table__check"><input type="checkbox" data-check="${id}" ${state.selected.has(r[CFG.key])?'checked':''} aria-label="选择"></td>`:''}${cells}${(CFG.rowActions||[]).length?`<td class="vc-table__ops"><span class="row-ops">${ops}</span></td>`:''}</tr>`;
+  }).join('')||`<tr><td class="empty" colspan="${CFG.columns.length+((CFG.rowActions||[]).length?1:0)+(CFG.selectable?1:0)}">暂无数据</td></tr>`;
+  if($('all')){$('all').checked=visible.length>0&&visible.every(r=>state.selected.has(r[CFG.key]));$('all').onchange=e=>{visible.forEach(r=>e.target.checked?state.selected.add(r[CFG.key]):state.selected.delete(r[CFG.key]));renderList()}}
+  document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?state.selected.add(el.dataset.check):state.selected.delete(el.dataset.check);renderList()});
+  document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openDetail(ROWS.find(r=>String(r[CFG.key])===el.dataset.open)));
+  document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>{const r=ROWS.find(x=>String(x[CFG.key])===el.dataset.id);const act=el.dataset.act;if(act==='edit')openForm(r);else if(act==='delete')removeOne(r?r[CFG.key]:el.dataset.id);else PAGE_HANDLERS[act]?.(r)});
+  if(PAGE_RENDER.stats&&$('stats'))PAGE_RENDER.stats($('stats'),data);
+  $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${state.page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===state.size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${state.page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${state.page===pages?'disabled':''}>下一页</button></div>`;
+  $('pageSize').onchange=e=>{state.size=+e.target.value;state.page=1;renderList()};
+  $('prevPage').onclick=()=>{state.page--;renderList()};$('nextPage').onclick=()=>{state.page++;renderList()};
+}
+function removeOne(code){ROWS=ROWS.filter(r=>String(r[CFG.key])!==String(code));state.selected.delete(code);renderList()}
+function removeSelected(){if(!state.selected.size)return;ROWS=ROWS.filter(r=>!state.selected.has(r[CFG.key]));state.selected.clear();renderList()}
+function exportCsv(){const data=filtered();const lines=[CFG.columns.map(c=>c.label),...data.map(r=>CFG.columns.map(c=>String(r[c.key]??'')))];const csv='\ufeff'+lines.map(l=>l.map(x=>`"${x.replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=CFG.title+'.csv';a.click();URL.revokeObjectURL(a.href)}
+function stage(title,items){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(items);$('form').scrollTop=0}
+function showList(){state.draft=null;state.formOpts=null;state.selected.clear();$('title').textContent=CFG.title;$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;renderList()}
+function showError(msg){const e=$('error');if(e){e.textContent=msg;e.scrollIntoView({block:'center'})}}
+function valText(v){if(Array.isArray(v))return v.length?v.join('、'):'—';return v===''||v==null?'—':v}
+function layoutFields(fields){const out=(fields||[]).map(f=>Object.assign({},f));let col=0,rowStart=0;for(let i=0;i<out.length;i++){let sp=Math.max(1,Math.min(3,out[i].span||1));if(col+sp>3){if(i>rowStart){out[i-1].span=(out[i-1].span||1)+(3-col)}col=0;rowStart=i}out[i].span=Math.max(1,Math.min(3,sp));col=(col+out[i].span)%3}if(col>0&&out.length){out[out.length-1].span=Math.min(3,(out[out.length-1].span||1)+(3-col))}return out}
+function staticGrid(fields,r){if(!fields||!fields.length)return '';fields=layoutFields(fields);return `<div class="grid">${fields.map(f=>`<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${esc(f.label)}</label><div class="value"><span class="mtext">${esc(valText(r[f.key]))}</span></div></div>`).join('')}</div>`}
+function staticTable(t,rows){const list=rows||[];const cols=t.columns;return `<div class="vc-section-head"><h2>${esc(t.title||'')}</h2></div><div class="vc-table__wrap sub-table"><table class="vc-table"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${list.map(row=>`<tr>${cols.map(c=>`<td>${esc(valText(row[c.key]))}</td>`).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${cols.length}">暂无数据</td></tr>`}</tbody></table></div>`}
+function renderDetail(r){
+  state.current=r;state.tab=0;const sections=CFG.detailSections||CFG.sections;
+  stage(CFG.title+'详情',[button('返回列表',showList,'vc-btn')]);
+  let html='';
+  if(sections.length>1)html+=`<div class="vc-tabs" role="tablist">${sections.map((s,i)=>`<button type="button" class="vc-tabs__item ${i===0?'vc-tabs__item--active':''}" data-tab="${i}">${esc(s.title)}</button>`).join('')}</div>`;
+  sections.forEach((s,i)=>{html+=`<div class="detail-panel" data-panel="${i}" ${i===0?'':'hidden'}>`;if(sections.length===1)html+=`<div class="vc-section-head"><h2>${esc(s.title)}</h2></div>`;html+=staticGrid(s.fields,r);(s.tables||[]).forEach(t=>{html+=staticTable(t,r[t.key]||[])});html+='</div>'});
+  $('form').innerHTML=html;
+  $('form').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{state.tab=+b.dataset.tab;$('form').querySelectorAll('[data-tab]').forEach((x,j)=>x.classList.toggle('vc-tabs__item--active',j===state.tab));$('form').querySelectorAll('[data-panel]').forEach((p,j)=>p.hidden=j!==state.tab)});
+}
+function fieldControl(f,v,ro){
+  const id='f-'+f.key;const dis=ro?'readonly tabindex="-1"':'';
+  if(f.type==='select'){if(ro)return `<span class="mtext">${esc(valText(v))}</span>`;return `<select class="vc-select" id="${id}">${f.allowEmpty?`<option value="">${esc(f.emptyText||'')}</option>`:''}${f.options.map(o=>{const [vv,tt]=Array.isArray(o)?o:[o,o];return `<option value="${esc(vv)}" ${vv===v?'selected':''}>${esc(tt)}</option>`}).join('')}</select>`}
+  if(f.type==='checks'){const arr=Array.isArray(v)?v:[];return `<div class="checks">${f.options.map(o=>`<label class="chk"><input type="checkbox" data-check-field="${f.key}" value="${esc(o)}" ${arr.includes(o)?'checked':''}>${esc(o)}</label>`).join('')}</div>`}
+  if(f.type==='textarea')return `<textarea class="vc-textarea" id="${id}" placeholder="${ro?'':(f.placeholder||'请输入')}" ${dis}>${esc(v??'')}</textarea>`;
+  if(f.type==='date')return `<input class="vc-input" type="date" id="${id}" value="${esc(v??'')}" ${dis}>`;
+  if(f.type==='datetime')return `<input class="vc-input" type="datetime-local" id="${id}" value="${esc(String(v??'').replace(' ','T'))}" ${dis}>`;
+  return `<input class="vc-input" id="${id}" value="${esc(v??'')}" placeholder="${ro?'':(f.placeholder||'请输入')}" ${dis}>`;
+}
+function fieldForm(f,d){const ro=!!f.readonly;return `<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${f.required?'<span class="required">*</span>':''}${esc(f.label)}</label><div class="value">${fieldControl(f,d[f.key],ro)}</div></div>`}
+function cellInput(tk,ri,c,v){const attrs=`data-tk="${tk}" data-tr="${ri}" data-tc="${c.key}" aria-label="${esc(c.label)}"`;
+  if(c.type==='select')return `<select class="vc-select cell" ${attrs}>${(c.options||[]).map(o=>{const [vv,tt]=Array.isArray(o)?o:[o,o];return `<option value="${esc(vv)}" ${vv===v?'selected':''}>${esc(tt)}</option>`}).join('')}</select>`;
+  if(c.type==='date')return `<input class="vc-input cell" type="date" ${attrs} value="${esc(v??'')}">`;
+  return `<input class="vc-input cell" ${attrs} value="${esc(v??'')}">`;
+}
+function renderEditableTable(t,rows){
+  const cols=t.columns;
+  return `<div class="detail-block"><div class="vc-section-head"><h2>${esc(t.title||'')}</h2><div class="toolbar">${(t.toolbar||[]).map(tb=>`<button type="button" class="vc-btn" data-toolbar="${tb.act}">${esc(tb.label)}</button>`).join('')}${t.addLabel?`<button type="button" class="vc-btn" data-add-row="${t.key}">${esc(t.addLabel)}</button>`:''}</div></div><div class="vc-table__wrap sub-table"><table class="vc-table"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th class="vc-table__ops">操作</th></tr></thead><tbody>${(rows||[]).map((row,ri)=>`<tr>${cols.map(c=>`<td>${cellInput(t.key,ri,c,row[c.key])}</td>`).join('')}<td class="vc-table__ops"><button type="button" class="vc-table__link" data-del-row="${t.key}" data-row="${ri}">删除</button></td></tr>`).join('')||`<tr><td class="empty" colspan="${cols.length+1}">暂无数据</td></tr>`}</tbody></table></div></div>`;
+}
+function collectForm(){
+  const d=state.draft||{};const sections=(state.formOpts&&state.formOpts.sections)||CFG.sections;
+  sections.forEach(s=>{
+    (s.fields||[]).forEach(f=>{const el=$('f-'+f.key);if(!el)return;if(f.type==='checks'){d[f.key]=[...$('form').querySelectorAll(`[data-check-field="${f.key}"]:checked`)].map(x=>x.value)}else d[f.key]=el.value});
+    (s.tables||[]).forEach(t=>{const els=$('form').querySelectorAll(`[data-tk="${t.key}"]`);if(!els.length){d[t.key]=d[t.key]||[];return}const map={};els.forEach(el=>{const ri=+el.dataset.tr;map[ri]=map[ri]||{};map[ri][el.dataset.tc]=el.value});d[t.key]=Object.keys(map).sort((a,b)=>a-b).map(k=>map[k])});
+  });
+  state.draft=d;
+}
+function validateFields(sections,d){for(const s of sections){for(const f of s.fields||[]){if(f.required&&!String(d[f.key]??'').trim())return `请填写：${f.label}`}}return ''}
+function drawForm(){
+  const opts=state.formOpts||{};const sections=opts.sections||CFG.sections;const d=state.draft;const isNew=!state.editingId&&!opts.isAction;
+  const title=opts.title||((isNew?'新增':'编辑')+CFG.title);
+  stage(title,[button('返回列表',showList,'vc-btn'),button(opts.saveLabel||'保存',saveForm,'vc-btn vc-btn--primary')]);
+  let html='';
+  sections.forEach(s=>{html+=`<div class="vc-section-head"><h2>${esc(s.title)}</h2></div>`;html+=`<div class="grid">${layoutFields(s.fields||[]).map(f=>fieldForm(f,d)).join('')}</div>`;(s.tables||[]).forEach(t=>{html+=renderEditableTable(t,d[t.key]||[])});});
+  html+='<p class="vc-error" id="error" role="alert"></p>';
+  $('form').innerHTML=html;bindFormEvents();PAGE_RENDER.afterForm?.();
+}
+function bindFormEvents(){
+  $('form').querySelectorAll('[data-add-row]').forEach(b=>b.onclick=()=>{collectForm();const t=findTable(b.dataset.addRow);if(t){const row={};(t.columns||[]).forEach(c=>{row[c.key]=c.default??((c.options&&c.options.length)?(Array.isArray(c.options[0])?c.options[0][0]:c.options[0]):'')});state.draft[t.key]=state.draft[t.key]||[];state.draft[t.key].push(row);drawForm()}});
+  $('form').querySelectorAll('[data-del-row]').forEach(b=>b.onclick=()=>{collectForm();const t=findTable(b.dataset.delRow);if(t){state.draft[t.key].splice(+b.dataset.row,1);drawForm()}});
+  $('form').querySelectorAll('[data-toolbar]').forEach(b=>b.onclick=()=>{collectForm();PAGE_HANDLERS[b.dataset.toolbar]?.()});
+}
+function findTable(key){const sections=(state.formOpts&&state.formOpts.sections)||CFG.sections;for(const s of sections)for(const t of (s.tables||[]))if(t.key===key)return t;return null}
+function openForm(row){
+  const isNew=!row;state.draft=isNew?JSON.parse(JSON.stringify(CFG.defaults||{})):JSON.parse(JSON.stringify(row));
+  state.draft._orig=isNew?null:row[CFG.key];state.draft._isNew=isNew;state.editingId=isNew?null:row[CFG.key];
+  if(isNew&&!state.draft.createdBy)state.draft.createdBy=CURRENT_USER;
+  state.formOpts={};drawForm();
+}
+function saveForm(){
+  collectForm();const opts=state.formOpts||{};const d=state.draft;
+  if(opts.onSave){const err=opts.onSave(d);if(err){showError(err);return}showList();return}
+  const err=validateFields(CFG.sections,d);if(err){showError(err);return}
+  PAGE_RENDER.beforeSave?.(d);
+  if(!d[CFG.key])d[CFG.key]=genCode(CFG.prefix);
+  if(!d.createdBy)d.createdBy=CURRENT_USER;if(!d.createdAt)d.createdAt=now();
+  const idx=ROWS.findIndex(r=>String(r[CFG.key])===String(d._orig));
+  if(idx>=0)ROWS[idx]=d;else ROWS.push(d);
+  showList();
+}
+function openAction(title,fields,row,onSave,saveLabel='提交',extraTables){
+  state.draft=JSON.parse(JSON.stringify(row||{}));state.editingId=null;
+  state.formOpts={title:title,isAction:true,saveLabel:saveLabel,sections:[{title:'处理信息',fields:fields,tables:extraTables||[]}],onSave:onSave};
+  drawForm();
+}
+function openCustomForm(title,sections,draft,onSave,saveLabel='提交'){
+  state.draft=JSON.parse(JSON.stringify(draft||{}));state.editingId=null;
+  state.formOpts={title:title,isAction:true,saveLabel:saveLabel,sections:sections,onSave:onSave};drawForm();
+}
+function openDetail(r){if(!r)return;renderDetail(r)}
+const CFG={"key": "code", "prefix": "YH", "title": "隐患整改", "sortKey": "dispatchedAt", "filters": [{"key": "code", "label": "整改单号", "type": "text"}, {"key": "status", "label": "状态", "type": "select", "options": ["待接单", "待安全确认", "整改中", "待复查", "已销项"]}, {"key": "urgency", "label": "紧急程度", "type": "select", "options": ["特急", "急", "一般"]}, {"key": "unit", "label": "工艺单元", "type": "select", "options": ["粗格栅及提升泵房", "曝气池", "二沉池", "加药间", "污泥脱水机房", "配电室", "沼气区"]}, {"key": "needTicket", "label": "是否需要安全票", "type": "select", "options": ["是", "否"]}, {"key": "ticketNo", "label": "安全票单号", "type": "text"}, {"key": "hazardCode", "label": "隐患单号", "type": "text"}, {"key": "handlersText", "label": "整改责任人", "type": "text"}, {"key": "reportedAt", "label": "上报时间", "type": "range"}], "columns": [{"key": "code", "label": "整改单号", "type": "code", "width": 130}, {"key": "status", "label": "状态", "type": "tag", "tagMap": {"待接单": "vc-tag--muted", "待安全确认": "vc-tag--warn", "整改中": "vc-tag--info", "待复查": "vc-tag--warn", "已销项": "vc-tag--ok"}, "width": 100}, {"key": "urgency", "label": "紧急程度", "type": "tag", "tagMap": {"特急": "vc-tag--err", "急": "vc-tag--warn", "一般": "vc-tag--info"}, "width": 90}, {"key": "unit", "label": "工艺单元", "width": 140}, {"key": "location", "label": "具体位置", "width": 140}, {"key": "device", "label": "设备", "width": 130}, {"key": "handlersText", "label": "整改责任人", "width": 120}, {"key": "needTicket", "label": "是否需要安全票", "width": 120}, {"key": "ticketNo", "label": "安全票单号", "type": "mono", "width": 140}, {"key": "planFinishAt", "label": "计划完成时间", "type": "mono", "width": 150}, {"key": "receiver", "label": "接单人", "width": 90}, {"key": "receivedAt", "label": "接单时间", "type": "mono", "width": 150}, {"key": "finishAt", "label": "完成时间", "type": "mono", "width": 150}, {"key": "hazardCode", "label": "隐患单号", "type": "mono", "width": 120}, {"key": "reportedAt", "label": "上报时间", "type": "mono", "width": 150}], "selectable": true, "headerActions": [], "rowActions": [], "sections": [], "detailSections": [], "defaults": {}};
+let ROWS=[];
+
+const HAZARD_KEY='waterplant.hazardRows', RECTIFY_KEY='waterplant.rectifyRecords.v3', TICKET_KEY='waterplant.workTickets';
+const FALLBACK_TICKETS=[
+ {code:'ZY-2026-013',type:'动火',content:'沼气区管线支架动火加固',related:'YH260014',status:'作业中',createdAt:'2026-12-24 09:40:00',measures:[{measure:'清除周边可燃物'},{measure:'配备灭火器材'},{measure:'气体检测'},{measure:'专人监护'},{measure:'隔离或加盲板'}]},
+ {code:'ZY-2026-014',type:'受限空间',content:'集水井清淤作业',related:'YH260015',status:'已关闭',createdAt:'2026-12-23 11:00:00',measures:[{measure:'通风置换'},{measure:'气体检测合格后作业'},{measure:'佩戴呼吸防护用品'},{measure:'系安全带并设三脚架'},{measure:'专人全程监护'}]}
+];
+function loadTickets(){let arr=[];try{const t=JSON.parse(localStorage.getItem(TICKET_KEY)||'null');if(Array.isArray(t))arr=t}catch(e){}FALLBACK_TICKETS.forEach(fb=>{if(!arr.some(x=>x.code===fb.code))arr.push(fb)});return arr}
+function ticketMeasures(r){const t=r.ticketNo?loadTickets().find(x=>String(x.code)===String(r.ticketNo)):null;const tt=t||linkedTicket(r.code);return tt&&Array.isArray(tt.measures)?tt.measures:[]}
+function ticketStatusText(st){if(st==='作业中'||st==='已关闭')return '已办妥';if(st==='已退回')return '已退回';if(st==='已作废')return '已作废';return '办理中'}
+function needYes(v){return v==='是'||v==='需要作业票'}
+function needNo(v){return v==='否'||v==='无需作业票'}
+function needText(v){if(needYes(v))return '是';if(needNo(v))return '否';return '—'}
+function needValue(v){if(needYes(v))return '是';if(needNo(v))return '否';return ''}
+function linkedTicket(code){const list=loadTickets().filter(t=>{const rel=String(t.related||'').trim();return rel===code||rel.split(/[、,，;；\s]+/).includes(code)});return list.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0]||null}
+const WORK_TYPES=['受限空间','动火','临时用电','高处','吊装','动土','断路','盲板抽堵'];
+const RISK_CATEGORY={'集水井有限空间作业':'有限空间','加药间次氯酸钠泄漏':'危化品','沼气区甲烷积聚':'危化品','配电室触电风险':'电气','污泥脱水机房机械伤害':'机械','曝气池巡检溺水风险':'作业环境','二沉池刮泥机检修伤害':'机械','厂区高处作业坠落':'作业活动','粗格栅间硫化氢中毒':'中毒窒息','污泥堆棚有害气体':'中毒窒息'};
+const RISK_CATEGORIES=['有限空间','危化品','电气','机械','作业环境','作业活动','中毒窒息','其他'];
+const FALLBACK_HAZARDS=[
+ {code:'YH260002',status:'已派单',urgency:'一般',unit:'加药间',riskPoint:'加药间次氯酸钠泄漏',desc:'加药间次氯酸钠泄漏：酸碱分区存放、洗眼器可用、通风设施运行正常。',source:'安全检查',sourceDoc:'JCW26010-1',reporter:'张海峰',reportedAt:'2026-12-12 11:12:00',plant:'德清水厂',location:'',device:'次氯酸钠储罐',handlers:['陈志刚','刘洋'],dispatchedAt:'2026-12-12 11:30:00',planFinishAt:'2026-12-15 18:00:00',remark:'',photos:[]},
+ {code:'YH260004',status:'已派单',urgency:'一般',unit:'污泥脱水机房',riskPoint:'污泥脱水机房机械伤害',desc:'污泥脱水机房防护罩松动',source:'人工提报',sourceDoc:'',reporter:'王强',reportedAt:'2026-12-14 13:14:00',plant:'德清水厂',location:'叠螺机东侧',device:'叠螺机01',handlers:['陈志刚'],dispatchedAt:'2026-12-14 13:40:00',planFinishAt:'2026-12-17 18:00:00',remark:'',photos:[]},
+ {code:'YH260005',status:'已派单',urgency:'一般',unit:'沼气区',riskPoint:'沼气区甲烷积聚',desc:'沼气区甲烷积聚：严禁烟火标识清晰、可燃气体报警正常、灭火器材有效。',source:'安全检查',sourceDoc:'JCW26011-2',reporter:'张海峰',reportedAt:'2026-12-15 14:15:00',plant:'德清水厂',location:'沼气储柜围栏',device:'沼气储柜',handlers:['张海峰','王芳'],dispatchedAt:'2026-12-15 14:30:00',planFinishAt:'2026-12-18 18:00:00',remark:'',photos:[]},
+ {code:'YH260007',status:'已派单',urgency:'急',unit:'二沉池',riskPoint:'二沉池刮泥机检修伤害',desc:'二沉池检修未挂牌上锁',source:'人工提报',sourceDoc:'',reporter:'张海峰',reportedAt:'2026-12-17 16:17:00',plant:'德清水厂',location:'刮泥机配电箱',device:'刮泥机01',handlers:['王强','赵磊'],dispatchedAt:'2026-12-17 16:35:00',planFinishAt:'2026-12-18 12:00:00',remark:'',photos:[]},
+ {code:'YH260009',status:'已派单',urgency:'一般',unit:'污泥脱水机房',riskPoint:'',desc:'消防通道被物料占用：消防通道畅通、无物料占用。',source:'安全检查',sourceDoc:'JCW26010-2',reporter:'李敏',reportedAt:'2026-12-19 10:19:00',plant:'德清水厂',location:'北侧通道',device:'',handlers:['王强'],dispatchedAt:'2026-12-19 10:40:00',planFinishAt:'2026-12-20 18:00:00',remark:'',photos:[]},
+ {code:'YH260010',status:'已派单',urgency:'一般',unit:'加药间',riskPoint:'加药间次氯酸钠泄漏',desc:'危化品标签脱落',source:'人工提报',sourceDoc:'',reporter:'李敏',reportedAt:'2026-12-20 11:20:00',plant:'德清水厂',location:'药剂存放架',device:'药剂仓库',handlers:['张海峰','陈志刚'],dispatchedAt:'2026-12-20 11:45:00',planFinishAt:'2026-12-22 18:00:00',remark:'',photos:[]},
+ {code:'YH260013',status:'已派单',urgency:'急',unit:'曝气池',riskPoint:'曝气池巡检溺水风险',desc:'曝气池南侧临边护栏连接件松动。',source:'人工提报',sourceDoc:'',reporter:'李敏',reportedAt:'2026-12-23 15:10:00',plant:'德清水厂',location:'一期曝气池南侧',device:'',handlers:['王强','赵磊'],dispatchedAt:'2026-12-23 15:30:00',planFinishAt:'2026-12-25 18:00:00',remark:'要求当日完成紧固',photos:[{name:'现场照片-护栏.jpg',data:''}]},
+ {code:'YH260014',status:'已派单',urgency:'急',unit:'沼气区',riskPoint:'沼气区甲烷积聚',desc:'沼气区管线支架锈蚀，需动火加固。',source:'人工提报',sourceDoc:'',reporter:'张海峰',reportedAt:'2026-12-24 09:10:00',plant:'德清水厂',location:'沼气储柜南侧',device:'沼气储柜',handlers:['张海峰','王芳'],dispatchedAt:'2026-12-24 09:30:00',planFinishAt:'2026-12-26 18:00:00',remark:'动火作业前办理安全作业票',photos:[{name:'现场照片-支架.jpg',data:''}]},
+ {code:'YH260015',status:'已派单',urgency:'急',unit:'粗格栅及提升泵房',riskPoint:'集水井有限空间作业',desc:'集水井内淤泥堆积，需组织清淤。',source:'安全检查',sourceDoc:'JCW26012-2',reporter:'王强',reportedAt:'2026-12-23 10:30:00',plant:'德清水厂',location:'集水井',device:'',handlers:['王强','赵磊'],dispatchedAt:'2026-12-23 10:50:00',planFinishAt:'2026-12-25 18:00:00',remark:'受限空间作业须办票',photos:[{name:'现场照片-集水井.jpg',data:''}]}
+];
+const SEED_RECTIFY={
+ YH260002:{status:'待接单'},
+ YH260013:{status:'待接单'},
+ YH260014:{status:'整改中',receiver:'张海峰',riskChecks:[{measure:'清除周边可燃物',confirm:'已确认'},{measure:'配备灭火器材',confirm:'已确认'},{measure:'气体检测',confirm:'已确认'},{measure:'专人监护',confirm:'已确认'},{measure:'隔离或加盲板',confirm:''}],receivedAt:'2026-12-24 09:50',safetyConfirmedAt:'2026-12-24 10:20',safetyConfirmedBy:'张海峰',needTicket:'是',judgeBasis:'沼气区管线支架锈蚀需动火加固，需办理动火安全作业票。',workType:'动火',ticketNo:'ZY-2026-013',ticketStatus:'已办妥',ticketContent:'沼气区管线支架动火加固',measures:'已办理动火安全作业票，完成管线支架动火加固，现场恢复中。',finishAt:'',rectifyFiles:[],rectifyPhotos:[],submittedAt:'',completedAt:'',audits:[],logs:[{time:'2026-12-24 09:50',step:'接单',operator:'张海峰',note:'已接单，进入待安全确认，待完成开工前安全确认。'},{time:'2026-12-24 10:20',step:'开工前安全确认',operator:'张海峰',note:'是否需要安全票：是（ZY-2026-013，已办妥）；原因：沼气区管线支架锈蚀需动火加固，需办理动火安全作业票。；确认结果：已具备开工条件'},{time:'2026-12-24 14:30',step:'保存',operator:'张海峰',note:'保存整改实施信息。'}]},
+ YH260015:{status:'整改中',receiver:'王强',riskChecks:[{measure:'通风置换',confirm:'已确认'},{measure:'气体检测合格后作业',confirm:'已确认'},{measure:'佩戴呼吸防护用品',confirm:'已确认'},{measure:'系安全带并设三脚架',confirm:'已确认'},{measure:'专人全程监护',confirm:''}],receivedAt:'2026-12-23 11:10',safetyConfirmedAt:'2026-12-23 11:40',safetyConfirmedBy:'王强',needTicket:'是',judgeBasis:'集水井清淤属受限空间作业，需办理受限空间安全作业票。',workType:'受限空间',ticketNo:'ZY-2026-014',ticketStatus:'已办妥',ticketContent:'集水井清淤作业',measures:'已办理受限空间安全作业票，正在进行集水井清淤。',finishAt:'',rectifyFiles:[],rectifyPhotos:[],submittedAt:'',completedAt:'',audits:[],logs:[{time:'2026-12-23 11:10',step:'接单',operator:'王强',note:'已接单，进入待安全确认，待完成开工前安全确认。'},{time:'2026-12-23 11:40',step:'开工前安全确认',operator:'王强',note:'是否需要安全票：是（ZY-2026-014，已办妥）；原因：集水井清淤属受限空间作业，需办理受限空间安全作业票。；确认结果：已具备开工条件'},{time:'2026-12-23 15:00',step:'保存',operator:'王强',note:'保存整改实施信息。'}]},
+ YH260004:{status:'待安全确认',receiver:'陈志刚',receivedAt:'2026-12-15 09:20',needTicket:'',judgeBasis:'',workType:'',ticketNo:'',ticketStatus:'',logs:[{time:'2026-12-15 09:20',step:'接单',operator:'陈志刚',note:'已接单，进入待安全确认，待完成开工前安全确认。'}]},
+ YH260005:{status:'待安全确认',receiver:'张海峰',receivedAt:'2026-12-16 08:30',needTicket:'是',judgeBasis:'沼气区警示标识更换需动火作业。',workType:'动火',ticketNo:'',ticketStatus:'办理中',logs:[{time:'2026-12-16 08:30',step:'接单',operator:'张海峰',note:'已接单。'},{time:'2026-12-16 08:40',step:'开工前安全确认',operator:'张海峰',note:'需要作业票（动火），关联作业票办理中。'}]},
+ YH260007:{status:'待复查',receiver:'王强',receivedAt:'2026-12-18 09:00',safetyConfirmedAt:'2026-12-18 09:15',safetyConfirmedBy:'王强',needTicket:'是',judgeBasis:'需进入刮泥机下部检修空间，属受限空间作业。',workType:'受限空间',ticketNo:'ZY26001',ticketStatus:'已办妥',measures:'已补充锁具并完成挂牌上锁培训。',finishAt:'2026-12-19 16:00',submittedAt:'2026-12-19 16:20',rectifyFiles:['刮泥机挂牌上锁整改方案.pdf'],rectifyPhotos:[],audits:[],logs:[{time:'2026-12-18 09:00',step:'接单',operator:'王强',note:'已接单。'},{time:'2026-12-18 09:15',step:'开工前安全确认',operator:'王强',note:'需要作业票（受限空间），关联作业票 ZY26001，票据已办妥，具备开工条件。'},{time:'2026-12-19 16:20',step:'提交完成',operator:'王强',note:'整改完成，提交复查。'}]},
+ YH260009:{status:'已销项',receiver:'王强',receivedAt:'2026-12-19 14:00',safetyConfirmedAt:'2026-12-19 14:10',safetyConfirmedBy:'王强',needTicket:'否',judgeBasis:'仅清理通道杂物，无需作业票。',workType:'',ticketNo:'',ticketStatus:'',measures:'已清理通道并划线标识。',finishAt:'2026-12-19 17:00',submittedAt:'2026-12-19 17:10',completedAt:'2026-12-20 09:00',rectifyFiles:['消防通道清理完成情况.pdf'],rectifyPhotos:[],audits:[{round:1,type:'复查',time:'2026-12-20 09:00',reviewer:'张海峰',result:'通过',opinion:'整改到位，同意销项。'}],logs:[{time:'2026-12-19 14:00',step:'接单',operator:'王强',note:'已接单。'},{time:'2026-12-19 14:10',step:'开工前安全确认',operator:'王强',note:'无需作业票，判断依据：仅清理通道杂物，无需作业票。'},{time:'2026-12-19 17:10',step:'提交完成',operator:'王强',note:'整改完成，提交复查。'},{time:'2026-12-20 09:00',step:'复查通过销项',operator:'张海峰',note:'复查意见：整改到位，同意销项。'}]},
+ YH260010:{status:'整改中',receiver:'陈志刚',receivedAt:'2026-12-20 14:00',safetyConfirmedAt:'2026-12-20 14:10',safetyConfirmedBy:'陈志刚',needTicket:'否',judgeBasis:'仅补贴标签，无需作业票。',workType:'',ticketNo:'',ticketStatus:'',measures:'已重新粘贴危化品标签并核对清单。',finishAt:'2026-12-21 10:00',submittedAt:'2026-12-21 10:15',rectifyPhotos:[],audits:[{round:1,type:'复查',time:'2026-12-21 15:00',reviewer:'张海峰',result:'驳回',opinion:'照片不清晰，请补充整改后照片，退回继续整改。'}],logs:[{time:'2026-12-20 14:00',step:'接单',operator:'陈志刚',note:'已接单。'},{time:'2026-12-20 14:10',step:'开工前安全确认',operator:'陈志刚',note:'无需作业票，判断依据：仅补贴标签，无需作业票。'},{time:'2026-12-21 10:15',step:'提交完成',operator:'陈志刚',note:'整改完成，提交复查。'},{time:'2026-12-21 15:00',step:'复查驳回',operator:'张海峰',note:'复查意见：照片不清晰，请补充整改后照片，退回继续整改。'}]}
+};
+function loadRectifyMap(){try{const m=JSON.parse(localStorage.getItem(RECTIFY_KEY)||'null');return (m&&typeof m==='object')?m:{}}catch(e){return {}}}
+function saveRectifyMap(map){try{localStorage.setItem(RECTIFY_KEY,JSON.stringify(map))}catch(e){}}
+function saveRectifyRow(r){const map=loadRectifyMap();map[r.code]={status:r.status,receiver:r.receiver||'',receivedAt:r.receivedAt||'',safetyConfirmedAt:r.safetyConfirmedAt||'',safetyConfirmedBy:r.safetyConfirmedBy||'',riskCategory:r.riskCategory||'',riskChecks:r.riskChecks||[],needTicket:r.needTicket||'',judgeBasis:r.judgeBasis||'',workType:r.workType||'',ticketNo:r.ticketNo||'',ticketStatus:r.ticketStatus||'',ticketContent:r.ticketContent||'',measures:r.measures||'',finishAt:r.finishAt||'',rectifyFiles:r.rectifyFiles||[],rectifyPhotos:r.rectifyPhotos||[],submittedAt:r.submittedAt||'',completedAt:r.completedAt||'',audits:r.audits||[],logs:r.logs||[]};saveRectifyMap(map)}
+function loadRectifyRows(){
+  let hz=null;try{hz=JSON.parse(localStorage.getItem(HAZARD_KEY)||'null')}catch(e){}
+  if(!Array.isArray(hz))hz=[];
+  const merged=hz.slice();FALLBACK_HAZARDS.forEach(fb=>{if(!merged.some(x=>x.code===fb.code))merged.push(fb)});
+  let map=loadRectifyMap();if(!Object.keys(map).length)map=JSON.parse(JSON.stringify(SEED_RECTIFY));
+  const tickets=loadTickets();
+  ROWS=merged.filter(h=>h.status==='已派单').map(h=>{
+    const rec=Object.assign({},map[h.code]||SEED_RECTIFY[h.code]||{status:'待接单'});
+    const linked=tickets.filter(t=>{const rel=String(t.related||'').trim();return rel===h.code||rel.split(/[、,，;；\s]+/).includes(h.code)}).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0]||null;
+    const needT=needValue(rec.needTicket);
+    let status=rec.status||'待接单',safetyAt=rec.safetyConfirmedAt||'',safetyBy=rec.safetyConfirmedBy||'';
+    if(status==='待安全确认'&&needYes(needT)&&linked&&ticketStatusText(linked.status)==='已办妥'){
+      status='整改中';
+      safetyAt=linked.confirmTime||linked.closeTime||linked.approveTime||nowShort();
+      safetyBy=linked.confirmer||linked.approver||linked.owner||CURRENT_USER;
+      map[h.code]=Object.assign({},rec,{status,safetyConfirmedAt:safetyAt,safetyConfirmedBy:safetyBy});
+    }
+    return {code:h.code,hazardCode:h.code,desc:h.desc||'',hazardStatus:h.status||'已派单',riskPoint:h.riskPoint||'',riskCategory:(rec.riskCategory&&rec.riskCategory!=='—')?rec.riskCategory:(RISK_CATEGORY[h.riskPoint]||''),unit:h.unit||'',location:h.location||'',device:h.device||'',urgency:h.urgency||'',plant:h.plant||'',reporter:h.reporter||'',reportedAt:h.reportedAt||'',source:h.source||'',sourceDoc:h.sourceDoc||'',photos:h.photos||[],handlers:h.handlers||[],handlersText:(h.handlers||[]).join('、'),dispatchedAt:h.dispatchedAt||'',planFinishAt:h.planFinishAt||'',hazardRemark:h.remark||'',
+      status,receiver:rec.receiver||'',receivedAt:rec.receivedAt||'',safetyConfirmedAt:safetyAt,safetyConfirmedBy:safetyBy,riskChecks:rec.riskChecks||[],needTicket:needT,judgeBasis:rec.judgeBasis||'',workType:linked?(linked.type||''):(rec.ticketNo?(rec.workType||''):''),ticketNo:linked?linked.code:(rec.ticketNo||''),ticketStatus:linked?ticketStatusText(linked.status):(rec.ticketNo?(rec.ticketStatus||''):''),ticketContent:linked?(linked.content||''):(rec.ticketNo?(rec.ticketContent||''):''),measures:rec.measures||'',finishAt:rec.finishAt||'',rectifyFiles:rec.rectifyFiles||[],rectifyPhotos:rec.rectifyPhotos||[],submittedAt:rec.submittedAt||'',completedAt:rec.completedAt||'',audits:rec.audits||[],logs:rec.logs||[]};
+  });
+  saveRectifyMap(map);
+}
+function bootRectify(){loadRectifyRows();buildQuery();$('title').textContent=CFG.title;renderList()}
+function addLog(r,step,note){r.logs=Array.isArray(r.logs)?r.logs:[];r.logs.push({time:nowShort(),step,operator:CURRENT_USER,note:note||''})}
+function confirmHint(r){
+  if(!r.needTicket)return '安全确认未完成';
+  if(needNo(r.needTicket))return '无需作业票';
+  if(needYes(r.needTicket))return (r.judgeBasis&&r.ticketNo&&r.ticketStatus==='已办妥')?'已具备开工条件':'作业票办理中';
+  return '安全确认未完成';
+}
+function safetyHint(r){
+  if(r.safetyConfirmedAt)return confirmHint(r);
+  const h=confirmHint(r);
+  return (h==='无需作业票'||h==='已具备开工条件')?'待安全确认':h;
+}
+function reloadAndOpen(code){loadRectifyRows();const r=ROWS.find(x=>x.code===code);if(r)openDetail(r)}
+function closeOwners(){if($('ownerMask'))$('ownerMask').hidden=true;if($('ownerDialog'))$('ownerDialog').hidden=true}
+function openOwners(r){
+  const names=String(r.handlersText||'').split(/[、,，]/).map(x=>x.trim()).filter(Boolean);
+  $('ownerBody').innerHTML=names.length?`<div class="owner-list">${names.map(n=>`<span class="owner-chip">${esc(n)}</span>`).join('')}</div>`:'<span class="vc-muted">—</span>';
+  $('ownerMask').hidden=false;$('ownerDialog').hidden=false;
+  $('ownerOk').onclick=closeOwners;$('ownerClose').onclick=closeOwners;$('ownerMask').onclick=closeOwners;
+}
+function statusTag(v){const map={'待接单':'vc-tag--muted','待安全确认':'vc-tag--warn','整改中':'vc-tag--info','待复查':'vc-tag--warn','已销项':'vc-tag--ok','已派单':'vc-tag--info','待派单':'vc-tag--warn'};return `<span class="vc-tag ${map[v]||'vc-tag--info'}">${esc(v||'—')}</span>`}
+function urgencyTag(v){const map={'特急':'vc-tag--err','急':'vc-tag--warn','一般':'vc-tag--info'};return v?`<span class="vc-tag ${map[v]||'vc-tag--info'}">${esc(v)}</span>`:'<span class="mtext">—</span>'}
+function chips(arr){const list=(Array.isArray(arr)?arr:[]).map(p=>typeof p==='string'?p:(p&&p.name?p.name:'')).filter(Boolean);return list.length?`<span class="chips">${list.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</span>`:'<span class="mtext">—</span>'}
+function renderTimeline(r){
+  const nodes=[];
+  nodes.push({step:'单据创建（隐患派单）',time:r.dispatchedAt||r.reportedAt||'',operator:r.reporter||'',note:`隐患单号：${r.code}；来源：${r.source||'—'}${r.sourceDoc?'（'+r.sourceDoc+'）':''}；整改责任人：${r.handlersText||'—'}；计划完成时间：${r.planFinishAt||'—'}`});
+  if(r.receivedAt)nodes.push({step:'接单',time:r.receivedAt,operator:r.receiver||'',note:'已接单，进入待安全确认。'});
+  if(r.safetyConfirmedAt){
+    const isYes=needYes(r.needTicket);
+    const note=isYes?`是否需要安全票：是；安全票：${r.ticketNo||'—'}（${r.ticketStatus||'办理中'}）；原因：${r.judgeBasis||'—'}`:`是否需要安全票：否${r.judgeBasis?'；原因：'+r.judgeBasis:''}`;
+    nodes.push({step:'安全确认',time:r.safetyConfirmedAt,operator:r.safetyConfirmedBy||'',note});
+  }
+  if(r.submittedAt)nodes.push({step:'整改',time:r.submittedAt,operator:r.receiver||'',note:(r.measures?'整改措施：'+r.measures:'已完成整改并提交。')});
+  const audits=Array.isArray(r.audits)?r.audits:[];
+  audits.forEach((a,i)=>nodes.push({step:'复核',time:a.time||'',operator:a.reviewer||'',note:`复查结果：${a.result==='通过'?'通过':'驳回'}；复查意见：${a.opinion||'—'}${audits.length>1?'（第'+(i+1)+'轮）':''}`}));
+  if(r.status==='已销项')nodes.push({step:'销项',time:r.completedAt||'',operator:audits.length?(audits[audits.length-1].reviewer||''):'',note:'复查通过，隐患整改闭环。'});
+  nodes.reverse();
+  return `<div class="timeline">${nodes.map(n=>`<div class="tl-node"><span class="tl-dot"></span><div class="tl-content"><div class="tl-head"><span class="tl-step">${esc(n.step)}</span><span class="tl-time">${esc(n.time||'—')}</span><span class="tl-op">${esc(n.operator||'')}</span></div>${n.note?`<div class="tl-note">${esc(n.note)}</div>`:''}</div></div>`).join('')}</div>`;
+}
+function safetyTag(r){const h=safetyHint(r);const cls=(h==='无需作业票'||h==='已具备开工条件')?'vc-tag--ok':(h==='作业票办理中'||h==='待安全确认')?'vc-tag--warn':'vc-tag--muted';return `<span class="vc-tag ${cls}">${esc(h)}</span>`}
+function openDetail(row){
+  if(!row)return;const r=JSON.parse(JSON.stringify(ROWS.find(x=>x.code===row.code)||row));state.current=r;
+  const acts=[button('返回列表',showList,'vc-btn'),button('整改责任人',()=>openOwners(r),'vc-btn')];
+  if(r.status==='待接单'){acts.push(button('接单',()=>acceptRectify(r),'vc-btn vc-btn--primary'));}
+  if(r.status==='待安全确认'){acts.push(button('安全确认',()=>openSafetyConfirm(r),'vc-btn vc-btn--primary'));}
+  if(r.status==='整改中'){acts.push(button('重新确认',()=>reconfirmSafety(r),'vc-btn'));acts.push(button('保存',()=>saveRectifyDetail(r),'vc-btn'));acts.push(button('提交',()=>submitRectify(r),'vc-btn vc-btn--primary'));}
+  if(r.status==='待复查')acts.push(button('复查',()=>openAudit(r),'vc-btn vc-btn--primary'));
+  stage('隐患整改详情',acts);
+  const canRectify=r.status==='整改中';
+  const safetyDone=!!r.safetyConfirmedAt;
+  const pendingSafety=r.status==='待安全确认';
+  const rectifyEditable=canRectify;
+  const tv=v=>`<span class="mtext">${esc(v===''||v==null?'—':v)}</span>`;
+  const mono=v=>`<span class="mtext vc-table__mono">${esc(v===''||v==null?'—':v)}</span>`;
+  const sourceTag=v=>`<span class="vc-tag ${v==='安全检查'?'vc-tag--ok':'vc-tag--info'}">${esc(v||'—')}</span>`;
+  const field=(label,inner,o={})=>{if(o.empty)return '<div class="field field--empty" aria-hidden="true"><label></label><div class="value"></div></div>';return `<div class="field${o.span3?' span3':''}"><label>${o.req?'<span class="required">*</span>':''}${esc(label)}</label><div class="value">${inner}</div></div>`};
+  const sel=(id,opts,val,ph,style)=>`<select class="vc-select" id="${id}"${style?` style="${style}"`:''}><option value="">${ph||'请选择'}</option>${(opts||[]).map(x=>`<option value="${esc(x)}" ${x===val?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  const ticketText=needText(r.needTicket);
+  const photos=r.rectifyPhotos||[];
+  const editPhotos=rectifyEditable?`<span class="chips" id="rectifyPhotoChips">${photos.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</span><button class="vc-btn vc-btn--sm" type="button" id="btn-upload-rectify-photo">上传照片</button><input type="file" accept="image/*" multiple id="f-rectify-photos" hidden>`:chips(photos);
+  const safetyCell=tv(ticketText);
+  const finishCell=tv(r.finishAt);
+  const measureCell=rectifyEditable?`<textarea class="vc-textarea rect-edit" id="f-measure" placeholder="请输入整改措施">${esc(r.measures||'')}</textarea>`:tv(r.measures);
+  const reasonCell=tv(r.judgeBasis);
+  const riskCell=rectifyEditable?sel('f-riskCategory',RISK_CATEGORIES,r.riskCategory):tv(r.riskCategory||'—');
+  const ticketNoCell=tv(r.ticketNo);
+  let html='';
+  const hzRows=[
+    ['隐患单号',mono(r.code)],['状态',statusTag(r.hazardStatus)],['风险点',tv(r.riskPoint)],
+    ['工艺单元',tv(r.unit)],['具体位置',tv(r.location)],['设备',tv(r.device)],
+    ['所属工厂',tv(r.plant)],['上报人',tv(r.reporter)],['上报时间',tv(r.reportedAt)],
+    ['计划完成时间',tv(r.planFinishAt)],['紧急程度',urgencyTag(r.urgency)],['来源',sourceTag(r.source)],
+    ['隐患描述',tv(r.desc),{span3:true}],['现场照片',chips(r.photos),{span3:true}]
+  ];
+  const rectRows=[
+    ['整改单号',mono(r.code)],['状态',statusTag(r.status)],['风险类别',riskCell,rectifyEditable?{req:true}:{}],
+    ['接单人',tv(r.receiver)],['接单时间',tv(r.receivedAt)],['完成时间',finishCell],
+    ['是否需要安全票',safetyCell],['原因',reasonCell],['安全票单号',ticketNoCell],
+    ['安全票状态',tv(r.ticketStatus)],['作业类型',tv(r.workType)],['作业内容',tv(r.ticketContent)],
+    ['整改措施',measureCell,rectifyEditable?{span3:true,req:true}:{span3:true}],
+    ['整改照片',editPhotos,{span3:true}]
+  ];
+  html+=`<div class="vc-section-head" style="margin-top:0"><h2>隐患信息</h2></div><div class="grid">${hzRows.map(([l,v,o])=>field(l,v,o||{})).join('')}</div>`;
+  const riskMeasures=ticketMeasures(r);
+  const savedChecks=Array.isArray(r.riskChecks)?r.riskChecks:[];
+  const riskBody=riskMeasures.length?riskMeasures.map((m,i)=>{
+    const name=typeof m==='string'?m:(m.measure||'');
+    const sc=savedChecks.find(c=>c.measure===name);
+    const val=sc?(sc.confirm||''):'';
+    const ok=val==='已确认';
+    const ctrl=rectifyEditable?`<button type="button" class="vc-switch risk-switch ${ok?'is-on':''}" role="switch" aria-checked="${ok}" data-risk-idx="${i}" data-confirm="${ok?'已确认':'未确认'}" aria-label="确认结果"></button>`:(val?`<span class="vc-tag ${ok?'vc-tag--ok':'vc-tag--warn'}">${esc(val)}</span>`:'<span class="mtext">—</span>');
+    return `<tr><td>${i+1}</td><td>${esc(name)}</td><td>${ctrl}</td></tr>`;
+  }).join(''):'<tr><td class="empty" colspan="3">暂无风险清单</td></tr>';
+  html+=`<div class="vc-tabs" role="tablist"><button type="button" class="vc-tabs__item vc-tabs__item--active" data-tab="0">整改信息</button><button type="button" class="vc-tabs__item" data-tab="1">风险清单</button><button type="button" class="vc-tabs__item" data-tab="2">过程记录</button></div>`;
+  html+=`<div class="detail-panel" data-panel="0"><div class="grid">${rectRows.map(([l,v,o])=>field(l,v,o||{})).join('')}</div></div>`;
+  html+=`<div class="detail-panel" data-panel="1" hidden><div class="vc-table__wrap sub-table" style="margin-top:0"><table class="vc-table"><colgroup><col style="width:70px"><col><col style="width:160px"></colgroup><thead><tr><th>序号</th><th>风险清单</th><th>${rectifyEditable?'<span class="required">*</span>':''}确认结果</th></tr></thead><tbody>${riskBody}</tbody></table></div></div>`;
+  html+=`<div class="detail-panel" data-panel="2" hidden>${renderTimeline(r)}</div>`;
+  html+='<p class="vc-error" id="error" role="alert"></p>';
+  $('form').innerHTML=html;$('form').scrollTop=0;
+  $('form').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const t=+b.dataset.tab;state.tab=t;$('form').querySelectorAll('[data-tab]').forEach((x,j)=>x.classList.toggle('vc-tabs__item--active',j===t));$('form').querySelectorAll('[data-panel]').forEach((p,j)=>p.hidden=j!==t)});
+  $('form').querySelectorAll('.risk-switch').forEach(btn=>btn.onclick=()=>{const ok=btn.dataset.confirm==='已确认';btn.dataset.confirm=ok?'未确认':'已确认';btn.classList.toggle('is-on',!ok);btn.setAttribute('aria-checked',String(!ok))});
+  const upPhoto=$('btn-upload-rectify-photo'),phInput=$('f-rectify-photos'),phChips=$('rectifyPhotoChips');
+  if(upPhoto&&phInput){upPhoto.onclick=()=>phInput.click();phInput.onchange=()=>{const names=[...phInput.files].map(x=>x.name);if(phChips){const all=[...new Set([...(r.rectifyPhotos||[]),...names])];phChips.innerHTML=all.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}}}
+}
+function readRectifyInputs(r){
+  const m=$('f-measure'),f=$('f-finishAt'),ph=$('f-rectify-photos'),pf=$('f-rectify-files'),rc=$('f-riskCategory');
+  if(rc)r.riskCategory=rc.value;
+  if(m)r.measures=m.value.trim();if(f)r.finishAt=f.value?f.value.replace('T',' '):'';
+  if(ph&&ph.files&&ph.files.length){const names=[...ph.files].map(x=>x.name);r.rectifyPhotos=[...new Set([...(r.rectifyPhotos||[]),...names])]}
+  if(pf&&pf.files&&pf.files.length){const names=[...pf.files].map(x=>x.name);r.rectifyFiles=[...new Set([...(r.rectifyFiles||[]),...names])]}
+  const rsel=$('form').querySelectorAll('[data-risk-idx]');
+  if(rsel.length){const ms=ticketMeasures(r);r.riskChecks=Array.from(rsel).map(el=>{const i=+el.dataset.riskIdx;const m=ms[i];return {measure:typeof m==='string'?m:(m&&m.measure)||'',confirm:el.dataset.confirm||el.value||''}})}
+  const nt=$('f-needTicket'),wt=$('f-workType'),tn=$('f-ticketNo'),ts=$('f-ticketStatus'),jb=$('f-judgeBasis');
+  if(nt){r.needTicket=nt.value;r.workType=wt?wt.value:'';if(tn)r.ticketNo=tn.value.trim();if(ts)r.ticketStatus=ts.value;r.judgeBasis=jb?jb.value.trim():''}
+  return r;
+}
+function acceptRectify(r){if(r.status!=='待接单')return;r.status='待安全确认';r.receiver=CURRENT_USER;r.receivedAt=nowShort();r.safetyConfirmedAt='';r.safetyConfirmedBy='';addLog(r,'接单','已接单，进入待安全确认，待完成开工前安全确认。');saveRectifyRow(r);reloadAndOpen(r.code)}
+function openReturn(r){
+  openAction('退回隐患',[
+    {key:'returnReason',label:'退回原因',type:'textarea',required:true,span:3,placeholder:'请输入退回原因'},
+    {key:'operator',label:'操作人',readonly:true}
+  ],Object.assign({},r,{operator:CURRENT_USER,returnReason:''}),d=>{
+    if(!String(d.returnReason||'').trim())return '请填写退回原因';
+    try{const hz=JSON.parse(localStorage.getItem(HAZARD_KEY)||'null');if(Array.isArray(hz)){const h=hz.find(x=>x.code===r.code);if(h){h.status='待派单';h.handlers=[];h.dispatchedAt='';h.planFinishAt='';h.remark='退回原因：'+String(d.returnReason).trim()}localStorage.setItem(HAZARD_KEY,JSON.stringify(hz))}}catch(e){}
+    const map=loadRectifyMap();delete map[r.code];saveRectifyMap(map);loadRectifyRows();return null;
+  },'提交');
+}
+function closeSafetyModal(){if($('safetyMask'))$('safetyMask').hidden=true;if($('safetyDialog'))$('safetyDialog').hidden=true}
+function openSafetyConfirm(r){
+  const nt=$('sf-needTicket'),reason=$('sf-reason'),err=$('sf-error'),star=$('sf-req-star');
+  if(!nt||!reason)return;
+  nt.value=needValue(r.needTicket);reason.value=r.judgeBasis||'';err.textContent='';reason.placeholder='请输入原因';
+  const syncStar=()=>{if(star)star.hidden=nt.value!=='是'};
+  nt.onchange=syncStar;syncStar();
+  $('safetyMask').hidden=false;$('safetyDialog').hidden=false;
+  $('safetyOk').onclick=()=>submitSafetyConfirm(r);
+  $('safetyCancel').onclick=closeSafetyModal;$('safetyClose').onclick=closeSafetyModal;$('safetyMask').onclick=closeSafetyModal;
+}
+function submitSafetyConfirm(r){
+  const nt=$('sf-needTicket'),reasonEl=$('sf-reason'),err=$('sf-error');
+  const need=nt.value,reason=(reasonEl.value||'').trim();
+  if(!need){err.textContent='请选择是否需要安全票。';return}
+  if(need==='是'&&!reason){err.textContent='请填写原因。';return}
+  if(need==='否'&&r.ticketNo){err.textContent='该整改单已生成安全作业票（'+r.ticketNo+'），不能选择否，请先处理已关联的安全作业票。';return}
+  r.needTicket=need;r.judgeBasis=reason;
+  if(need==='否'){
+    r.status='整改中';r.safetyConfirmedAt=nowShort();r.safetyConfirmedBy=CURRENT_USER;
+    addLog(r,'开工前安全确认','是否需要安全票：否'+(reason?'；原因：'+reason:'')+'；确认结果：无需作业票');
+    saveRectifyRow(r);closeSafetyModal();reloadAndOpen(r.code);return;
+  }
+  const linked=linkedTicket(r.code);
+  if(linked){r.ticketNo=linked.code;r.ticketStatus=ticketStatusText(linked.status)}
+  if(linked&&r.ticketStatus==='已办妥'){
+    r.status='整改中';r.safetyConfirmedAt=nowShort();r.safetyConfirmedBy=CURRENT_USER;
+    addLog(r,'开工前安全确认','是否需要安全票：是（'+r.ticketNo+'，已办妥）；原因：'+reason+'；确认结果：已具备开工条件');
+    saveRectifyRow(r);closeSafetyModal();reloadAndOpen(r.code);return;
+  }
+  r.safetyConfirmedAt='';r.safetyConfirmedBy='';
+  addLog(r,'保存安全确认','是否需要安全票：是；原因：'+reason+'；等待办理关联安全作业票。');
+  saveRectifyRow(r);closeSafetyModal();reloadAndOpen(r.code);
+}
+function goPermit(r){
+  if(!needYes(r.needTicket)){toast('请先点击“安全确认”选择需要安全票。');return}
+  saveRectifyRow(r);
+  const linked=linkedTicket(r.code);
+  try{localStorage.setItem('waterplant.permitPrefill',JSON.stringify({rectifyCode:r.code,reason:r.judgeBasis||'',ticketCode:linked?linked.code:''}))}catch(e){}
+  location.href='安全作业票_V0.1.html';
+}
+function reconfirmSafety(r){
+  r.status='待安全确认';r.safetyConfirmedAt='';r.safetyConfirmedBy='';
+  addLog(r,'重新确认安全条件','作业方式或作业票信息变更，退回待安全确认，需重新进行安全确认。');
+  saveRectifyRow(r);reloadAndOpen(r.code);
+}
+function saveRectifyDetail(r){readRectifyInputs(r);addLog(r,'保存',r.status==='待安全确认'?'保存开工前安全确认信息。':'保存整改实施信息。');saveRectifyRow(r);reloadAndOpen(r.code)}
+function submitRectify(r){
+  readRectifyInputs(r);const err=$('error');
+  if(!r.safetyConfirmedAt){if(err)err.textContent='请先完成开工前安全确认。';return}
+  if(!r.needTicket){if(err)err.textContent='请选择是否需要安全票。';return}
+  if(needYes(r.needTicket)){
+    if(!r.judgeBasis){if(err)err.textContent='请填写原因。';return}
+    if(!r.ticketNo){if(err)err.textContent='请先新增关联整改单的安全作业票。';return}
+    if(r.ticketStatus!=='已办妥'){if(err)err.textContent='作业票未办妥，不能提交完成。';return}
+  }
+  if(!r.riskCategory){if(err)err.textContent='请选择风险类别。';return}
+  const riskMs=ticketMeasures(r);
+  if(riskMs.length){const checks=Array.isArray(r.riskChecks)?r.riskChecks:[];const missing=riskMs.some((m,i)=>{const name=typeof m==='string'?m:(m.measure||'');const c=checks.find(x=>x.measure===name);return !c||!c.confirm});if(missing){if(err)err.textContent='请填写全部风险清单确认结果。';return}}
+  if(!r.measures){if(err)err.textContent='请填写整改措施。';return}
+  const submitAt=nowShort();
+  r.finishAt=submitAt;r.status='待复查';r.submittedAt=submitAt;
+  addLog(r,'提交完成','开工前安全确认：'+confirmHint(r)+'；整改完成，提交复查。');
+  saveRectifyRow(r);loadRectifyRows();showList();
+}
+function closeAuditModal(){if($('auditMask'))$('auditMask').hidden=true;if($('auditDialog'))$('auditDialog').hidden=true}
+function openAudit(r){
+  const res=$('auditResult'),op=$('auditOpinion'),err=$('auditError');
+  if(!res||!op)return;
+  res.value='';op.value='';err.textContent='';
+  $('auditReviewer').textContent=CURRENT_USER;$('auditTime').textContent=nowShort();
+  $('auditMask').hidden=false;$('auditDialog').hidden=false;
+  $('auditOk').onclick=()=>submitAudit(r);
+  $('auditCancel').onclick=closeAuditModal;$('auditClose').onclick=closeAuditModal;$('auditMask').onclick=closeAuditModal;
+}
+function submitAudit(r){
+  const res=$('auditResult').value,op=($('auditOpinion').value||'').trim(),err=$('auditError');
+  if(!res){err.textContent='请选择复查结果';return}
+  if(!op){err.textContent='请填写复查意见';return}
+  const row=ROWS.find(x=>x.code===r.code)||r;const t=nowShort();
+  row.audits=Array.isArray(row.audits)?row.audits.slice():[];
+  row.audits.push({round:row.audits.length+1,type:'复查',time:t,reviewer:CURRENT_USER,result:res,opinion:op});
+  if(res==='通过'){row.status='已销项';row.completedAt=t;addLog(row,'复查通过销项','复查意见：'+op)}
+  else{row.status='整改中';addLog(row,'复查驳回','复查意见：'+op)}
+  saveRectifyRow(row);closeAuditModal();loadRectifyRows();showList();
+}
+
+bootRectify();
+  </script>
+</body>
+</html>

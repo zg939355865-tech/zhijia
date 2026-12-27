@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>安全检查</title>
+  <!--
+    2026-12-24：依据安全与合规需求截图及讨论结论生成；按用户要求改为工单接单形式并调整字段：
+    1. 去除导出按钮与统计条；列表不设操作列，点击工单编号进入详情。
+    2. 状态为待接单／执行中／已完成；待接单详情右上角接单（写入接单人、接单时间），执行中可保存、提交，已完成只读。
+    3. 详情右上角显示“检查责任人”（按计划检查班组查找，弹窗标签展示）。
+    4. 列表字段：工单编号、工单名称、状态、检查类型、工艺单元、计划编号、计划名称、检查责任人、接单人、接单时间、完成时间、计划开始时间、计划结束时间、创建时间。
+    5. 查询条件：工单编号或名称、状态、检查类型、工艺单元、计划编号或名称、检查责任人、计划开始时间（时间范围）。
+    6. 工单名称取“计划名称：检查频次”；计划结束时间按生成时间+计划周期自动计算；检查项清单字段：检查点、检查标准、工艺单元、现场照片、检查结果、备注、异常处理。
+
+    演示假设（待确认）：检查责任人按检查班组映射人员演示（弹窗可查看人员）；检查项“需拍照”标记保留用于提交校验但不单独展示；编号规则、权限与通知对接方式以企业制度及后续确认为准；样例数据为虚构。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:8px;justify-content:flex-start;white-space:nowrap}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:16px 0 10px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px;width:100%}
+    .field .vc-textarea{width:100%;min-height:56px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-size:13px;resize:vertical}
+    .field .vc-textarea[readonly]{background:transparent;border-color:transparent;pointer-events:none;resize:none}
+    .field.span2{grid-column:span 2}
+    .field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly],.field>.value>.vc-select:disabled{background:transparent;border-color:transparent;color:var(--ink);opacity:1;pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-error{margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-tabs{margin:0 0 16px}
+    .stat-strip{display:flex;flex-wrap:wrap;gap:24px;padding:0 0 12px;color:var(--gray);flex:none}
+    .stat-strip b{color:var(--ink);font-weight:600;margin-left:4px}
+    .sub-table{max-height:320px;margin-bottom:8px}
+    .sub-table .vc-table{min-width:0}
+    .sub-table .vc-input.cell,.sub-table .vc-select.cell{height:28px;line-height:26px;font-size:13px;width:100%;min-width:80px}
+    .detail-block{margin-bottom:8px}
+    .checks{display:flex;flex-wrap:wrap;gap:6px 16px}
+    .chk{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+    .toolbar{display:flex;gap:8px}
+    .item-table{table-layout:fixed;width:100%;min-width:0}
+    .item-table th,.item-table td{white-space:normal;word-break:break-word;padding:6px 8px;vertical-align:middle}
+    .item-table th:last-child,.item-table td:last-child{position:sticky;right:0;z-index:2;background:var(--panel-bg);border-left:1px solid var(--line-soft)}
+    .item-table th:last-child{background:var(--bg-soft)}
+    .item-table th:first-child,.item-table td:first-child{white-space:nowrap;padding:6px 4px;text-align:center}
+    .item-table .vc-input.cell,.item-table .vc-select.cell{width:100%;min-width:0;height:30px;line-height:28px;font-size:13px}
+    .item-table input[type="file"].cell{padding:3px 4px;font-size:12px;overflow:hidden}
+    .item-table td .vc-muted{font-size:12px;word-break:break-all;margin-top:2px}
+    .thumbs{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .photo-thumb{width:64px;height:44px;padding:0;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--bg-soft);display:inline-flex;flex:none}
+    .photo-thumb img,.photo-thumb svg{width:100%;height:100%;object-fit:cover;display:block}
+    .photo-large{display:flex;justify-content:center}
+    .photo-large img,.photo-large svg{max-width:100%;max-height:70vh;border:1px solid var(--line-soft);border-radius:4px}
+    .item-unit-filter{width:160px;height:30px;font-size:13px;margin-left:auto}
+    .vc-section-head:has(.item-unit-filter) h2{margin-right:12px}
+    .chips{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .chip{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--line-soft);border-radius:3px;background:var(--bg-soft);color:var(--ink);font-size:13px}
+    .mask{position:fixed;inset:0;z-index:20;background:var(--mask)}
+    .dialog{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 32px));max-height:86vh;display:flex;flex-direction:column;background:var(--panel-bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--sh-pop)}
+    .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-bottom:1px solid var(--line-soft);flex:none}
+    .dialog-head h3{margin:0;font-size:16px;font-weight:600}
+    .dialog-close{display:flex;padding:2px;border:0;background:none;color:var(--gray)}
+    .dialog-close:hover{color:var(--teal)}
+    .dialog-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+    .dialog-body{padding:20px;overflow:auto}
+    .dialog-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line-soft);flex:none}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search .vc-search__ops,.vc-search[data-ops-inline="true"][data-ops-start] .vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2{grid-column:1/-1}.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.vc-search__item.range{grid-column:1/-1}.range-inputs{flex-wrap:wrap}.grid{grid-template-columns:1fr}.field.span2{grid-column:1/-1}}
+    .vc-table th.vc-table__ops{z-index:3}
+      .form .sub-table{max-height:none;overflow:visible}
+    .vc-table th.vc-table__ops{z-index:3}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1 id="title">安全检查</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query" data-ops-inline="true"></section>
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" id="table"><colgroup id="cols"></colgroup><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="vc-toast" id="toast" hidden></div>
+  <div class="mask" id="mask" hidden></div>
+  <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+    <div class="dialog-head">
+      <h3 id="dialogTitle"></h3>
+      <button class="dialog-close" type="button" id="dialogClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body" id="dialogBody"></div>
+    <div class="dialog-foot" id="dialogFoot"></div>
+  </div>
+  <script>
+
+'use strict';
+/* 2026-12-25：一次性清除旧缓存样例数据（localStorage），确保加载最新内置样例 */
+const SAFETY_CACHE_VER='2026-12-27.6';
+try{
+  if(localStorage.getItem('waterplant.safetyCacheVersion')!==SAFETY_CACHE_VER){
+    ['waterplant.hazardRows','waterplant.safetyCheckRows','waterplant.rectifyRecords.v2','waterplant.rectifyRecords.v3','waterplant.emergencyPlans','waterplant.hazardResult','waterplant.hazardPrefill','waterplant.workTickets','waterplant.permitPrefill'].forEach(k=>localStorage.removeItem(k));
+    localStorage.setItem('waterplant.safetyCacheVersion',SAFETY_CACHE_VER);
+  }
+}catch(e){}
+
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function nowShort(){return now().slice(0,16)}
+function today(){return now().slice(0,10)}
+function addMonths(dateStr,m){const d=new Date(dateStr);if(isNaN(d))return '';d.setMonth(d.getMonth()+m);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(window._tt);window._tt=setTimeout(()=>t.hidden=true,3500)}
+function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+let state={page:1,size:5,selected:new Set(),query:{},draft:null,formOpts:null,tab:0,current:null};
+const PAGE_HANDLERS={};const PAGE_RENDER={};
+PAGE_HANDLERS.create=()=>openForm(null);
+function genCode(prefix){const year=new Date().getFullYear();const pre=prefix+'-'+year+'-';const max=ROWS.reduce((m,r)=>{const c=String(r[CFG.key]||'');return c.startsWith(pre)?Math.max(m,+(c.slice(pre.length))||0):m},0);return pre+String(max+1).padStart(3,'0')}
+function init(){try{const saved=JSON.parse(localStorage.getItem('waterplant.safetyCheckRows')||'null');if(Array.isArray(saved)&&saved.length)ROWS=saved}catch(e){}buildQuery();$('title').textContent=CFG.title;renderList()}
+function buildQuery(){
+  const q=$('query');
+  q.innerHTML=CFG.filters.map(f=>{
+    if(f.type==='select')return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><select class="vc-select" id="q-${f.key}"><option value="">请选择</option>${f.options.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`;
+    if(f.type==='range')return `<div class="vc-search__item range"><label>${esc(f.label)}</label><span class="range-inputs"><input class="vc-input" type="date" id="q-${f.key}Start" aria-label="${esc(f.label)}开始"><span>至</span><input class="vc-input" type="date" id="q-${f.key}End" aria-label="${esc(f.label)}结束"></span></div>`;
+    return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><input class="vc-input" id="q-${f.key}" placeholder="请输入"></div>`;
+  }).join('')+`<div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>`;
+  $('reset').onclick=()=>{CFG.filters.forEach(f=>{if(f.type==='range'){$('q-'+f.key+'Start').value='';$('q-'+f.key+'End').value='';}else $('q-'+f.key).value='';});state.query={};state.page=1;state.selected.clear();renderList()};
+  $('search').onclick=()=>{const qv={};CFG.filters.forEach(f=>{if(f.type==='range'){qv[f.key+'Start']=$('q-'+f.key+'Start').value;qv[f.key+'End']=$('q-'+f.key+'End').value;}else qv[f.key]=$('q-'+f.key).value.trim();});state.query=qv;state.page=1;state.selected.clear();renderList()};
+}
+function filtered(){
+  const q=state.query;
+  return ROWS.filter(r=>CFG.filters.every(f=>{
+    if(f.type==='range'){const v=String(r[f.key]||'').slice(0,10);const s=q[f.key+'Start'],e=q[f.key+'End'];return (!s||v>=s)&&(!e||v<=e)}
+    const val=q[f.key];if(!val)return true;
+    if(f.type==='select')return Array.isArray(r[f.key])?r[f.key].includes(val):r[f.key]===val;
+    const keys=f.keys||[f.key];return keys.some(k=>String(r[k]??'').toLowerCase().includes(val.toLowerCase()));
+  })).sort((a,b)=>String(b[CFG.sortKey||'createdAt']||'').localeCompare(String(a[CFG.sortKey||'createdAt']||'')));
+}
+function setActions(items){$('actions').replaceChildren(...items)}
+function setupTable(){
+  const cols=CFG.columns,hasOps=(CFG.rowActions||[]).length>0;let total=44+(CFG.selectable?44:0)+(hasOps?160:0);
+  $('cols').innerHTML=(CFG.selectable?'<col style="width:44px">':'')+cols.map(c=>`<col style="width:${c.width||120}px">`).join('')+(hasOps?'<col style="width:170px">':'');
+  $('thead').innerHTML='<tr>'+(CFG.selectable?'<th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th>':'')+cols.map((c,i)=>{total+=(c.width||120);const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');return `<th${cls.length?` class="${cls.join(' ')}"`:''}>${esc(c.label)}</th>`}).join('')+(hasOps?'<th class="vc-table__ops">操作</th>':'')+'</tr>';
+  $('table').style.setProperty('--table-min',total+'px');
+}
+function headerButtons(){
+  return (CFG.headerActions||[]).map(a=>{
+    const cls='vc-btn '+(a.act==='batchDelete'?'batch-danger ':'')+(a.style==='primary'?'vc-btn--primary':'');
+    return button(a.label,()=>{
+      if(a.act==='batchDelete'){removeSelected();return}
+      if(a.act==='export'){exportCsv();return}
+      if(a.act==='import'){toast('导入功能仅作界面展示，暂不接入文件解析。');return}
+      PAGE_HANDLERS[a.act]?.();
+    },cls.trim(),a.act==='batchDelete'&&!state.selected.size);
+  });
+}
+function renderList(){
+  const data=filtered(),pages=Math.max(1,Math.ceil(data.length/state.size));state.page=Math.min(state.page,pages);
+  const visible=data.slice((state.page-1)*state.size,state.page*state.size);
+  setActions(headerButtons());setupTable();
+  $('tbody').innerHTML=visible.map(r=>{
+    const id=esc(r[CFG.key]);
+    const cells=CFG.columns.map((c,i)=>{
+      const v=r[c.key];let h;
+      if(c.type==='code'&&i===0)h=`<button class="vc-table__link" type="button" data-open="${id}">${esc(v)}</button>`;
+      else if(c.type==='tag')h=`<span class="vc-tag ${(c.tagMap&&c.tagMap[v])||'vc-tag--info'}">${esc(v)}</span>`;
+      else h=esc(Array.isArray(v)?(v.length?v.join('、'):'—'):(v===''||v==null?'—':v));
+      const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');
+      return `<td${cls.length?` class="${cls.join(' ')}"`:''}>${h}</td>`;
+    }).join('');
+    const hasOps=(CFG.rowActions||[]).length>0;
+    const ops=(CFG.rowActions||[]).filter(a=>!a.showWhen||a.showWhen.in.includes(r[a.showWhen.key])).map(a=>`<button class="vc-table__link" type="button" data-act="${a.act}" data-id="${id}">${esc(a.label)}</button>`).join('');
+    return `<tr class="${state.selected.has(r[CFG.key])?'is-selected':''}">${CFG.selectable?`<td class="vc-table__check"><input type="checkbox" data-check="${id}" ${state.selected.has(r[CFG.key])?'checked':''} aria-label="选择"></td>`:''}${cells}${hasOps?`<td class="vc-table__ops"><span class="row-ops">${ops}</span></td>`:''}</tr>`;
+  }).join('')||`<tr><td class="empty" colspan="${CFG.columns.length+(CFG.selectable?1:0)+((CFG.rowActions||[]).length>0?1:0)}">暂无数据</td></tr>`;
+  if($('all')){$('all').checked=visible.length>0&&visible.every(r=>state.selected.has(r[CFG.key]));$('all').onchange=e=>{visible.forEach(r=>e.target.checked?state.selected.add(r[CFG.key]):state.selected.delete(r[CFG.key]));renderList()}}
+  document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?state.selected.add(el.dataset.check):state.selected.delete(el.dataset.check);renderList()});
+  document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openDetail(ROWS.find(r=>String(r[CFG.key])===el.dataset.open)));
+  document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>{const r=ROWS.find(x=>String(x[CFG.key])===el.dataset.id);const act=el.dataset.act;if(act==='edit')openForm(r);else if(act==='delete')removeOne(r?r[CFG.key]:el.dataset.id);else PAGE_HANDLERS[act]?.(r)});
+  $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${state.page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===state.size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${state.page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${state.page===pages?'disabled':''}>下一页</button></div>`;
+  $('pageSize').onchange=e=>{state.size=+e.target.value;state.page=1;renderList()};
+  $('prevPage').onclick=()=>{state.page--;renderList()};$('nextPage').onclick=()=>{state.page++;renderList()};
+}
+function removeOne(code){ROWS=ROWS.filter(r=>String(r[CFG.key])!==String(code));state.selected.delete(code);renderList()}
+function removeSelected(){if(!state.selected.size)return;ROWS=ROWS.filter(r=>!state.selected.has(r[CFG.key]));state.selected.clear();renderList()}
+function exportCsv(){const data=filtered();const lines=[CFG.columns.map(c=>c.label),...data.map(r=>CFG.columns.map(c=>String(r[c.key]??'')))];const csv='\ufeff'+lines.map(l=>l.map(x=>`"${x.replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=CFG.title+'.csv';a.click();URL.revokeObjectURL(a.href)}
+function stage(title,items){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(items);$('form').scrollTop=0}
+function showList(){state.draft=null;state.formOpts=null;state.current=null;state.selected.clear();$('title').textContent=CFG.title;$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;renderList()}
+function showError(msg){const e=$('error');if(e){e.textContent=msg;e.scrollIntoView({block:'center'})}}
+function valText(v){if(Array.isArray(v))return v.length?v.join('、'):'—';return v===''||v==null?'—':v}
+function layoutFields(fields){const out=(fields||[]).map(f=>Object.assign({},f));let col=0,rowStart=0;for(let i=0;i<out.length;i++){let sp=Math.max(1,Math.min(3,out[i].span||1));if(col+sp>3){if(i>rowStart){out[i-1].span=(out[i-1].span||1)+(3-col)}col=0;rowStart=i}out[i].span=Math.max(1,Math.min(3,sp));col=(col+out[i].span)%3}if(col>0&&out.length){out[out.length-1].span=Math.min(3,(out[out.length-1].span||1)+(3-col))}return out}
+function staticGrid(fields,r){if(!fields||!fields.length)return '';fields=layoutFields(fields);return `<div class="grid">${fields.map(f=>`<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${esc(f.label)}</label><div class="value"><span class="mtext">${esc(valText(r[f.key]))}</span></div></div>`).join('')}</div>`}
+function staticTable(t,rows){const list=rows||[];const cols=t.columns;return `<div class="vc-section-head"><h2>${esc(t.title||'')}</h2></div><div class="vc-table__wrap sub-table"><table class="vc-table"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${list.map((row,ri)=>`<tr>${cols.map(c=>`<td>${c.key==='__idx'?(ri+1):esc(valText(row[c.key]))}</td>`).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${cols.length}">暂无数据</td></tr>`}</tbody></table></div>`}
+
+function openDetail(r){if(!r)return;state.current=JSON.parse(JSON.stringify(r));state.current._itemUnit='';drawDetail()}
+function detailActions(){
+  const d=state.current||{};
+  const btns=[button('返回列表',showList,'vc-btn'),button('检查责任人',openChecker,'vc-btn')];
+  if(d.status==='待接单')btns.push(button('接单',acceptOrder,'vc-btn vc-btn--primary'));
+  if(d.status==='执行中'){btns.push(button('保存',saveCheck,'vc-btn'));btns.push(button('提交',submitCheck,'vc-btn vc-btn--primary'))}
+  return btns;
+}
+function openDialog(title,body,foot){
+  $('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;$('dialogFoot').replaceChildren(...foot);
+  $('mask').hidden=false;$('dialog').hidden=false;
+}
+function closeDialog(){$('mask').hidden=true;$('dialog').hidden=true}
+$('dialogClose').onclick=closeDialog;$('mask').onclick=closeDialog;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeDialog()});
+function openChecker(){
+  const d=state.current||{};const names=(d.checker||'').split(/[、,，]/).map(s=>s.trim()).filter(Boolean);
+  const body=names.length?`<div class="chips">${names.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:'<span class="vc-muted">—</span>';
+  openDialog('检查责任人',body,[button('关闭',closeDialog,'vc-btn')]);
+}
+function thumbSvg(){return '<svg viewBox="0 0 88 64" aria-hidden="true"><rect width="88" height="64" fill="#E8EEF5"/><circle cx="70" cy="16" r="7" fill="#CFE4ED"/><path d="M0 54l22-18 14 11 18-15 24 20v12H0z" fill="#A9BFD4"/><rect width="88" height="64" fill="none" stroke="#D9E2EC"/></svg>'}
+function photoLargeSvg(){return '<svg viewBox="0 0 960 540" role="img" aria-label="现场照片演示图"><defs><linearGradient id="phg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCE6F1"/><stop offset="1" stop-color="#EEF3F9"/></linearGradient></defs><rect width="960" height="540" fill="url(#phg)"/><circle cx="760" cy="120" r="54" fill="#CFE4ED"/><path d="M0 420l210-170 140 110 180-150 430 250v80H0z" fill="#A9BFD4"/><text x="480" y="285" text-anchor="middle" font-size="24" fill="#54697F" font-family="sans-serif">现场照片（原型演示）</text></svg>'}
+function photoThumb(it,i){
+  if(!it.photoName)return '';
+  return `<button type="button" class="photo-thumb" data-preview-photo="${i}" title="查看照片" aria-label="查看现场照片">${it.photoData?`<img src="${it.photoData}" alt="现场照片">`:`${thumbSvg()}`}</button>`;
+}
+function openPhoto(i){
+  const items=(state.current&&state.current.items)||[];const it=items[i];if(!it)return;
+  const body=it.photoData?`<div class="photo-large"><img src="${it.photoData}" alt="现场照片"></div>`:`<div class="photo-large">${photoLargeSvg()}</div>`;
+  openDialog('查看现场照片',body,[button('关闭',closeDialog,'vc-btn')]);
+}
+function drawDetail(){
+  const d=state.current;if(!d)return;
+  const editable=d.status==='执行中';
+  stage(CFG.title+'详情',detailActions());
+  const infoFields=(CFG.detailSections&&CFG.detailSections[0]&&CFG.detailSections[0].fields)||[];
+  const infoFs=layoutFields(infoFields);
+  const infoHtml=`<div class="grid">${infoFs.map(f=>{
+    const cls=f.span===3?'span3':f.span===2?'span2':'';
+    const val=(f.key==='remark'&&editable)?`<input class="vc-input" id="f-remark" maxlength="200" value="${esc(d.remark||'')}" placeholder="请输入">`:`<span class="mtext">${esc(valText(d[f.key]))}</span>`;
+    return `<div class="field ${cls}"><label>${esc(f.label)}</label><div class="value">${val}</div></div>`;
+  }).join('')}</div>`;
+  let html=`<div class="vc-section-head"><h2>基础信息</h2></div>${infoHtml}`;
+  const items=d.items||[];
+  const unitFilter=d._itemUnit||'';
+  const units=(Array.isArray(d.unit)?d.unit:String(d.unit||'').split(/[、,，]/)).map(u=>String(u).trim()).filter(Boolean);
+  html+=`<div class="vc-section-head"><h2>检查项清单</h2><select class="vc-select item-unit-filter" id="itemUnit" aria-label="工艺单元筛选"><option value="">请选择</option>${units.map(u=>`<option value="${esc(u)}" ${u===unitFilter?'selected':''}>${esc(u)}</option>`).join('')}</select></div>`;
+  const shown=items.map((it,i)=>({it,i})).filter(x=>!unitFilter||x.it.unit===unitFilter);
+  const cols='<colgroup><col style="width:60px"><col style="width:14%"><col style="width:23%"><col style="width:10%"><col style="width:15%"><col style="width:10%"><col style="width:11%"><col style="width:12%"></colgroup>';
+  const head='<thead><tr><th>序号</th><th>检查点</th><th>检查标准</th><th>工艺单元</th><th>现场照片</th><th>检查结果</th><th>备注</th><th>异常处理</th></tr></thead>';
+  if(editable){
+    const rows=shown.map(({it,i},si)=>`<tr>
+      <td>${si+1}</td>
+      <td>${esc(it.point)}</td><td>${esc(it.standard)}</td><td>${esc(it.unit)}</td>
+      <td><span class="thumbs">${photoThumb(it,i)}<button type="button" class="vc-btn vc-btn--sm" data-upload-photo="${i}">上传照片</button><input type="file" accept="image/*" data-ex-photo="${i}" hidden></span>${it.photoName?`<div class="vc-muted">${esc(it.photoName)}</div>`:''}</td>
+      <td><select class="vc-select cell" data-ex-res="${i}"><option value="">请选择</option>${['符合','不符合'].map(v=>`<option ${it.result===v?'selected':''}>${v}</option>`).join('')}</select></td>
+      <td><input class="vc-input cell" data-ex-note="${i}" value="${esc(it.note||'')}" placeholder="请输入"></td>
+      <td>${it.hazard?`<span class="vc-tag vc-tag--warn">${esc(it.hazard)}</span>`:`<button type="button" class="vc-table__link" data-ex-hazard="${i}">隐患上报</button>`}</td>
+    </tr>`).join('')||'<tr><td class="empty" colspan="8">暂无数据</td></tr>';
+    html+=`<div class="vc-table__wrap sub-table"><table class="vc-table item-table">${cols}${head}<tbody>${rows}</tbody></table></div>`;
+    $('form').innerHTML=html+'<p class="vc-error" id="error" role="alert"></p>';
+    $('form').querySelectorAll('[data-ex-hazard]').forEach(b=>b.onclick=()=>{if(d.status!=='执行中'){toast('仅执行中的安全检查可上报隐患。');return}syncDetail();const idx=+b.dataset.exHazard;const it=d.items[idx];if(it.result!=='不符合'){toast('仅“不符合”项可上报隐患。');return}if(it.hazard){toast('该检查项已上报隐患。');return}try{localStorage.setItem('waterplant.hazardPrefill',JSON.stringify({from:'safetyCheck',taskCode:d.code,taskName:d.name,itemIndex:idx,riskPoint:it.manual?'':it.point,manual:!!it.manual,unit:it.unit,standard:it.standard,source:'安全检查',sourceDoc:d.code+'-'+(idx+1)}))}catch(e){}location.href='隐患上报_V0.1.html'});
+  }else{
+    const rows=shown.map(({it,i},si)=>`<tr>
+      <td>${si+1}</td>
+      <td>${esc(it.point)}</td><td>${esc(it.standard)}</td><td>${esc(it.unit)}</td>
+      <td>${it.photoName?`<span class="thumbs">${photoThumb(it,i)}</span>`:'—'}</td>
+      <td>${it.result?`<span class="vc-tag ${it.result==='符合'?'vc-tag--ok':'vc-tag--err'}">${esc(it.result)}</span>`:'—'}</td>
+      <td>${esc(it.note)||'—'}</td>
+      <td>${it.hazard?`<span class="vc-tag vc-tag--warn">${esc(it.hazard)}</span>`:'—'}</td>
+    </tr>`).join('')||'<tr><td class="empty" colspan="8">暂无数据</td></tr>';
+    html+=`<div class="vc-table__wrap sub-table"><table class="vc-table item-table">${cols}${head}<tbody>${rows}</tbody></table></div>`;
+    $('form').innerHTML=html;
+  }
+  $('form').querySelectorAll('[data-preview-photo]').forEach(b=>b.onclick=()=>openPhoto(+b.dataset.previewPhoto));
+  if(editable){
+    $('form').querySelectorAll('[data-upload-photo]').forEach(b=>b.onclick=()=>{syncDetail();const inp=$('form').querySelector(`[data-ex-photo="${b.dataset.uploadPhoto}"]`);if(inp)inp.click()});
+    $('form').querySelectorAll('[data-ex-photo]').forEach(inp=>inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;syncDetail();const it=state.current.items[+inp.dataset.exPhoto];it.photoName=f.name;const rd=new FileReader();rd.onload=()=>{it.photoData=rd.result;drawDetail()};rd.readAsDataURL(f)});
+  }
+  const unitSel=$('itemUnit');
+  if(unitSel)unitSel.onchange=()=>{if(editable)syncDetail();d._itemUnit=unitSel.value;drawDetail()};
+  $('form').scrollTop=0;
+}
+function syncDetail(){
+  const d=state.current;if(!d)return;
+  const rm=$('f-remark');if(rm)d.remark=rm.value;
+  d.items=(d.items||[]).map((it,i)=>{
+    const res=$('form').querySelector(`[data-ex-res="${i}"]`);
+    const note=$('form').querySelector(`[data-ex-note="${i}"]`);
+    const ph=$('form').querySelector(`[data-ex-photo="${i}"]`);
+    let photoName=it.photoName||'';
+    if(ph&&ph.files&&ph.files[0])photoName=ph.files[0].name;
+    return Object.assign({},it,{result:res?res.value:it.result,note:note?note.value:it.note,photoName});
+  });
+  d.abnormal=String((d.items||[]).filter(x=>x.result==='不符合').length);
+}
+function saveCurrent(){
+  const d=state.current;if(!d)return;
+  const idx=ROWS.findIndex(x=>String(x[CFG.key])===String(d[CFG.key]));
+  if(idx>=0)ROWS[idx]=JSON.parse(JSON.stringify(d));
+  try{localStorage.setItem('waterplant.safetyCheckRows',JSON.stringify(ROWS))}catch(e){}
+}
+function acceptOrder(){
+  const d=state.current;if(!d||d.status!=='待接单')return;
+  d.status='执行中';d.receiver=CURRENT_USER;d.receivedAt=nowShort();
+  saveCurrent();drawDetail();
+}
+function saveCheck(){
+  const d=state.current;if(!d||d.status!=='执行中')return;
+  syncDetail();
+  (d.items||[]).forEach(it=>{it.note=String(it.note||'').trim()});
+  saveCurrent();showList();
+}
+function submitCheck(){
+  const d=state.current;if(!d||d.status!=='执行中')return;
+  syncDetail();
+  const items=d.items||[],err=$('error');
+  if(items.some(it=>!it.result)){if(err)err.textContent='请完成全部检查项的检查结果记录。';return}
+  const needPhoto=items.find(it=>it.photo==='是'&&it.result&&!it.photoName);
+  if(needPhoto){if(err)err.textContent=`检查点“${needPhoto.point}”需拍照，请上传现场照片。`;return}
+  const noHz=items.find(it=>it.result==='不符合'&&!it.hazard);
+  if(noHz){if(err)err.textContent=`检查点“${noHz.point}”为不符合，请先完成隐患上报后再提交。`;return}
+  (d.items||[]).forEach(it=>{it.note=String(it.note||'').trim()});
+  d.abnormal=String(items.filter(it=>it.result==='不符合').length);
+  d.completedAt=nowShort();d.status='已完成';
+  saveCurrent();showList();
+}
+let hazardSeq=10;
+function genHazardCode(){return 'YH-2026-'+String(++hazardSeq).padStart(3,'0')}
+const CFG={"key": "code", "prefix": "JCW", "title": "安全检查", "sortKey": "createdAt", "filters": [{"key": "kw", "label": "工单编号或名称", "type": "text", "keys": ["code", "name"]}, {"key": "status", "label": "状态", "type": "select", "options": ["待接单", "执行中", "已完成"]}, {"key": "checkType", "label": "检查类型", "type": "select", "options": ["日常检查", "综合检查", "专业检查", "季节性检查", "节假日检查", "专项检查", "事故类比检查"]}, {"key": "unit", "label": "工艺单元", "type": "select", "options": ["粗格栅及提升泵房", "曝气池", "二沉池", "加药间", "污泥脱水机房", "配电室", "沼气区"]}, {"key": "planKw", "label": "计划编号或名称", "type": "text", "keys": ["planCode", "planName"]}, {"key": "checker", "label": "检查责任人", "type": "text"}, {"key": "planStart", "label": "计划开始时间", "type": "range"}], "columns": [{"key": "code", "label": "工单编号", "type": "code", "width": 130}, {"key": "name", "label": "工单名称", "width": 220}, {"key": "status", "label": "状态", "type": "tag", "tagMap": {"待接单": "vc-tag--warn", "执行中": "vc-tag--info", "已完成": "vc-tag--ok"}, "width": 90}, {"key": "checkType", "label": "检查类型", "width": 110}, {"key": "unit", "label": "工艺单元", "width": 170}, {"key": "planCode", "label": "计划编号", "type": "mono", "width": 110}, {"key": "planName", "label": "计划名称", "width": 190}, {"key": "checker", "label": "检查责任人", "width": 100}, {"key": "receiver", "label": "接单人", "width": 90}, {"key": "receivedAt", "label": "接单时间", "type": "mono", "width": 150}, {"key": "completedAt", "label": "完成时间", "type": "mono", "width": 150}, {"key": "planStart", "label": "计划开始时间", "type": "mono", "width": 150}, {"key": "planEnd", "label": "计划结束时间", "type": "mono", "width": 150}, {"key": "createdAt", "label": "创建时间", "type": "mono", "width": 150}], "selectable": false, "headerActions": [], "rowActions": [], "sections": [{"title": "基础信息", "fields": [{"key": "code", "label": "工单编号", "type": "text", "readonly": true}, {"key": "name", "label": "工单名称", "type": "text", "readonly": true}, {"key": "status", "label": "状态", "type": "text", "readonly": true}, {"key": "planCode", "label": "计划编号", "type": "text", "readonly": true}, {"key": "planName", "label": "计划名称", "type": "text", "readonly": true}, {"key": "checkType", "label": "检查类型", "type": "text", "readonly": true}, {"key": "unit", "label": "工艺单元", "type": "text", "readonly": true}, {"key": "planStart", "label": "计划开始时间", "type": "text", "readonly": true}, {"key": "planEnd", "label": "计划结束时间", "type": "text", "readonly": true}, {"key": "receiver", "label": "接单人", "type": "text", "readonly": true}, {"key": "receivedAt", "label": "接单时间", "type": "text", "readonly": true}, {"key": "completedAt", "label": "完成时间", "type": "text", "readonly": true}, {"key": "plant", "label": "所属工厂", "type": "text", "readonly": true}, {"key": "createdBy", "label": "创建人", "type": "text", "readonly": true}, {"key": "createdAt", "label": "创建时间", "type": "text", "readonly": true}, {"key": "remark", "label": "备注", "type": "text", "readonly": true}]}], "detailSections": [{"title": "基础信息", "fields": [{"key": "code", "label": "工单编号", "type": "text", "readonly": true}, {"key": "name", "label": "工单名称", "type": "text", "readonly": true}, {"key": "status", "label": "状态", "type": "text", "readonly": true}, {"key": "planCode", "label": "计划编号", "type": "text", "readonly": true}, {"key": "planName", "label": "计划名称", "type": "text", "readonly": true}, {"key": "checkType", "label": "检查类型", "type": "text", "readonly": true}, {"key": "unit", "label": "工艺单元", "type": "text", "readonly": true}, {"key": "planStart", "label": "计划开始时间", "type": "text", "readonly": true}, {"key": "planEnd", "label": "计划结束时间", "type": "text", "readonly": true}, {"key": "receiver", "label": "接单人", "type": "text", "readonly": true}, {"key": "receivedAt", "label": "接单时间", "type": "text", "readonly": true}, {"key": "completedAt", "label": "完成时间", "type": "text", "readonly": true}, {"key": "plant", "label": "所属工厂", "type": "text", "readonly": true}, {"key": "createdBy", "label": "创建人", "type": "text", "readonly": true}, {"key": "createdAt", "label": "创建时间", "type": "text", "readonly": true}, {"key": "remark", "label": "备注", "type": "text", "readonly": true}]}], "defaults": {}};
+let ROWS=[{"code": "JCW26001", "name": "月度综合安全检查：1月1次", "status": "已完成", "checkType": "综合检查", "unit": ["粗格栅及提升泵房", "曝气池", "二沉池", "加药间"], "planCode": "JC26001", "planName": "月度综合安全检查", "team": "安全组", "checker": "张海峰、吴叶波", "receiver": "张海峰", "receivedAt": "2026-12-20 08:00", "completedAt": "2026-12-20 10:30", "planStart": "2026-12-20 08:00:00", "planEnd": "2027-01-20 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-20 08:00:00", "remark": "", "itemCount": "2", "abnormal": "1", "items": [{"point": "集水井有限空间作业", "standard": "盖板上锁、气体检测合格、通风设施完好、应急器材齐备。", "unit": "粗格栅及提升泵房", "photo": "是", "result": "不符合", "note": "盖板锁损坏无法上锁", "photoName": "现场照片-盖板锁.jpg", "hazard": "YH-2026-001"}, {"point": "粗格栅间硫化氢中毒", "standard": "气体检测仪在校准有效期内、通风设施运行正常。", "unit": "粗格栅及提升泵房", "photo": "否", "result": "符合", "note": "", "photoName": "", "hazard": ""}]}, {"code": "JCW26002", "name": "进水泵房日常安全检查：1日1次", "status": "已完成", "checkType": "日常检查", "unit": ["粗格栅及提升泵房", "曝气池"], "planCode": "JC26002", "planName": "进水泵房日常安全检查", "team": "运行一班", "checker": "王强、刘洋", "receiver": "王强", "receivedAt": "2026-12-23 08:00", "completedAt": "2026-12-23 09:40", "planStart": "2026-12-23 08:00:00", "planEnd": "2026-12-24 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-23 08:00:00", "remark": "", "itemCount": "2", "abnormal": "1", "items": [{"point": "集水井有限空间作业", "standard": "盖板上锁、气体检测合格、通风设施完好、应急器材齐备。", "unit": "粗格栅及提升泵房", "photo": "是", "result": "不符合", "note": "气体检测仪校准过期", "photoName": "现场照片-检测仪.jpg", "hazard": "YH-2026-002"}, {"point": "粗格栅间硫化氢中毒", "standard": "气体检测仪在校准有效期内、通风设施运行正常。", "unit": "粗格栅及提升泵房", "photo": "否", "result": "符合", "note": "", "photoName": "", "hazard": ""}]}, {"code": "JCW26003", "name": "曝气池临边防护检查：1周1次", "status": "待接单", "checkType": "日常检查", "unit": ["曝气池"], "planCode": "JC26003", "planName": "曝气池临边防护检查", "team": "运行一班", "checker": "王强、刘洋", "receiver": "", "receivedAt": "", "completedAt": "", "planStart": "2026-12-24 08:00:00", "planEnd": "2026-12-31 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-24 08:00:00", "remark": "", "itemCount": "3", "abnormal": "0", "items": [{"point": "曝气池巡检溺水风险", "standard": "临边护栏完好、安全警示标识清晰、无违章作业。", "unit": "曝气池", "photo": "是", "result": "", "note": "", "photoName": "", "hazard": ""}, {"point": "厂区高处作业坠落", "standard": "登高平台验收合格、安全带正确佩戴、下方设置警戒。", "unit": "曝气池", "photo": "否", "result": "", "note": "", "photoName": "", "hazard": ""}, {"point": "鼓风机房噪声危害", "standard": "噪声防护用品佩戴、设备隔音设施完好。", "unit": "曝气池", "photo": "否", "result": "", "note": "", "photoName": "", "hazard": ""}]}, {"code": "JCW26004", "name": "二沉池检修安全专项检查：2周1次", "status": "已完成", "checkType": "专项检查", "unit": ["二沉池"], "planCode": "JC26004", "planName": "二沉池检修安全专项检查", "team": "机电班", "checker": "陈志刚、周凤坤", "receiver": "陈志刚", "receivedAt": "2026-12-23 08:00", "completedAt": "2026-12-23 15:10", "planStart": "2026-12-23 08:00:00", "planEnd": "2027-01-06 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-23 08:00:00", "remark": "", "itemCount": "1", "abnormal": "1", "items": [{"point": "二沉池刮泥机检修伤害", "standard": "检修挂牌上锁、护栏与防滑措施完好。", "unit": "二沉池", "photo": "是", "result": "不符合", "note": "检修未挂牌上锁", "photoName": "现场照片-配电箱.jpg", "hazard": "YH-2026-003"}]}, {"code": "JCW26005", "name": "加药间危化品专项检查：1周1次", "status": "执行中", "checkType": "专项检查", "unit": ["加药间"], "planCode": "JC26005", "planName": "加药间危化品专项检查", "team": "运行二班", "checker": "李敏、赵磊", "receiver": "李敏", "receivedAt": "2026-12-23 08:00", "completedAt": "", "planStart": "2026-12-23 08:00:00", "planEnd": "2026-12-30 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-23 08:00:00", "remark": "", "itemCount": "3", "abnormal": "1", "items": [{"point": "加药间次氯酸钠泄漏", "standard": "酸碱分区存放、洗眼器可用、通风设施运行正常。", "unit": "加药间", "photo": "是", "result": "符合", "note": "", "photoName": "", "hazard": ""}, {"point": "危化品仓库火灾", "standard": "灭火器材有效、危化品分区存放、严禁烟火标识清晰。", "unit": "加药间", "photo": "是", "result": "", "note": "", "photoName": "", "hazard": ""}, {"point": "加药间洗眼器周边通道", "standard": "洗眼器周边通道畅通、无杂物堆放。", "unit": "加药间", "photo": "否", "result": "不符合", "note": "洗眼器前堆放空药剂桶", "photoName": "", "hazard": "", "manual": true}]}, {"code": "JCW26006", "name": "污泥脱水机房安全检查：1日1次", "status": "待接单", "checkType": "日常检查", "unit": ["污泥脱水机房"], "planCode": "JC26006", "planName": "污泥脱水机房安全检查", "team": "运行二班", "checker": "李敏、赵磊", "receiver": "", "receivedAt": "", "completedAt": "", "planStart": "2026-12-24 08:00:00", "planEnd": "2026-12-25 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-24 08:00:00", "remark": "", "itemCount": "2", "abnormal": "0", "items": [{"point": "污泥脱水机房机械伤害", "standard": "转动部位防护罩牢固、消防通道畅通。", "unit": "污泥脱水机房", "photo": "是", "result": "", "note": "", "photoName": "", "hazard": ""}, {"point": "污泥堆棚有害气体", "standard": "通风设施运行正常、有害气体检测合格。", "unit": "污泥脱水机房", "photo": "否", "result": "", "note": "", "photoName": "", "hazard": ""}]}, {"code": "JCW26007", "name": "配电室用电安全检查：1月1次", "status": "已完成", "checkType": "专业检查", "unit": ["配电室"], "planCode": "JC26007", "planName": "配电室用电安全检查", "team": "机电班", "checker": "陈志刚、周凤坤", "receiver": "陈志刚", "receivedAt": "2026-12-22 08:00", "completedAt": "2026-12-22 11:20", "planStart": "2026-12-22 08:00:00", "planEnd": "2027-01-22 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-22 08:00:00", "remark": "", "itemCount": "1", "abnormal": "0", "items": [{"point": "配电室触电风险", "standard": "电缆沟盖板完好、应急照明可用、绝缘垫完好。", "unit": "配电室", "photo": "否", "result": "符合", "note": "", "photoName": "", "hazard": ""}]}, {"code": "JCW26008", "name": "沼气区防火防爆检查：1月1次", "status": "已完成", "checkType": "专项检查", "unit": ["沼气区"], "planCode": "JC26008", "planName": "沼气区防火防爆检查", "team": "安全组", "checker": "张海峰、吴叶波", "receiver": "张海峰", "receivedAt": "2026-12-21 08:00", "completedAt": "2026-12-21 14:30", "planStart": "2026-12-21 08:00:00", "planEnd": "2027-01-21 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-21 08:00:00", "remark": "", "itemCount": "1", "abnormal": "0", "items": [{"point": "沼气区甲烷积聚", "standard": "严禁烟火标识清晰、可燃气体报警正常、灭火器材有效。", "unit": "沼气区", "photo": "是", "result": "符合", "note": "", "photoName": "", "hazard": ""}]}, {"code": "JCW26009", "name": "冬季防冻防滑检查：1季1次", "status": "执行中", "checkType": "季节性检查", "unit": ["曝气池"], "planCode": "JC26009", "planName": "冬季防冻防滑检查", "team": "安全组", "checker": "张海峰、吴叶波", "receiver": "张海峰", "receivedAt": "2026-12-22 08:00", "completedAt": "", "planStart": "2026-12-22 08:00:00", "planEnd": "2027-03-22 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-22 08:00:00", "remark": "", "itemCount": "3", "abnormal": "0", "items": [{"point": "曝气池巡检溺水风险", "standard": "临边护栏完好、安全警示标识清晰、无违章作业。", "unit": "曝气池", "photo": "是", "result": "符合", "note": "", "photoName": "", "hazard": ""}, {"point": "厂区高处作业坠落", "standard": "登高平台验收合格、安全带正确佩戴、下方设置警戒。", "unit": "曝气池", "photo": "否", "result": "符合", "note": "", "photoName": "", "hazard": ""}, {"point": "鼓风机房噪声危害", "standard": "噪声防护用品佩戴、设备隔音设施完好。", "unit": "曝气池", "photo": "否", "result": "符合", "note": "", "photoName": "", "hazard": ""}]}, {"code": "JCW26010", "name": "节假日前综合安全检查：1月1次", "status": "待接单", "checkType": "节假日检查", "unit": ["加药间", "沼气区"], "planCode": "JC26010", "planName": "节假日前综合安全检查", "team": "安全组", "checker": "张海峰、吴叶波", "receiver": "", "receivedAt": "", "completedAt": "", "planStart": "2026-12-25 08:00:00", "planEnd": "2027-01-25 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-25 08:00:00", "remark": "", "itemCount": "2", "abnormal": "0", "items": [{"point": "加药间次氯酸钠泄漏", "standard": "酸碱分区存放、洗眼器可用、通风设施运行正常。", "unit": "加药间", "photo": "是", "result": "", "note": "", "photoName": "", "hazard": ""}, {"point": "危化品仓库火灾", "standard": "灭火器材有效、危化品分区存放、严禁烟火标识清晰。", "unit": "加药间", "photo": "是", "result": "", "note": "", "photoName": "", "hazard": ""}]}, {"code": "JCW26011", "name": "年度安全教育培训检查：1年1次", "status": "已完成", "checkType": "综合检查", "unit": ["污泥脱水机房", "配电室"], "planCode": "JC26011", "planName": "年度安全教育培训检查", "team": "安全组", "checker": "张海峰、吴叶波", "receiver": "张海峰", "receivedAt": "2026-12-18 08:00", "completedAt": "2026-12-18 16:00", "planStart": "2026-12-18 08:00:00", "planEnd": "2027-12-18 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-18 08:00:00", "remark": "", "itemCount": "2", "abnormal": "0", "items": [{"point": "污泥脱水机房机械伤害", "standard": "转动部位防护罩牢固、消防通道畅通。", "unit": "污泥脱水机房", "photo": "是", "result": "符合", "note": "", "photoName": "", "hazard": ""}, {"point": "污泥堆棚有害气体", "standard": "通风设施运行正常、有害气体检测合格。", "unit": "污泥脱水机房", "photo": "否", "result": "符合", "note": "", "photoName": "", "hazard": ""}]}, {"code": "JCW26012", "name": "事故类比专项检查：1月1次", "status": "待接单", "checkType": "事故类比检查", "unit": ["配电室"], "planCode": "JC26012", "planName": "事故类比专项检查", "team": "安全组", "checker": "张海峰、吴叶波", "receiver": "", "receivedAt": "", "completedAt": "", "planStart": "2026-12-25 08:00:00", "planEnd": "2027-01-25 08:00:00", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-12-25 08:00:00", "remark": "", "itemCount": "1", "abnormal": "0", "items": [{"point": "配电室触电风险", "standard": "电缆沟盖板完好、应急照明可用、绝缘垫完好。", "unit": "配电室", "photo": "否", "result": "", "note": "", "photoName": "", "hazard": ""}]}];
+function handleHazardReturn(){try{const res=JSON.parse(localStorage.getItem('waterplant.hazardResult')||'null');if(!res)return;localStorage.removeItem('waterplant.hazardResult');const row=ROWS.find(r=>r.code===res.taskCode);if(!row)return;row.status='执行中';if(!row.receiver){row.receiver=CURRENT_USER;row.receivedAt=row.receivedAt||nowShort()}const it=(row.items||[])[res.itemIndex];if(it)it.hazard=res.hazardCode||'已上报';row.abnormal=String((row.items||[]).filter(x=>x.result==='不符合').length);try{localStorage.setItem('waterplant.safetyCheckRows',JSON.stringify(ROWS))}catch(e){}openDetail(row)}catch(e){}}
+
+init();handleHazardReturn();
+  </script>
+</body>
+</html>

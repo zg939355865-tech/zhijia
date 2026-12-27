@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>安全检查计划</title>
+  <!--
+    2026-12-24：依据安全与合规需求截图及讨论结论生成。
+    
+    演示假设（待确认）：角色权限、审批层级、编号规则、评价方法与阈值、通知/预警对接方式均以企业制度及后续确认为准；样例数据为虚构。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:8px;justify-content:flex-start;white-space:nowrap}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:24px 0 12px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px;width:100%}
+    .field .vc-textarea{width:100%;min-height:56px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-size:13px;resize:vertical}
+    .field .vc-textarea[readonly]{background:transparent;border-color:transparent;pointer-events:none;resize:none}
+    .field.span2{grid-column:span 2}
+    .field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly],.field>.value>.vc-select:disabled{background:transparent;border-color:transparent;color:var(--ink);opacity:1;pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-error{margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-tabs{margin:0 0 16px}
+    .stat-strip{display:flex;flex-wrap:wrap;gap:24px;padding:0 0 12px;color:var(--gray);flex:none}
+    .stat-strip b{color:var(--ink);font-weight:600;margin-left:4px}
+    .sub-table{max-height:320px;margin-bottom:8px}
+    .sub-table .vc-table{min-width:0}
+    .sub-table .vc-input.cell,.sub-table .vc-select.cell{height:28px;line-height:26px;font-size:13px;width:100%;min-width:80px}
+    .detail-block{margin-bottom:8px}
+    .checks{display:flex;flex-wrap:wrap;gap:6px 16px}
+    .chk{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+    .toolbar{display:flex;gap:8px}
+    .switch-cell{display:inline-flex;align-items:center;gap:8px}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-search .vc-search__ops,.vc-search[data-ops-inline="true"][data-ops-start] .vc-search__ops{grid-column:1/-1}.vc-search__item.range{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2{grid-column:1/-1}.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.vc-search__item.range{grid-column:1/-1}.range-inputs{flex-wrap:wrap}.grid{grid-template-columns:1fr}.field.span2{grid-column:1/-1}}
+    .form .detail-block>.vc-section-head:first-child{margin-top:24px}
+      .vc-table th.vc-table__ops{z-index:3}
+      .form .sub-table{max-height:none;overflow:visible}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1 id="title">安全检查计划</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query" data-ops-inline="true"></section>
+    <section class="panel list" id="list">
+      <div class="stat-strip" id="stats" hidden></div>
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" id="table"><colgroup id="cols"></colgroup><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="vc-toast" id="toast" hidden></div>
+  <script>
+
+'use strict';
+/* 2026-12-25：一次性清除旧缓存样例数据（localStorage），确保加载最新内置样例 */
+const SAFETY_CACHE_VER='2026-12-27.6';
+try{
+  if(localStorage.getItem('waterplant.safetyCacheVersion')!==SAFETY_CACHE_VER){
+    ['waterplant.hazardRows','waterplant.safetyCheckRows','waterplant.rectifyRecords.v2','waterplant.rectifyRecords.v3','waterplant.emergencyPlans','waterplant.hazardResult','waterplant.hazardPrefill','waterplant.workTickets','waterplant.permitPrefill'].forEach(k=>localStorage.removeItem(k));
+    localStorage.setItem('waterplant.safetyCacheVersion',SAFETY_CACHE_VER);
+  }
+}catch(e){}
+
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function nowShort(){return now().slice(0,16)}
+function today(){return now().slice(0,10)}
+function addMonths(dateStr,m){const d=new Date(dateStr);if(isNaN(d))return '';d.setMonth(d.getMonth()+m);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(window._tt);window._tt=setTimeout(()=>t.hidden=true,3500)}
+function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+let state={page:1,size:5,selected:new Set(),query:{},draft:null,formOpts:null,tab:0,current:null};
+const PAGE_HANDLERS={};const PAGE_RENDER={};
+PAGE_HANDLERS.create=()=>openForm(null);
+function genCode(prefix){const yy=String(new Date().getFullYear()).slice(-2);const pre=prefix+yy;const max=ROWS.reduce((m,r)=>{const c=String(r[CFG.key]||'');return c.startsWith(pre)?Math.max(m,+(c.slice(pre.length))||0):m},0);return pre+String(max+1).padStart(3,'0')}
+function init(){buildQuery();$('title').textContent=CFG.title;renderList()}
+function buildQuery(){
+  const q=$('query');
+  q.innerHTML=CFG.filters.map(f=>{
+    if(f.type==='select')return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><select class="vc-select" id="q-${f.key}"><option value="">请选择</option>${f.options.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`;
+    if(f.type==='range')return `<div class="vc-search__item range"><label>${esc(f.label)}</label><span class="range-inputs"><input class="vc-input" type="date" id="q-${f.key}Start" aria-label="${esc(f.label)}开始"><span>至</span><input class="vc-input" type="date" id="q-${f.key}End" aria-label="${esc(f.label)}结束"></span></div>`;
+    return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><input class="vc-input" id="q-${f.key}" placeholder="请输入"></div>`;
+  }).join('')+`<div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>`;
+  $('reset').onclick=()=>{CFG.filters.forEach(f=>{if(f.type==='range'){$('q-'+f.key+'Start').value='';$('q-'+f.key+'End').value='';}else $('q-'+f.key).value='';});state.query={};state.page=1;state.selected.clear();renderList()};
+  $('search').onclick=()=>{const qv={};CFG.filters.forEach(f=>{if(f.type==='range'){qv[f.key+'Start']=$('q-'+f.key+'Start').value;qv[f.key+'End']=$('q-'+f.key+'End').value;}else qv[f.key]=$('q-'+f.key).value.trim();});state.query=qv;state.page=1;state.selected.clear();renderList()};
+}
+function filtered(){
+  const q=state.query;
+  return ROWS.filter(r=>CFG.filters.every(f=>{
+    if(f.type==='range'){const v=String(r[f.key]||'').slice(0,10);const s=q[f.key+'Start'],e=q[f.key+'End'];return (!s||v>=s)&&(!e||v<=e)}
+    const val=q[f.key];if(!val)return true;
+    if(f.type==='select')return Array.isArray(r[f.key])?r[f.key].includes(val):r[f.key]===val;
+    const keys=f.keys||[f.key];return keys.some(k=>String(r[k]??'').toLowerCase().includes(val.toLowerCase()));
+  })).sort((a,b)=>String(b[CFG.sortKey||'createdAt']||'').localeCompare(String(a[CFG.sortKey||'createdAt']||'')));
+}
+function setActions(items){$('actions').replaceChildren(...items)}
+function setupTable(){
+  const cols=CFG.columns;let total=44+(CFG.selectable?44:0)+160;
+  $('cols').innerHTML=(CFG.selectable?'<col style="width:44px">':'')+cols.map(c=>`<col style="width:${c.width||120}px">`).join('')+'<col style="width:170px">';
+  $('thead').innerHTML='<tr>'+(CFG.selectable?'<th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th>':'')+cols.map((c,i)=>{total+=(c.width||120);const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');return `<th${cls.length?` class="${cls.join(' ')}"`:''}>${esc(c.label)}</th>`}).join('')+'<th class="vc-table__ops">操作</th></tr>';
+  $('table').style.setProperty('--table-min',total+'px');
+}
+function headerButtons(){
+  return (CFG.headerActions||[]).map(a=>{
+    const cls='vc-btn '+(a.act==='batchDelete'?'batch-danger ':'')+(a.style==='primary'?'vc-btn--primary':'');
+    return button(a.label,()=>{
+      if(a.act==='batchDelete'){removeSelected();return}
+      if(a.act==='export'){exportCsv();return}
+      if(a.act==='import'){importCsv();return}
+      PAGE_HANDLERS[a.act]?.();
+    },cls.trim(),a.act==='batchDelete'&&!state.selected.size);
+  });
+}
+function renderList(){
+  const data=filtered(),pages=Math.max(1,Math.ceil(data.length/state.size));state.page=Math.min(state.page,pages);
+  const visible=data.slice((state.page-1)*state.size,state.page*state.size);
+  setActions(headerButtons());setupTable();
+  $('tbody').innerHTML=visible.map(r=>{
+    const id=esc(r[CFG.key]);
+    const cells=CFG.columns.map((c,i)=>{
+      const v=r[c.key];let h;
+      if(c.type==='code'&&i===0)h=`<button class="vc-table__link" type="button" data-open="${id}">${esc(v)}</button>`;
+      else if(c.type==='tag')h=`<span class="vc-tag ${(c.tagMap&&c.tagMap[v])||'vc-tag--info'}">${esc(v)}</span>`;
+      else h=esc(Array.isArray(v)?(v.length?v.join('、'):'—'):(v===''||v==null?'—':v));
+      const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');
+      return `<td${cls.length?` class="${cls.join(' ')}"`:''}>${h}</td>`;
+    }).join('');
+    const ops=(CFG.rowActions||[]).filter(a=>!a.showWhen||a.showWhen.in.includes(r[a.showWhen.key])).map(a=>`<button class="vc-table__link" type="button" data-act="${a.act}" data-id="${id}">${esc(a.label)}</button>`).join('');
+    return `<tr class="${state.selected.has(r[CFG.key])?'is-selected':''}">${CFG.selectable?`<td class="vc-table__check"><input type="checkbox" data-check="${id}" ${state.selected.has(r[CFG.key])?'checked':''} aria-label="选择"></td>`:''}${cells}<td class="vc-table__ops"><span class="row-ops">${ops}</span></td></tr>`;
+  }).join('')||`<tr><td class="empty" colspan="${CFG.columns.length+1+(CFG.selectable?1:0)}">暂无数据</td></tr>`;
+  if($('all')){$('all').checked=visible.length>0&&visible.every(r=>state.selected.has(r[CFG.key]));$('all').onchange=e=>{visible.forEach(r=>e.target.checked?state.selected.add(r[CFG.key]):state.selected.delete(r[CFG.key]));renderList()}}
+  document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?state.selected.add(el.dataset.check):state.selected.delete(el.dataset.check);renderList()});
+  document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openDetail(ROWS.find(r=>String(r[CFG.key])===el.dataset.open)));
+  document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>{const r=ROWS.find(x=>String(x[CFG.key])===el.dataset.id);const act=el.dataset.act;if(act==='edit')openForm(r);else if(act==='delete')removeOne(r?r[CFG.key]:el.dataset.id);else PAGE_HANDLERS[act]?.(r)});
+  if(PAGE_RENDER.stats&&$('stats'))PAGE_RENDER.stats($('stats'),data);
+  $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${state.page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===state.size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${state.page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${state.page===pages?'disabled':''}>下一页</button></div>`;
+  $('pageSize').onchange=e=>{state.size=+e.target.value;state.page=1;renderList()};
+  $('prevPage').onclick=()=>{state.page--;renderList()};$('nextPage').onclick=()=>{state.page++;renderList()};
+}
+function removeOne(code){ROWS=ROWS.filter(r=>String(r[CFG.key])!==String(code));state.selected.delete(code);renderList()}
+function removeSelected(){if(!state.selected.size)return;ROWS=ROWS.filter(r=>!state.selected.has(r[CFG.key]));state.selected.clear();renderList()}
+function parseCsv(text){const rows=[];let cur=[],val='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){val+='"';i++}else if(c==='"'){q=false}else val+=c}else if(c==='"'){q=true}else if(c===','){cur.push(val);val=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;cur.push(val);rows.push(cur);cur=[];val=''}else val+=c}if(val||cur.length){cur.push(val);rows.push(cur)}return rows.filter(r=>r.some(x=>x!==''))}
+function importCsv(){const inp=document.createElement('input');inp.type='file';inp.accept='.csv,text/csv';inp.onchange=()=>{const f=inp.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{try{const lines=parseCsv(String(reader.result).replace(/^\ufeff/,''));if(lines.length<2){toast('导入文件没有数据行。');return}const heads=lines[0].map(x=>x.trim());const idx={};CFG.columns.forEach(c=>{const i=heads.indexOf(c.label);if(i>=0)idx[c.key]=i});if(!Object.keys(idx).length){toast('导入文件表头与列表字段不匹配。');return}const req=[];(CFG.sections||[]).forEach(s=>(s.fields||[]).forEach(f=>{if(f.required&&!f.readonly)req.push(f)}));let bad=0,added=0;for(let i=1;i<lines.length;i++){const r=lines[i];const obj=JSON.parse(JSON.stringify(CFG.defaults||{}));CFG.columns.forEach(c=>{if(idx[c.key]!=null)obj[c.key]=r[idx[c.key]]??''});if(req.some(f=>!String(obj[f.key]??'').trim())){bad++;continue}if(!obj[CFG.key])obj[CFG.key]=genCode(CFG.prefix);if(!obj.createdBy)obj.createdBy=CURRENT_USER;if(!obj.createdAt)obj.createdAt=now();ROWS.push(obj);added++}state.page=1;renderList();if(bad)toast('有 '+bad+' 行缺少必填字段，已跳过。')}catch(e){toast('导入文件解析失败，请检查CSV格式。')}};reader.readAsText(f,'utf-8')};inp.click()}
+function exportCsv(){const data=filtered();const lines=[CFG.columns.map(c=>c.label),...data.map(r=>CFG.columns.map(c=>String(r[c.key]??'')))];const csv='\ufeff'+lines.map(l=>l.map(x=>`"${x.replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=CFG.title+'.csv';a.click();URL.revokeObjectURL(a.href)}
+function stage(title,items){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(items);$('form').scrollTop=0}
+function showList(){state.draft=null;state.formOpts=null;state.selected.clear();$('title').textContent=CFG.title;$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;renderList()}
+function showError(msg){const e=$('error');if(e){e.textContent=msg;e.scrollIntoView({block:'center'})}}
+function valText(v){if(Array.isArray(v))return v.length?v.join('、'):'—';return v===''||v==null?'—':v}
+function layoutFields(fields){const out=(fields||[]).map(f=>Object.assign({},f));let col=0,rowStart=0;for(let i=0;i<out.length;i++){let sp=Math.max(1,Math.min(3,out[i].span||1));if(col+sp>3){if(i>rowStart){out[i-1].span=(out[i-1].span||1)+(3-col)}col=0;rowStart=i}out[i].span=Math.max(1,Math.min(3,sp));col=(col+out[i].span)%3}if(col>0&&out.length){out[out.length-1].span=Math.min(3,(out[out.length-1].span||1)+(3-col))}return out}
+function staticGrid(fields,r){if(!fields||!fields.length)return '';fields=layoutFields(fields);return `<div class="grid">${fields.map(f=>`<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${esc(f.label)}</label><div class="value"><span class="mtext">${esc(valText(r[f.key]))}</span></div></div>`).join('')}</div>`}
+function staticTable(t,rows){const list=rows||[];const cols=t.columns;return `<div class="vc-section-head"><h2>${esc(t.title||'')}</h2></div><div class="vc-table__wrap sub-table"><table class="vc-table"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${list.map((row,ri)=>`<tr>${cols.map(c=>`<td>${c.key==='__idx'?(ri+1):esc(valText(row[c.key]))}</td>`).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${cols.length}">暂无数据</td></tr>`}</tbody></table></div>`}
+function renderDetail(r){
+  state.current=r;state.tab=0;const sections=CFG.detailSections||CFG.sections;
+  stage(CFG.title+'详情',[button('返回列表',showList,'vc-btn')]);
+  let html='';
+  if(sections.length>1)html+=`<div class="vc-tabs" role="tablist">${sections.map((s,i)=>`<button type="button" class="vc-tabs__item ${i===0?'vc-tabs__item--active':''}" data-tab="${i}">${esc(s.title)}</button>`).join('')}</div>`;
+  sections.forEach((s,i)=>{html+=`<div class="detail-panel" data-panel="${i}" ${i===0?'':'hidden'}>`;if(sections.length===1)html+=`<div class="vc-section-head"><h2>${esc(s.title)}</h2></div>`;html+=staticGrid(s.fields,r);(s.tables||[]).forEach(t=>{html+=staticTable(t,r[t.key]||[])});html+='</div>'});
+  $('form').innerHTML=html;
+  $('form').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{state.tab=+b.dataset.tab;$('form').querySelectorAll('[data-tab]').forEach((x,j)=>x.classList.toggle('vc-tabs__item--active',j===state.tab));$('form').querySelectorAll('[data-panel]').forEach((p,j)=>p.hidden=j!==state.tab)});
+}
+function fieldControl(f,v,ro){
+  const id='f-'+f.key;const dis=ro?'readonly tabindex="-1"':'';
+  if(f.type==='select'){if(ro)return `<span class="mtext">${esc(valText(v))}</span>`;return `<select class="vc-select" id="${id}">${f.allowEmpty?`<option value="">${esc(f.emptyText||'')}</option>`:''}${f.options.map(o=>{const [vv,tt]=Array.isArray(o)?o:[o,o];return `<option value="${esc(vv)}" ${vv===v?'selected':''}>${esc(tt)}</option>`}).join('')}</select>`}
+  if(f.type==='switch'){const on=v!=='停用';return `<span class="switch-cell"><button class="vc-switch ${on?'is-on':''}" type="button" role="switch" aria-checked="${on}" id="${id}" aria-label="${on?'启用':'停用'}" data-switch></button></span>`}
+  if(f.type==='checks'){const arr=Array.isArray(v)?v:[];return `<div class="checks">${f.options.map(o=>`<label class="chk"><input type="checkbox" data-check-field="${f.key}" value="${esc(o)}" ${arr.includes(o)?'checked':''}>${esc(o)}</label>`).join('')}</div>`}
+  if(f.type==='textarea')return `<textarea class="vc-textarea" id="${id}" placeholder="${ro?'':(f.placeholder||'请输入')}" ${dis}>${esc(v??'')}</textarea>`;
+  if(f.type==='date')return `<input class="vc-input" type="date" id="${id}" value="${esc(v??'')}" ${dis}>`;
+  if(f.type==='datetime')return `<input class="vc-input" type="datetime-local" id="${id}" value="${esc(String(v??'').replace(' ','T'))}" ${dis}>`;
+  return `<input class="vc-input" id="${id}" value="${esc(v??'')}" placeholder="${ro?'':(f.placeholder||'请输入')}" ${dis}>`;
+}
+function fieldForm(f,d){const ro=!!f.readonly;return `<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${f.required?'<span class="required">*</span>':''}${esc(f.label)}</label><div class="value">${fieldControl(f,d[f.key],ro)}</div></div>`}
+function cellInput(tk,ri,c,v){const attrs=`data-tk="${tk}" data-tr="${ri}" data-tc="${c.key}" aria-label="${esc(c.label)}"`;
+  if(c.type==='select')return `<select class="vc-select cell" ${attrs}>${(c.options||[]).map(o=>{const [vv,tt]=Array.isArray(o)?o:[o,o];return `<option value="${esc(vv)}" ${vv===v?'selected':''}>${esc(tt)}</option>`}).join('')}</select>`;
+  if(c.type==='date')return `<input class="vc-input cell" type="date" ${attrs} value="${esc(v??'')}">`;
+  return `<input class="vc-input cell" ${attrs} value="${esc(v??'')}">`;
+}
+function renderEditableTable(t,rows){
+  const cols=t.columns;
+  return `<div class="detail-block"><div class="vc-section-head"><h2>${esc(t.title||'')}</h2><div class="toolbar">${(t.toolbar||[]).map(tb=>`<button type="button" class="vc-btn" data-toolbar="${tb.act}">${esc(tb.label)}</button>`).join('')}${t.addLabel?`<button type="button" class="vc-btn" data-add-row="${t.key}">${esc(t.addLabel)}</button>`:''}</div></div><div class="vc-table__wrap sub-table"><table class="vc-table"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th class="vc-table__ops">操作</th></tr></thead><tbody>${(rows||[]).map((row,ri)=>{const locked=!!row.locked;return `<tr>${cols.map(c=>`<td>${c.key==='__idx'?(ri+1):(locked?(c.key==='photo'?cellInput(t.key,ri,c,row[c.key]):`<span class="mtext">${esc(valText(row[c.key]))}</span>`):cellInput(t.key,ri,c,row[c.key]))}</td>`).join('')}<td class="vc-table__ops"><button type="button" class="vc-table__link" data-del-row="${t.key}" data-row="${ri}">移除</button></td></tr>`}).join('')||`<tr><td class="empty" colspan="${cols.length+1}">暂无数据</td></tr>`}</tbody></table></div></div>`;
+}
+function collectForm(){
+  const d=state.draft||{};const sections=(state.formOpts&&state.formOpts.sections)||CFG.sections;
+  sections.forEach(s=>{
+    (s.fields||[]).forEach(f=>{if(f.type==='checks'){d[f.key]=[...$('form').querySelectorAll(`[data-check-field="${f.key}"]:checked`)].map(x=>x.value);return}const el=$('f-'+f.key);if(!el)return;if(f.type==='switch'){d[f.key]=el.classList.contains('is-on')?'启用':'停用'}else d[f.key]=el.value});
+    (s.tables||[]).forEach(t=>{const els=$('form').querySelectorAll(`[data-tk="${t.key}"]`);if(!els.length){d[t.key]=d[t.key]||[];return}const prev=d[t.key]||[];const map={};els.forEach(el=>{const ri=+el.dataset.tr;map[ri]=map[ri]||{};map[ri][el.dataset.tc]=el.value});d[t.key]=Object.keys(map).sort((a,b)=>a-b).map(k=>{const row=map[k];const old=prev[+k]||{};if(t.key==='items'){if(old.manual){row.manual=true;row.locked=false}else{row.manual=false;row.locked=true}}return row})});
+  });
+  state.draft=d;
+}
+function validateFields(sections,d){for(const s of sections){for(const f of s.fields||[]){if(f.required&&!String(d[f.key]??'').trim())return `请填写：${f.label}`}}return ''}
+function drawForm(){
+  const opts=state.formOpts||{};const sections=opts.sections||CFG.sections;const d=state.draft;const isNew=!state.editingId&&!opts.isAction;
+  const title=opts.title||((isNew?'新增':'编辑')+CFG.title);
+  stage(title,[button('返回列表',showList,'vc-btn'),button(opts.saveLabel||'保存',saveForm,'vc-btn vc-btn--primary')]);
+  let html='';
+  sections.forEach(s=>{html+=`<div class="vc-section-head"><h2>${esc(s.title)}</h2></div>`;html+=`<div class="grid">${layoutFields(s.fields||[]).map(f=>fieldForm(f,d)).join('')}</div>`;(s.tables||[]).forEach(t=>{html+=renderEditableTable(t,d[t.key]||[])});});
+  html+='<p class="vc-error" id="error" role="alert"></p>';
+  $('form').innerHTML=html;bindFormEvents();PAGE_RENDER.afterForm?.();
+}
+function bindFormEvents(){
+  $('form').querySelectorAll('[data-switch]').forEach(b=>b.onclick=()=>{b.classList.toggle('is-on');b.setAttribute('aria-checked',String(b.classList.contains('is-on')))});
+  $('form').querySelectorAll('[data-add-row]').forEach(b=>b.onclick=()=>{collectForm();const t=findTable(b.dataset.addRow);if(t){const row={};(t.columns||[]).forEach(c=>{row[c.key]=c.default??((c.options&&c.options.length)?(Array.isArray(c.options[0])?c.options[0][0]:c.options[0]):'')});if(t.key==='items'){row.manual=true;row.locked=false}state.draft[t.key]=state.draft[t.key]||[];state.draft[t.key].push(row);drawForm()}});
+  $('form').querySelectorAll('[data-del-row]').forEach(b=>b.onclick=()=>{collectForm();const t=findTable(b.dataset.delRow);if(t){state.draft[t.key].splice(+b.dataset.row,1);drawForm()}});
+  $('form').querySelectorAll('[data-toolbar]').forEach(b=>b.onclick=()=>{collectForm();PAGE_HANDLERS[b.dataset.toolbar]?.()});
+}
+function findTable(key){const sections=(state.formOpts&&state.formOpts.sections)||CFG.sections;for(const s of sections)for(const t of (s.tables||[]))if(t.key===key)return t;return null}
+function openForm(row){
+  const isNew=!row;state.draft=isNew?JSON.parse(JSON.stringify(CFG.defaults||{})):JSON.parse(JSON.stringify(row));
+  state.draft._orig=isNew?null:row[CFG.key];state.draft._isNew=isNew;state.editingId=isNew?null:row[CFG.key];
+  if(isNew&&!state.draft.createdBy)state.draft.createdBy=CURRENT_USER;
+  if(isNew)state.draft.plant=currentPlant();
+  if(isNew&&!state.draft.nextDate&&state.draft.cycle&&state.draft.cycleUnit)state.draft.nextDate=addCycle(today(),state.draft.cycle,state.draft.cycleUnit);
+  state.formOpts={};drawForm();
+}
+function saveForm(){
+  collectForm();const opts=state.formOpts||{};const d=state.draft;
+  if(opts.onSave){const err=opts.onSave(d);if(err){showError(err);return}showList();return}
+  const err=validateFields(CFG.sections,d);if(err){showError(err);return}
+  PAGE_RENDER.beforeSave?.(d);
+  if(!d[CFG.key])d[CFG.key]=genCode(CFG.prefix);
+  if(!d.createdBy)d.createdBy=CURRENT_USER;if(!d.createdAt)d.createdAt=now();
+  const idx=ROWS.findIndex(r=>String(r[CFG.key])===String(d._orig));
+  if(idx>=0)ROWS[idx]=d;else ROWS.push(d);
+  showList();
+}
+function openAction(title,fields,row,onSave,saveLabel='提交',extraTables){
+  state.draft=JSON.parse(JSON.stringify(row||{}));state.editingId=null;
+  state.formOpts={title:title,isAction:true,saveLabel:saveLabel,sections:[{title:'处理信息',fields:fields,tables:extraTables||[]}],onSave:onSave};
+  drawForm();
+}
+function openCustomForm(title,sections,draft,onSave,saveLabel='提交'){
+  state.draft=JSON.parse(JSON.stringify(draft||{}));state.editingId=null;
+  state.formOpts={title:title,isAction:true,saveLabel:saveLabel,sections:sections,onSave:onSave};drawForm();
+}
+function openDetail(r){if(!r)return;renderDetail(r)}
+
+const CFG={"key": "code", "prefix": "JC", "title": "安全检查计划", "sortKey": "createdAt", "filters": [{"key": "kw", "label": "计划编号或名称", "type": "text", "keys": ["code", "name"]}, {"key": "checkType", "label": "检查类型", "type": "select", "options": ["日常检查", "综合检查", "专业检查", "季节性检查", "节假日检查", "专项检查", "事故类比检查"]}, {"key": "unit", "label": "工艺单元", "type": "select", "options": ["粗格栅及提升泵房", "曝气池", "二沉池", "加药间", "污泥脱水机房", "配电室", "沼气区"]}, {"key": "status", "label": "状态", "type": "select", "options": ["启用", "停用"]}], "columns": [{"key": "code", "label": "计划编号", "type": "code", "width": 130}, {"key": "name", "label": "计划名称", "width": 200}, {"key": "checkType", "label": "检查类型", "width": 120}, {"key": "unit", "label": "工艺单元", "width": 150}, {"key": "frequency", "label": "检查频次", "width": 100}, {"key": "team", "label": "检查班组", "width": 100}, {"key": "status", "label": "状态", "type": "tag", "tagMap": {"启用": "vc-tag--ok", "停用": "vc-tag--muted"}, "width": 80}], "selectable": true, "headerActions": [{"label": "批量删除", "act": "batchDelete"}, {"label": "新增", "act": "create", "style": "primary"}], "rowActions": [{"label": "编辑", "act": "edit"}, {"label": "删除", "act": "delete"}, {"label": "生成检查工单", "act": "generate"}], "sections": [{"title": "基础信息", "fields": [{"key": "code", "label": "计划编号", "type": "text", "readonly": true}, {"key": "name", "label": "计划名称", "type": "text", "required": true, "placeholder": "请输入"}, {"key": "checkType", "label": "检查类型", "type": "select", "required": true, "allowEmpty": true, "emptyText": "请选择", "options": ["日常检查", "综合检查", "专业检查", "季节性检查", "节假日检查", "专项检查", "事故类比检查"]}, {"key": "unit", "label": "工艺单元", "type": "checks", "required": true, "span": 3, "options": ["粗格栅及提升泵房", "曝气池", "二沉池", "加药间", "污泥脱水机房", "配电室", "沼气区"]}, {"key": "cycle", "label": "检查周期", "type": "text", "required": true, "placeholder": "请输入"}, {"key": "cycleUnit", "label": "周期单位", "type": "select", "required": true, "options": ["日", "周", "月", "季", "年"], "allowEmpty": true, "emptyText": "请选择"}, {"key": "frequency", "label": "检查频次", "type": "text", "readonly": true}, {"key": "team", "label": "检查班组", "type": "select", "required": true, "allowEmpty": true, "emptyText": "请选择", "options": ["运行一班", "运行二班", "机电班", "化验班", "安全组"]}, {"key": "lastDate", "label": "上次生成日期", "type": "date", "readonly": true}, {"key": "nextDate", "label": "下次生成日期", "type": "date"}, {"key": "status", "label": "状态", "type": "switch", "required": true}, {"key": "plant", "label": "所属工厂", "type": "text", "readonly": true}, {"key": "createdBy", "label": "创建人", "type": "text", "readonly": true}, {"key": "createdAt", "label": "创建时间", "type": "text", "readonly": true}, {"key": "remark", "label": "备注", "type": "text", "placeholder": "请输入"}], "tables": [{"title": "检查项清单", "key": "items", "columns": [{"key": "__idx", "label": "序号", "type": "text"}, {"key": "point", "label": "检查点", "type": "text"}, {"key": "standard", "label": "检查标准", "type": "text"}, {"key": "unit", "label": "工艺单元", "type": "select", "options": [["", "请选择"], "粗格栅及提升泵房", "曝气池", "二沉池", "加药间", "污泥脱水机房", "配电室", "沼气区"]}, {"key": "photo", "label": "需拍照", "type": "select", "options": ["否", "是"]}], "addLabel": "添加检查项"}]}], "detailSections": [{"title": "基础信息", "fields": [{"key": "code", "label": "计划编号", "type": "text", "readonly": true}, {"key": "name", "label": "计划名称", "type": "text", "required": true, "placeholder": "请输入"}, {"key": "checkType", "label": "检查类型", "type": "select", "required": true, "allowEmpty": true, "emptyText": "请选择", "options": ["日常检查", "综合检查", "专业检查", "季节性检查", "节假日检查", "专项检查", "事故类比检查"]}, {"key": "unit", "label": "工艺单元", "type": "checks", "required": true, "span": 3, "options": ["粗格栅及提升泵房", "曝气池", "二沉池", "加药间", "污泥脱水机房", "配电室", "沼气区"]}, {"key": "cycle", "label": "检查周期", "type": "text", "required": true, "placeholder": "请输入"}, {"key": "cycleUnit", "label": "周期单位", "type": "select", "required": true, "options": ["日", "周", "月", "季", "年"], "allowEmpty": true, "emptyText": "请选择"}, {"key": "frequency", "label": "检查频次", "type": "text", "readonly": true}, {"key": "team", "label": "检查班组", "type": "select", "required": true, "allowEmpty": true, "emptyText": "请选择", "options": ["运行一班", "运行二班", "机电班", "化验班", "安全组"]}, {"key": "lastDate", "label": "上次生成日期", "type": "date", "readonly": true}, {"key": "nextDate", "label": "下次生成日期", "type": "date"}, {"key": "status", "label": "状态", "type": "switch", "required": true}, {"key": "plant", "label": "所属工厂", "type": "text", "readonly": true}, {"key": "createdBy", "label": "创建人", "type": "text", "readonly": true}, {"key": "createdAt", "label": "创建时间", "type": "text", "readonly": true}, {"key": "remark", "label": "备注", "type": "text", "placeholder": "请输入"}], "tables": [{"title": "检查项清单", "key": "items", "columns": [{"key": "__idx", "label": "序号", "type": "text"}, {"key": "point", "label": "检查点", "type": "text"}, {"key": "standard", "label": "检查标准", "type": "text"}, {"key": "unit", "label": "工艺单元", "type": "select", "options": [["", "请选择"], "粗格栅及提升泵房", "曝气池", "二沉池", "加药间", "污泥脱水机房", "配电室", "沼气区"]}, {"key": "photo", "label": "需拍照", "type": "select", "options": ["否", "是"]}], "addLabel": "添加检查项"}]}], "defaults": {"cycle": "", "cycleUnit": "", "frequency": "", "status": "启用", "unit": [], "items": []}};
+let ROWS=[{"code": "JC26001", "name": "月度综合安全检查", "checkType": "综合检查", "unit": ["粗格栅及提升泵房", "曝气池", "二沉池", "加药间"], "cycle": "1", "cycleUnit": "月", "frequency": "1月1次", "team": "安全组", "lastDate": "2026-11-25", "nextDate": "2026-12-25", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-22 10:01:00", "remark": "每月最后一周组织开展。", "items": [{"point": "集水井有限空间作业", "standard": "盖板上锁、气体检测合格、通风设施完好、应急器材齐备。", "unit": "粗格栅及提升泵房", "photo": "否", "locked": true, "manual": false}, {"point": "粗格栅间硫化氢中毒", "standard": "气体检测仪在校准有效期内、通风设施运行正常。", "unit": "粗格栅及提升泵房", "photo": "否", "locked": true, "manual": false}, {"point": "曝气池巡检溺水风险", "standard": "临边护栏完好、安全警示标识清晰、无违章作业。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}, {"point": "厂区高处作业坠落", "standard": "登高平台验收合格、安全带正确佩戴、下方设置警戒。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}, {"point": "鼓风机房噪声危害", "standard": "噪声防护用品佩戴、设备隔音设施完好。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}, {"point": "二沉池刮泥机检修伤害", "standard": "检修挂牌上锁、护栏与防滑措施完好。", "unit": "二沉池", "photo": "否", "locked": true, "manual": false}, {"point": "加药间次氯酸钠泄漏", "standard": "酸碱分区存放、洗眼器可用、通风设施运行正常。", "unit": "加药间", "photo": "否", "locked": true, "manual": false}, {"point": "危化品仓库火灾", "standard": "灭火器材有效、危化品分区存放、严禁烟火标识清晰。", "unit": "加药间", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26002", "name": "进水泵房日常安全检查", "checkType": "日常检查", "unit": ["粗格栅及提升泵房", "曝气池"], "cycle": "1", "cycleUnit": "日", "frequency": "1日1次", "team": "运行一班", "lastDate": "2026-12-23", "nextDate": "2026-12-24", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-23 10:02:00", "remark": "每班交接前完成检查。", "items": [{"point": "集水井有限空间作业", "standard": "盖板上锁、气体检测合格、通风设施完好、应急器材齐备。", "unit": "粗格栅及提升泵房", "photo": "否", "locked": true, "manual": false}, {"point": "粗格栅间硫化氢中毒", "standard": "气体检测仪在校准有效期内、通风设施运行正常。", "unit": "粗格栅及提升泵房", "photo": "否", "locked": true, "manual": false}, {"point": "曝气池巡检溺水风险", "standard": "临边护栏完好、安全警示标识清晰、无违章作业。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}, {"point": "厂区高处作业坠落", "standard": "登高平台验收合格、安全带正确佩戴、下方设置警戒。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}, {"point": "鼓风机房噪声危害", "standard": "噪声防护用品佩戴、设备隔音设施完好。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26003", "name": "曝气池临边防护检查", "checkType": "日常检查", "unit": ["曝气池"], "cycle": "1", "cycleUnit": "周", "frequency": "1周1次", "team": "运行一班", "lastDate": "2026-12-17", "nextDate": "2026-12-24", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-24 10:03:00", "remark": "每周一上午检查。", "items": [{"point": "曝气池巡检溺水风险", "standard": "临边护栏完好、安全警示标识清晰、无违章作业。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}, {"point": "厂区高处作业坠落", "standard": "登高平台验收合格、安全带正确佩戴、下方设置警戒。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}, {"point": "鼓风机房噪声危害", "standard": "噪声防护用品佩戴、设备隔音设施完好。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26004", "name": "二沉池检修安全专项检查", "checkType": "专项检查", "unit": ["二沉池"], "cycle": "2", "cycleUnit": "周", "frequency": "2周1次", "team": "机电班", "lastDate": "2026-12-10", "nextDate": "2026-12-24", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-25 10:04:00", "remark": "检修前开展专项检查。", "items": [{"point": "二沉池刮泥机检修伤害", "standard": "检修挂牌上锁、护栏与防滑措施完好。", "unit": "二沉池", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26005", "name": "加药间危化品专项检查", "checkType": "专项检查", "unit": ["加药间"], "cycle": "1", "cycleUnit": "周", "frequency": "1周1次", "team": "运行二班", "lastDate": "2026-12-17", "nextDate": "2026-12-24", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-21 10:05:00", "remark": "每周五检查并复核洗眼器。", "items": [{"point": "加药间次氯酸钠泄漏", "standard": "酸碱分区存放、洗眼器可用、通风设施运行正常。", "unit": "加药间", "photo": "否", "locked": true, "manual": false}, {"point": "危化品仓库火灾", "standard": "灭火器材有效、危化品分区存放、严禁烟火标识清晰。", "unit": "加药间", "photo": "否", "locked": true, "manual": false}, {"point": "加药间洗眼器周边通道", "standard": "洗眼器周边通道畅通、无杂物堆放。", "unit": "加药间", "photo": "否", "locked": false, "manual": true}]}, {"code": "JC26006", "name": "污泥脱水机房安全检查", "checkType": "日常检查", "unit": ["污泥脱水机房"], "cycle": "1", "cycleUnit": "日", "frequency": "1日1次", "team": "运行二班", "lastDate": "2026-12-23", "nextDate": "2026-12-24", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-22 10:06:00", "remark": "每日班前检查。", "items": [{"point": "污泥脱水机房机械伤害", "standard": "转动部位防护罩牢固、消防通道畅通。", "unit": "污泥脱水机房", "photo": "否", "locked": true, "manual": false}, {"point": "污泥堆棚有害气体", "standard": "通风设施运行正常、有害气体检测合格。", "unit": "污泥脱水机房", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26007", "name": "配电室用电安全检查", "checkType": "专业检查", "unit": ["配电室"], "cycle": "1", "cycleUnit": "月", "frequency": "1月1次", "team": "机电班", "lastDate": "2026-11-30", "nextDate": "2026-12-30", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-23 10:07:00", "remark": "每月末检查并记录。", "items": [{"point": "配电室触电风险", "standard": "电缆沟盖板完好、应急照明可用、绝缘垫完好。", "unit": "配电室", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26008", "name": "沼气区防火防爆检查", "checkType": "专项检查", "unit": ["沼气区"], "cycle": "1", "cycleUnit": "月", "frequency": "1月1次", "team": "安全组", "lastDate": "2026-11-30", "nextDate": "2026-12-30", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-24 10:08:00", "remark": "每月末检查并复核报警器。", "items": [{"point": "沼气区甲烷积聚", "standard": "严禁烟火标识清晰、可燃气体报警正常、灭火器材有效。", "unit": "沼气区", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26009", "name": "冬季防冻防滑检查", "checkType": "季节性检查", "unit": ["曝气池"], "cycle": "1", "cycleUnit": "季", "frequency": "1季1次", "team": "安全组", "lastDate": "2026-10-01", "nextDate": "2027-01-01", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-25 10:09:00", "remark": "冬季期间执行，寒潮前加密检查。", "items": [{"point": "曝气池巡检溺水风险", "standard": "临边护栏完好、安全警示标识清晰、无违章作业。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}, {"point": "厂区高处作业坠落", "standard": "登高平台验收合格、安全带正确佩戴、下方设置警戒。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}, {"point": "鼓风机房噪声危害", "standard": "噪声防护用品佩戴、设备隔音设施完好。", "unit": "曝气池", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26010", "name": "节假日前综合安全检查", "checkType": "节假日检查", "unit": ["加药间", "沼气区"], "cycle": "1", "cycleUnit": "月", "frequency": "1月1次", "team": "安全组", "lastDate": "", "nextDate": "2026-12-31", "status": "启用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-21 10:10:00", "remark": "节假日前 3 日内完成检查。", "items": [{"point": "加药间次氯酸钠泄漏", "standard": "酸碱分区存放、洗眼器可用、通风设施运行正常。", "unit": "加药间", "photo": "否", "locked": true, "manual": false}, {"point": "危化品仓库火灾", "standard": "灭火器材有效、危化品分区存放、严禁烟火标识清晰。", "unit": "加药间", "photo": "否", "locked": true, "manual": false}, {"point": "沼气区甲烷积聚", "standard": "严禁烟火标识清晰、可燃气体报警正常、灭火器材有效。", "unit": "沼气区", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26011", "name": "年度安全教育培训检查", "checkType": "综合检查", "unit": ["污泥脱水机房", "配电室"], "cycle": "1", "cycleUnit": "年", "frequency": "1年1次", "team": "安全组", "lastDate": "2026-01-10", "nextDate": "2027-01-10", "status": "停用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-22 10:11:00", "remark": "年度计划已停用，按新计划执行。", "items": [{"point": "污泥脱水机房机械伤害", "standard": "转动部位防护罩牢固、消防通道畅通。", "unit": "污泥脱水机房", "photo": "否", "locked": true, "manual": false}, {"point": "污泥堆棚有害气体", "standard": "通风设施运行正常、有害气体检测合格。", "unit": "污泥脱水机房", "photo": "否", "locked": true, "manual": false}, {"point": "配电室触电风险", "standard": "电缆沟盖板完好、应急照明可用、绝缘垫完好。", "unit": "配电室", "photo": "否", "locked": true, "manual": false}]}, {"code": "JC26012", "name": "事故类比专项检查", "checkType": "事故类比检查", "unit": ["配电室"], "cycle": "1", "cycleUnit": "月", "frequency": "1月1次", "team": "安全组", "lastDate": "", "nextDate": "", "status": "停用", "plant": "德清水厂", "createdBy": "张海峰", "createdAt": "2026-11-23 10:12:00", "remark": "待启动，事故通报后开展类比检查。", "items": [{"point": "配电室触电风险", "standard": "电缆沟盖板完好、应急照明可用、绝缘垫完好。", "unit": "配电室", "photo": "否", "locked": true, "manual": false}]}];
+const RISK_POINTS=[{"name": "集水井有限空间作业", "unit": "粗格栅及提升泵房", "standard": "盖板上锁、气体检测合格、通风设施完好、应急器材齐备。"}, {"name": "加药间次氯酸钠泄漏", "unit": "加药间", "standard": "酸碱分区存放、洗眼器可用、通风设施运行正常。"}, {"name": "沼气区甲烷积聚", "unit": "沼气区", "standard": "严禁烟火标识清晰、可燃气体报警正常、灭火器材有效。"}, {"name": "配电室触电风险", "unit": "配电室", "standard": "电缆沟盖板完好、应急照明可用、绝缘垫完好。"}, {"name": "污泥脱水机房机械伤害", "unit": "污泥脱水机房", "standard": "转动部位防护罩牢固、消防通道畅通。"}, {"name": "曝气池巡检溺水风险", "unit": "曝气池", "standard": "临边护栏完好、安全警示标识清晰、无违章作业。"}, {"name": "二沉池刮泥机检修伤害", "unit": "二沉池", "standard": "检修挂牌上锁、护栏与防滑措施完好。"}, {"name": "厂区高处作业坠落", "unit": "曝气池", "standard": "登高平台验收合格、安全带正确佩戴、下方设置警戒。"}, {"name": "粗格栅间硫化氢中毒", "unit": "粗格栅及提升泵房", "standard": "气体检测仪在校准有效期内、通风设施运行正常。"}, {"name": "污泥堆棚有害气体", "unit": "污泥脱水机房", "standard": "通风设施运行正常、有害气体检测合格。"}, {"name": "鼓风机房噪声危害", "unit": "曝气池", "standard": "噪声防护用品佩戴、设备隔音设施完好。"}, {"name": "危化品仓库火灾", "unit": "加药间", "standard": "灭火器材有效、危化品分区存放、严禁烟火标识清晰。"}];
+function buildMatched(units){return RISK_POINTS.filter(r=>(units||[]).includes(r.unit)).map(r=>({point:r.name,standard:r.standard,unit:r.unit,photo:'否',locked:true,manual:false}))}
+function currentPlant(){try{return localStorage.getItem('waterplant.selectedPlant')||'德清水厂'}catch(e){return '德清水厂'}}
+function addCycle(dateStr,n,unit){
+  if(!dateStr)return '';
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);if(!m)return '';
+  const d=new Date(+m[1],+m[2]-1,+m[3]);const num=Math.max(1,parseInt(n,10)||1);
+  if(unit==='日')d.setDate(d.getDate()+num);
+  else if(unit==='周')d.setDate(d.getDate()+num*7);
+  else if(unit==='月')d.setMonth(d.getMonth()+num);
+  else if(unit==='季')d.setMonth(d.getMonth()+num*3);
+  else if(unit==='年')d.setFullYear(d.getFullYear()+num);
+  const p=x=>String(x).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function calcFreq(cyc,unit){return (cyc&&unit)?(cyc+unit+'1次'):''}
+PAGE_RENDER.afterForm=()=>{
+  const bind=(id,fn)=>{const el=$(id);if(el)el.onchange=()=>{collectForm();fn();drawForm()}};
+  const unitChecks=$('form').querySelectorAll('[data-check-field="unit"]');
+  unitChecks.forEach(cb=>cb.onchange=()=>{collectForm();const units=state.draft.unit||[];const manual=(state.draft.items||[]).filter(x=>x.manual);const prevPhoto={};(state.draft.items||[]).filter(x=>!x.manual).forEach(x=>{prevPhoto[x.point]=x.photo});state.draft.items=buildMatched(units).map(x=>Object.assign(x,{photo:prevPhoto[x.point]||x.photo})).concat(manual);drawForm()});
+  const recalc=()=>{const cyc=state.draft.cycle,unit=state.draft.cycleUnit;state.draft.frequency=calcFreq(cyc,unit);if(cyc&&unit){state.draft.nextDate=addCycle(state.draft.lastDate||today(),cyc,unit)||state.draft.nextDate}else if(!state.draft.lastDate){state.draft.nextDate=''}};
+  bind('f-cycle',recalc);bind('f-cycleUnit',recalc);
+};
+PAGE_HANDLERS.generate=r=>{
+  const idx=ROWS.findIndex(x=>x[CFG.key]===r[CFG.key]);if(idx<0)return;
+  const last=today();const nxt=addCycle(last,r.cycle,r.cycleUnit);
+  ROWS[idx]=Object.assign({},r,{lastDate:last,nextDate:nxt||r.nextDate});renderList();
+};
+
+init();
+  </script>
+</body>
+</html>
