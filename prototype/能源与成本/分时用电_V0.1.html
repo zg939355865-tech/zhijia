@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>分时用电</title>
+  <!--
+    2026-12-28：依据用户提供的「能源与成本需求设计」生成，菜单依据 智驾_菜单页_V0.1.html「能源与成本／分时用电」。
+    页面职责：查看峰、平、谷等时段的用电量分布——按统计周期、电表或工艺单元查询；展示各时段用电量、占比和日/月变化；支持查看计量明细及导出。
+    AI假设（待确认）：统计周期取2026年10月、11月、12月（12月按1—28日已发生日统计）；时段划分取 峰08:00—11:00、18:00—21:00，平11:00—18:00、21:00—23:00，谷23:00—次日07:00（以生效的「分时费率」配置为准）；各电表峰/平/谷占比为演示比例；日分时用电由月度汇总按演示日分布折算；计量明细弹窗为查看类交互；样例数据为虚构演示数据。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .analysis{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px}
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;flex:none}
+    .kpi{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;padding:16px 18px;min-width:0}
+    .kpi__label{font-size:12px;color:var(--gray);line-height:1.4}
+    .kpi__value{margin-top:6px;font-family:var(--font-disp);font-size:26px;font-weight:700;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .kpi__unit{font-family:var(--font-ui);font-size:12px;font-weight:400;color:var(--gray);margin-left:4px}
+    .kpi__sub{margin-top:8px;font-size:12px;color:var(--gray);line-height:1.5}
+    .kpi__sub b{color:var(--teal);font-weight:600}
+    .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;padding:16px 18px;min-width:0}
+    .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .panel-head h2{position:relative;margin:0;padding-left:10px;font-size:14px;font-weight:600;line-height:1.5;color:var(--ink)}
+    .panel-head h2::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:3px;border-radius:2px;background:linear-gradient(180deg,var(--teal-web),var(--teal))}
+    .panel-head .sub{margin:3px 0 0 10px;font-size:12px;color:var(--gray);line-height:1.5}
+    .panel-head .ops{display:flex;gap:10px;align-items:center;flex:none}
+    .table-scroll{overflow-x:auto}
+    .table-scroll .vc-table{min-width:100%}
+    .table-scroll td.wrap{white-space:normal;line-height:1.6}
+    .empty-row td{height:90px;text-align:center;color:var(--gray)}
+    .trend-svg{display:block;width:100%;height:auto;max-height:240px}
+    .trend-svg .grid{stroke:var(--line-soft);stroke-width:1}
+    .trend-svg text{fill:var(--gray);font-size:11px}
+    .trend-svg polyline{fill:none;stroke:var(--teal-web);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+    .trend-svg .pt{fill:var(--panel-bg);stroke:var(--teal-web);stroke-width:2}
+    .trend-svg .pt.cur{fill:var(--gold-web);stroke:var(--gold-web)}
+    .trend-svg .val{fill:var(--ink);font-family:var(--font-mono);font-size:12px;font-weight:600}
+    .trend-svg .xlab{fill:var(--gray);font-size:12px}
+    .trend-svg .xlab.cur{fill:var(--ink);font-weight:600}
+    .bar-list{display:flex;flex-direction:column;gap:10px}
+    .bar-row{display:grid;grid-template-columns:150px minmax(0,1fr) 140px auto;gap:10px;align-items:center;font-size:12px;color:var(--gray)}
+    .bar-row .bar-name{color:var(--ink)}
+    .bar-track{height:10px;border-radius:5px;background:var(--bg-soft);overflow:hidden}
+    .bar-fill{height:100%;border-radius:5px;background:var(--teal-web)}
+    .bar-val{font-family:var(--font-mono);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .bar-pct{text-align:right;color:var(--gray);white-space:nowrap}
+    .note{margin:0;padding:10px 12px;border:1px solid var(--line-soft);border-radius:6px;background:var(--bg-soft);font-size:12px;color:var(--gray);line-height:1.7}
+    .note b{color:var(--ink);font-weight:600}
+    .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--gray);margin-top:8px}
+    .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+    .section-title{font-size:13px;font-weight:600;margin:14px 0 8px;color:var(--ink)}
+    .vc-modal{width:min(780px,94vw);position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;background:var(--panel-bg);border-radius:8px;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(15,23,42,.18)}
+    .vc-modal[hidden],.vc-modal__mask[hidden]{display:none!important}
+    .vc-modal__head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line-soft)}
+    .vc-modal__body{padding:18px 20px;overflow:auto}
+    .vc-modal__close{border:0;background:none;color:var(--gray);font-size:16px;line-height:1;padding:2px 4px}
+    .modal-table{margin-top:0}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    @media(max-width:1100px){.grid2{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.kpi-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1>分时用电</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query" data-fields="3" data-ops-inline="true" data-ops-start="4"></section>
+    <div class="analysis" id="analysis">
+      <div class="kpi-grid" id="kpis"></div>
+      <div class="grid2">
+        <section class="panel" id="slotPanel"></section>
+        <section class="panel" id="monthPanel"></section>
+      </div>
+      <section class="panel" id="dailyPanel"></section>
+      <section class="panel" id="detailPanel"></section>
+    </div>
+  </main>
+  <div class="vc-modal__mask" id="slotMask" hidden></div>
+  <div class="vc-modal" id="slotDialog" role="dialog" aria-modal="true" aria-labelledby="slotTitle" hidden>
+    <div class="vc-modal__head"><h3 id="slotTitle">计量明细</h3><button class="vc-modal__close" type="button" id="slotClose" aria-label="关闭">✕</button></div>
+    <div class="vc-modal__body" id="slotBody"></div>
+  </div>
+  <script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function button(text,fn,cls=''){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=fn;return b}
+const fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const r2=n=>Math.round((Number(n)||0)*100)/100;
+const pct=(cur,prev)=>prev?r2((cur-prev)/prev*100):null;
+function deltaTag(d){if(d==null)return '—';const s=(d>0?'+':'')+d.toFixed(1)+'%';return s}
+function lineSvg(points,{label='',W=560,H=210,valFmt=v=>fmt(v),minV=null,maxV=null,valMode='all'}={}){
+  const L=56,R=24,T=24,B=36;
+  const vals=points.map(p=>p.v).filter(v=>v!=null);
+  if(!vals.length)return `<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><text x="${W/2}" y="${H/2}" text-anchor="middle">暂无数据</text></svg>`;
+  let lo=minV!=null?minV:Math.min(...vals),hi=maxV!=null?maxV:Math.max(...vals);
+  if(hi===lo){hi=lo+1}const pad=(hi-lo)*0.15;if(minV==null)lo-=pad;if(maxV==null)hi+=pad;
+  const x=i=>L+(W-L-R)*(points.length===1?0.5:i/(points.length-1));
+  const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let svg=`<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">`;
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);svg+=`<line class="grid" x1="${L}" y1="${yy.toFixed(1)}" x2="${W-R}" y2="${yy.toFixed(1)}"/><text x="${L-8}" y="${(yy+4).toFixed(1)}" text-anchor="end">${esc(valFmt(v))}</text>`}
+  const seg=points.filter(p=>p.v!=null);
+  if(seg.length>1)svg+='<polyline points="'+seg.map(p=>x(points.indexOf(p)).toFixed(1)+','+y(p.v).toFixed(1)).join(' ')+'"/>';
+  points.forEach((p,i)=>{if(p.v==null){svg+=`<text x="${x(i).toFixed(1)}" y="${H-12}" text-anchor="middle" class="xlab">${esc(p.label)}</text><text x="${x(i).toFixed(1)}" y="${(H-T-B+24).toFixed(1)}" text-anchor="middle" class="xlab">缺失</text>`;return}const cur=!!p.cur;const showVal=valMode==='all'||(valMode==='cur'&&cur);svg+=`<circle class="pt ${cur?'cur':''}" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${cur?5:4}"/>${showVal?`<text class="val" x="${x(i).toFixed(1)}" y="${(y(p.v)-10).toFixed(1)}" text-anchor="middle">${esc(valFmt(p.v))}</text>`:''}<text class="xlab ${cur?'cur':''}" x="${x(i).toFixed(1)}" y="${H-12}" text-anchor="middle">${esc(p.label)}</text>`});
+  svg+='</svg>';return svg;
+}
+function barList(rows){return '<div class="bar-list">'+rows.map(r=>{const max=r.max||Math.max(...rows.map(x=>x.value),1);const w=max?Math.max(2,Math.round(r.value/max*100)):0;return `<div class="bar-row"><span class="bar-name">${esc(r.name)}</span><span class="bar-track"><span class="bar-fill" style="display:block;width:${w}%"></span></span><span class="bar-val">${esc(r.text)}</span><span class="bar-pct">${esc(r.pct||'')}</span></div>`}).join('')+'</div>'}
+function dailySeries(total,days,seed=0){const w=[];let s=0;for(let i=0;i<days;i++){const v=1+0.08*Math.sin((i+seed)*0.7)+0.04*Math.cos((i+seed)*1.9)+((i%7===5||i%7===6)?-0.06:0);w.push(v);s+=v}return w.map(v=>Math.round(total*v/s))}
+function downloadCsv(filename,lines){const csv='\ufeff'+lines.map(l=>l.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href)}
+function bindModal(maskId,dialogId,closeId){const mask=$(maskId),dlg=$(dialogId);const close=()=>{mask.hidden=true;dlg.hidden=true};$(closeId).onclick=close;mask.onclick=close;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close()});return {open:()=>{mask.hidden=false;dlg.hidden=false},close}}
+
+const PERIODS=[{key:'2026-10',label:'2026年10月',days:31},{key:'2026-11',label:'2026年11月',days:30},{key:'2026-12',label:'2026年12月（1—28日）',days:28}];
+const PROCESS_UNITS=['预处理单元','生化处理单元','深度处理单元','污泥处理单元','除臭单元'];
+const METERS=[
+  {code:'DB-BC-02',name:'鼓风机房总表',unit:'生化处理单元',shares:{peak:.30,flat:.37,valley:.33},totals:{'2026-10':190000,'2026-11':193500,'2026-12':199200},note:''},
+  {code:'DB-BC-01',name:'生化池总表',unit:'生化处理单元',shares:{peak:.31,flat:.39,valley:.30},totals:{'2026-10':278000,'2026-11':281000,'2026-12':287000},note:''},
+  {code:'DB-PT-01',name:'预处理总表',unit:'预处理单元',shares:{peak:.34,flat:.38,valley:.28},totals:{'2026-10':101200,'2026-11':99600,'2026-12':102300},note:''},
+  {code:'DB-DP-01',name:'深度处理总表',unit:'深度处理单元',shares:{peak:.36,flat:.40,valley:.24},totals:{'2026-10':82400,'2026-11':80900,'2026-12':84700},note:''},
+  {code:'DB-SL-03',name:'脱水机房总表',unit:'污泥处理单元',shares:{peak:.46,flat:.39,valley:.15},totals:{'2026-10':48600,'2026-11':49100,'2026-12':29800},note:'12月18日—20日表计接入异常，缺失3日数据'},
+  {code:'DB-OD-01',name:'除臭系统总表',unit:'除臭单元',shares:{peak:.33,flat:.39,valley:.28},totals:{'2026-10':18400,'2026-11':18900,'2026-12':11200},note:'12月22日起设备停机，用电量骤降'}
+];
+const SLOTS=[{key:'peak',name:'峰段',periods:'08:00—11:00、18:00—21:00'},{key:'flat',name:'平段',periods:'11:00—18:00、21:00—23:00'},{key:'valley',name:'谷段',periods:'23:00—次日07:00'}];
+let query={period:'2026-12',unit:'',meter:''};
+const slotModal=bindModal('slotMask','slotDialog','slotClose');
+function splitOf(m,key){const total=m.totals[key]||0,pk=Math.round(total*m.shares.peak),fl=Math.round(total*m.shares.flat);return {peak:pk,flat:fl,valley:total-pk-fl,total}}
+function sumOf(list,key){const r={peak:0,flat:0,valley:0,total:0};list.forEach(m=>{const s=splitOf(m,key);r.peak+=s.peak;r.flat+=s.flat;r.valley+=s.valley;r.total+=s.total});return r}
+function scopeMeters(){return METERS.filter(m=>(!query.unit||m.unit===query.unit)&&(!query.meter||m.code===query.meter))}
+function buildQuery(){
+  $('query').innerHTML=`
+    <div class="vc-search__item"><label for="q-period">统计周期</label><select class="vc-select" id="q-period">${PERIODS.slice().reverse().map(p=>`<option value="${p.key}" ${p.key===query.period?'selected':''}>${p.label}</option>`).join('')}</select></div>
+    <div class="vc-search__item"><label for="q-unit">工艺单元</label><select class="vc-select" id="q-unit"><option value="">全部</option>${PROCESS_UNITS.map(o=>`<option value="${o}" ${o===query.unit?'selected':''}>${o}</option>`).join('')}</select></div>
+    <div class="vc-search__item"><label for="q-meter">电表</label><select class="vc-select" id="q-meter"><option value="">全部</option>${METERS.map(m=>`<option value="${m.code}" ${m.code===query.meter?'selected':''}>${m.code} ${m.name}</option>`).join('')}</select></div>
+    <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>`;
+  $('reset').onclick=()=>{query={period:'2026-12',unit:'',meter:''};buildQuery();render()};
+  $('search').onclick=()=>{query={period:$('q-period').value,unit:$('q-unit').value,meter:$('q-meter').value};render()};
+}
+const curPeriod=()=>PERIODS.find(p=>p.key===query.period);
+function render(){renderKpis();renderSlots();renderMonth();renderDaily();renderDetail()}
+function renderKpis(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),list=scopeMeters(),cur=sumOf(list,p.key),prevP=idx>0?PERIODS[idx-1]:null,prev=prevP?sumOf(list,prevP.key):null;
+  const cards=[{label:'总用电量',value:fmt(cur.total),unit:'kWh',sub:`${esc(p.label)} · ${list.length} 块计量表计`}];
+  SLOTS.forEach(s=>{const v=cur[s.key],share=cur.total?v/cur.total*100:0,c=prev&&prev[s.key]?pct(v,prev[s.key]):null;cards.push({label:s.name+'用电量',value:fmt(v),unit:'kWh',sub:`占比 <b>${share.toFixed(1)}%</b> · 较上月 ${c==null?'—':(c>0?'+':'')+c.toFixed(1)+'%'}`})});
+  $('kpis').innerHTML=cards.map(c=>`<div class="kpi"><div class="kpi__label">${esc(c.label)}</div><div class="kpi__value">${esc(c.value)}<span class="kpi__unit">${esc(c.unit)}</span></div><div class="kpi__sub">${c.sub}</div></div>`).join('');
+}
+function renderSlots(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),list=scopeMeters(),cur=sumOf(list,p.key),prev=idx>0?sumOf(list,PERIODS[idx-1].key):null;
+  const rows=SLOTS.map(s=>{const v=cur[s.key],c=prev&&prev[s.key]?pct(v,prev[s.key]):null;return {name:s.name,value:v,text:fmt(v)+' kWh',pct:`${(cur.total?v/cur.total*100:0).toFixed(1)}% · 较上月 ${c==null?'—':(c>0?'+':'')+c.toFixed(1)+'%'}`}});
+  $('slotPanel').innerHTML='<div class="panel-head"><div><h2>各时段电量分布</h2><p class="sub">'+esc(p.label)+' · 峰 / 平 / 谷用电量与占比</p></div></div>'+barList(rows)+'<p class="note" style="margin-top:12px">时段划分：峰段 '+esc('08:00—11:00、18:00—21:00')+'；平段 '+esc('11:00—18:00、21:00—23:00')+'；谷段 '+esc('23:00—次日07:00')+'。以生效的「分时费率」配置为准。</p>';
+}
+function renderMonth(){
+  const list=scopeMeters();
+  const rows=PERIODS.map((pp,i)=>{const s=sumOf(list,pp.key),prev=i>0?sumOf(list,PERIODS[i-1].key):null,c=prev&&prev.total?pct(s.total,prev.total):null;return `<tr><td>${esc(pp.label)}</td><td class="vc-table__num">${fmt(s.peak)}</td><td class="vc-table__num">${fmt(s.flat)}</td><td class="vc-table__num">${fmt(s.valley)}</td><td class="vc-table__num">${fmt(s.total)}</td><td class="vc-table__num">${(s.total?s.peak/s.total*100:0).toFixed(1)}%</td><td class="vc-table__num">${c==null?'—':(c>0?'+':'')+c.toFixed(1)+'%'}</td></tr>`}).join('');
+  $('monthPanel').innerHTML='<div class="panel-head"><div><h2>月度对比</h2><p class="sub">各时段电量（kWh）· 按月变化</p></div></div><div class="table-scroll"><table class="vc-table"><thead><tr><th>月份</th><th class="vc-table__num">峰段(kWh)</th><th class="vc-table__num">平段(kWh)</th><th class="vc-table__num">谷段(kWh)</th><th class="vc-table__num">合计(kWh)</th><th class="vc-table__num">峰占比</th><th class="vc-table__num">较上期</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function renderDaily(){
+  const p=curPeriod(),list=scopeMeters(),agg={peak:0,flat:0,valley:0,total:0};
+  list.forEach(m=>{const s=splitOf(m,p.key);agg.peak+=s.peak;agg.flat+=s.flat;agg.valley+=s.valley;agg.total+=s.total});
+  const series=dailySeries(agg.total,p.days+1,5);
+  const shares={peak:agg.total?agg.peak/agg.total:0,flat:agg.total?agg.flat/agg.total:0,valley:agg.total?agg.valley/agg.total:0};
+  let html='<div class="panel-head"><div><h2>日分时用电（近7日）</h2><p class="sub">'+esc(p.label)+' · 各时段日用电量及日变化</p></div></div><div class="table-scroll"><table class="vc-table"><thead><tr><th>日期</th><th class="vc-table__num">峰段(kWh)</th><th class="vc-table__num">平段(kWh)</th><th class="vc-table__num">谷段(kWh)</th><th class="vc-table__num">合计(kWh)</th><th class="vc-table__num">峰占比</th><th class="vc-table__num">较前日</th></tr></thead><tbody>';
+  for(let i=p.days-6;i<=p.days;i++){
+    const total=series[i]||0,prevTotal=series[i-1]||0,pk=Math.round(total*shares.peak),fl=Math.round(total*shares.flat),vl=total-pk-fl,c=prevTotal?pct(total,prevTotal):null;
+    html+=`<tr><td class="vc-table__mono">${p.key}-${String(i).padStart(2,'0')}</td><td class="vc-table__num">${fmt(pk)}</td><td class="vc-table__num">${fmt(fl)}</td><td class="vc-table__num">${fmt(vl)}</td><td class="vc-table__num">${fmt(total)}</td><td class="vc-table__num">${(total?pk/total*100:0).toFixed(1)}%</td><td class="vc-table__num">${c==null?'—':(c>0?'+':'')+c.toFixed(1)+'%'}</td></tr>`;
+  }
+  html+='</tbody></table></div>';
+  $('dailyPanel').innerHTML=html;
+}
+function renderDetail(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),list=scopeMeters();
+  let html='<div class="panel-head"><div><h2>分时计量明细</h2><p class="sub">'+esc(p.label)+' · 按电表汇总</p></div></div><div class="table-scroll"><table class="vc-table"><thead><tr><th>电表编号</th><th>电表名称</th><th>工艺单元</th><th class="vc-table__num">峰段(kWh)</th><th class="vc-table__num">平段(kWh)</th><th class="vc-table__num">谷段(kWh)</th><th class="vc-table__num">合计(kWh)</th><th class="vc-table__num">峰占比</th><th class="vc-table__num">平占比</th><th class="vc-table__num">谷占比</th><th>说明</th><th class="vc-table__ops">操作</th></tr></thead><tbody>';
+  html+=list.map(m=>{const s=splitOf(m,p.key);return `<tr><td class="vc-table__mono">${esc(m.code)}</td><td>${esc(m.name)}</td><td>${esc(m.unit)}</td><td class="vc-table__num">${fmt(s.peak)}</td><td class="vc-table__num">${fmt(s.flat)}</td><td class="vc-table__num">${fmt(s.valley)}</td><td class="vc-table__num">${fmt(s.total)}</td><td class="vc-table__num">${(s.total?s.peak/s.total*100:0).toFixed(1)}%</td><td class="vc-table__num">${(s.total?s.flat/s.total*100:0).toFixed(1)}%</td><td class="vc-table__num">${(s.total?s.valley/s.total*100:0).toFixed(1)}%</td><td class="wrap">${esc(m.note||'—')}</td><td class="vc-table__ops"><button class="vc-table__link" type="button" data-meter="${esc(m.code)}">计量明细</button></td></tr>`}).join('')||'<tr class="empty-row"><td colspan="12">当前筛选范围暂无计量明细</td></tr>';
+  html+='</tbody></table></div>';
+  $('detailPanel').innerHTML=html;
+  $('detailPanel').querySelectorAll('[data-meter]').forEach(el=>el.onclick=()=>openMeter(el.dataset.meter));
+}
+function openMeter(code){
+  const m=METERS.find(x=>x.code===code);if(!m)return;
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),prevP=idx>0?PERIODS[idx-1]:null;
+  const cur=splitOf(m,p.key),prev=prevP?splitOf(m,prevP.key):null;
+  $('slotTitle').textContent='计量明细 · '+m.code+' '+m.name;
+  let html='<div class="table-scroll"><table class="vc-table modal-table"><thead><tr><th>时段</th><th>起止时间</th><th class="vc-table__num">本期电量(kWh)</th><th class="vc-table__num">上期电量(kWh)</th><th class="vc-table__num">变化率</th></tr></thead><tbody>';
+  SLOTS.forEach(s=>{const v=cur[s.key],pv=prev?prev[s.key]:null,c=pv?pct(v,pv):null;html+=`<tr><td>${esc(s.name)}</td><td>${esc(s.periods)}</td><td class="vc-table__num">${fmt(v)}</td><td class="vc-table__num">${pv==null?'—':fmt(pv)}</td><td class="vc-table__num">${c==null?'—':(c>0?'+':'')+c.toFixed(1)+'%'}</td></tr>`});
+  html+='</tbody></table></div>';
+  html+=`<p class="note" style="margin-top:12px"><b>电表：</b>${esc(m.code)} ${esc(m.name)}（${esc(m.unit)}）；<b>统计周期：</b>${esc(p.label)}；${prevP?'<b>对比周期：</b>'+esc(prevP.label)+'；':''}<b>数据说明：</b>${esc(m.note||'计量正常')}。演示数据由电表月度电量按演示分时占比折算。</p>`;
+  $('slotBody').innerHTML=html;slotModal.open();
+}
+function exportCsv(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),list=scopeMeters(),cur=sumOf(list,p.key);
+  const lines=[['分时用电（'+p.label+'）'],['统计周期',p.label,'工艺单元',query.unit||'全部','电表',query.meter||'全部'],[]];
+  lines.push(['时段','起止时间','用电量(kWh)','占比(%)']);
+  SLOTS.forEach(s=>lines.push([s.name,s.periods,cur[s.key],cur.total?(cur[s.key]/cur.total*100).toFixed(1):'']));
+  lines.push(['合计','',cur.total,'100.0']);
+  lines.push([],['月度对比'],['月份','峰段(kWh)','平段(kWh)','谷段(kWh)','合计(kWh)','峰占比(%)']);
+  PERIODS.forEach(pp=>{const s=sumOf(list,pp.key);lines.push([pp.label,s.peak,s.flat,s.valley,s.total,s.total?(s.peak/s.total*100).toFixed(1):''])});
+  lines.push([],['分时计量明细'],['电表编号','电表名称','工艺单元','峰段(kWh)','平段(kWh)','谷段(kWh)','合计(kWh)','峰占比(%)','平占比(%)','谷占比(%)','说明']);
+  list.forEach(m=>{const s=splitOf(m,p.key);lines.push([m.code,m.name,m.unit,s.peak,s.flat,s.valley,s.total,s.total?(s.peak/s.total*100).toFixed(1):'',s.total?(s.flat/s.total*100).toFixed(1):'',s.total?(s.valley/s.total*100).toFixed(1):'',m.note||''])});
+  downloadCsv('分时用电_'+p.key+'.csv',lines);
+}
+buildQuery();
+$('actions').replaceChildren(button('导出',exportCsv,'vc-btn'));
+render();
+  </script>
+</body>
+</html>

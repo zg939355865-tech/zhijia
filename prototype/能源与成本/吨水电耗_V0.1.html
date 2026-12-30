@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>吨水电耗</title>
+  <!--
+    2026-12-28：依据用户提供的「能源与成本需求设计」生成，菜单依据 智驾_菜单页_V0.1.html「能源与成本／吨水电耗」。
+    页面职责：核算单位处理水量对应的电耗——按统计周期和工艺单元核算吨水电耗；展示用电量、处理水量和计算结果；支持不同周期、不同工艺单元对比；展示异常变化及对应数据来源。
+    AI假设（待确认）：统计周期取2026年10月、11月、12月（12月按1—28日已发生日统计）；处理水量为演示数据（10月279万m³、11月276万m³、12月285万m³），各工艺单元按全厂处理水量核算；用电量取自「电耗分析」演示数据；异常/缺失为演示标注（污泥处理单元12月缺数、除臭单元12月停机）；数据来源与计算口径以确认后的生产监测计量为准。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .analysis{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px}
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;flex:none}
+    .kpi{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;padding:16px 18px;min-width:0}
+    .kpi__label{font-size:12px;color:var(--gray);line-height:1.4}
+    .kpi__value{margin-top:6px;font-family:var(--font-disp);font-size:26px;font-weight:700;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .kpi__unit{font-family:var(--font-ui);font-size:12px;font-weight:400;color:var(--gray);margin-left:4px}
+    .kpi__sub{margin-top:8px;font-size:12px;color:var(--gray);line-height:1.5}
+    .kpi__sub b{color:var(--teal);font-weight:600}
+    .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;padding:16px 18px;min-width:0}
+    .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .panel-head h2{position:relative;margin:0;padding-left:10px;font-size:14px;font-weight:600;line-height:1.5;color:var(--ink)}
+    .panel-head h2::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:3px;border-radius:2px;background:linear-gradient(180deg,var(--teal-web),var(--teal))}
+    .panel-head .sub{margin:3px 0 0 10px;font-size:12px;color:var(--gray);line-height:1.5}
+    .panel-head .ops{display:flex;gap:10px;align-items:center;flex:none}
+    .table-scroll{overflow-x:auto}
+    .table-scroll .vc-table{min-width:100%}
+    .table-scroll td.wrap{white-space:normal;line-height:1.6}
+    .empty-row td{height:90px;text-align:center;color:var(--gray)}
+    .trend-svg{display:block;width:100%;height:auto;max-height:240px}
+    .trend-svg .grid{stroke:var(--line-soft);stroke-width:1}
+    .trend-svg text{fill:var(--gray);font-size:11px}
+    .trend-svg polyline{fill:none;stroke:var(--teal-web);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+    .trend-svg .pt{fill:var(--panel-bg);stroke:var(--teal-web);stroke-width:2}
+    .trend-svg .pt.cur{fill:var(--gold-web);stroke:var(--gold-web)}
+    .trend-svg .val{fill:var(--ink);font-family:var(--font-mono);font-size:12px;font-weight:600}
+    .trend-svg .xlab{fill:var(--gray);font-size:12px}
+    .trend-svg .xlab.cur{fill:var(--ink);font-weight:600}
+    .bar-list{display:flex;flex-direction:column;gap:10px}
+    .bar-row{display:grid;grid-template-columns:150px minmax(0,1fr) 140px auto;gap:10px;align-items:center;font-size:12px;color:var(--gray)}
+    .bar-row .bar-name{color:var(--ink)}
+    .bar-track{height:10px;border-radius:5px;background:var(--bg-soft);overflow:hidden}
+    .bar-fill{height:100%;border-radius:5px;background:var(--teal-web)}
+    .bar-val{font-family:var(--font-mono);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .bar-pct{text-align:right;color:var(--gray);white-space:nowrap}
+    .note{margin:0;padding:10px 12px;border:1px solid var(--line-soft);border-radius:6px;background:var(--bg-soft);font-size:12px;color:var(--gray);line-height:1.7}
+    .note b{color:var(--ink);font-weight:600}
+    .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--gray);margin-top:8px}
+    .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+    .section-title{font-size:13px;font-weight:600;margin:14px 0 8px;color:var(--ink)}
+    .vc-modal{width:min(780px,94vw);position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;background:var(--panel-bg);border-radius:8px;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(15,23,42,.18)}
+    .vc-modal[hidden],.vc-modal__mask[hidden]{display:none!important}
+    .vc-modal__head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line-soft)}
+    .vc-modal__body{padding:18px 20px;overflow:auto}
+    .vc-modal__close{border:0;background:none;color:var(--gray);font-size:16px;line-height:1;padding:2px 4px}
+    .modal-table{margin-top:0}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    @media(max-width:1100px){.grid2{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.kpi-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1>吨水电耗</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query" data-fields="2" data-ops-inline="true" data-ops-start="3"></section>
+    <div class="analysis" id="analysis">
+      <div class="kpi-grid" id="kpis"></div>
+      <div class="grid2">
+        <section class="panel" id="trendPanel"></section>
+        <section class="panel" id="comparePanel"></section>
+      </div>
+      <section class="panel" id="detailPanel"></section>
+      <section class="panel" id="notePanel"></section>
+    </div>
+  </main>
+  <script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function button(text,fn,cls=''){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=fn;return b}
+const fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const r2=n=>Math.round((Number(n)||0)*100)/100;
+const pct=(cur,prev)=>prev?r2((cur-prev)/prev*100):null;
+function deltaTag(d){if(d==null)return '—';const s=(d>0?'+':'')+d.toFixed(1)+'%';return s}
+function lineSvg(points,{label='',W=560,H=210,valFmt=v=>fmt(v),minV=null,maxV=null,valMode='all'}={}){
+  const L=56,R=24,T=24,B=36;
+  const vals=points.map(p=>p.v).filter(v=>v!=null);
+  if(!vals.length)return `<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><text x="${W/2}" y="${H/2}" text-anchor="middle">暂无数据</text></svg>`;
+  let lo=minV!=null?minV:Math.min(...vals),hi=maxV!=null?maxV:Math.max(...vals);
+  if(hi===lo){hi=lo+1}const pad=(hi-lo)*0.15;if(minV==null)lo-=pad;if(maxV==null)hi+=pad;
+  const x=i=>L+(W-L-R)*(points.length===1?0.5:i/(points.length-1));
+  const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let svg=`<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">`;
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);svg+=`<line class="grid" x1="${L}" y1="${yy.toFixed(1)}" x2="${W-R}" y2="${yy.toFixed(1)}"/><text x="${L-8}" y="${(yy+4).toFixed(1)}" text-anchor="end">${esc(valFmt(v))}</text>`}
+  const seg=points.filter(p=>p.v!=null);
+  if(seg.length>1)svg+='<polyline points="'+seg.map(p=>x(points.indexOf(p)).toFixed(1)+','+y(p.v).toFixed(1)).join(' ')+'"/>';
+  points.forEach((p,i)=>{if(p.v==null){svg+=`<text x="${x(i).toFixed(1)}" y="${H-12}" text-anchor="middle" class="xlab">${esc(p.label)}</text><text x="${x(i).toFixed(1)}" y="${(H-T-B+24).toFixed(1)}" text-anchor="middle" class="xlab">缺失</text>`;return}const cur=!!p.cur;const showVal=valMode==='all'||(valMode==='cur'&&cur);svg+=`<circle class="pt ${cur?'cur':''}" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${cur?5:4}"/>${showVal?`<text class="val" x="${x(i).toFixed(1)}" y="${(y(p.v)-10).toFixed(1)}" text-anchor="middle">${esc(valFmt(p.v))}</text>`:''}<text class="xlab ${cur?'cur':''}" x="${x(i).toFixed(1)}" y="${H-12}" text-anchor="middle">${esc(p.label)}</text>`});
+  svg+='</svg>';return svg;
+}
+function barList(rows){return '<div class="bar-list">'+rows.map(r=>{const max=r.max||Math.max(...rows.map(x=>x.value),1);const w=max?Math.max(2,Math.round(r.value/max*100)):0;return `<div class="bar-row"><span class="bar-name">${esc(r.name)}</span><span class="bar-track"><span class="bar-fill" style="display:block;width:${w}%"></span></span><span class="bar-val">${esc(r.text)}</span><span class="bar-pct">${esc(r.pct||'')}</span></div>`}).join('')+'</div>'}
+function dailySeries(total,days,seed=0){const w=[];let s=0;for(let i=0;i<days;i++){const v=1+0.08*Math.sin((i+seed)*0.7)+0.04*Math.cos((i+seed)*1.9)+((i%7===5||i%7===6)?-0.06:0);w.push(v);s+=v}return w.map(v=>Math.round(total*v/s))}
+function downloadCsv(filename,lines){const csv='\ufeff'+lines.map(l=>l.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href)}
+function bindModal(maskId,dialogId,closeId){const mask=$(maskId),dlg=$(dialogId);const close=()=>{mask.hidden=true;dlg.hidden=true};$(closeId).onclick=close;mask.onclick=close;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close()});return {open:()=>{mask.hidden=false;dlg.hidden=false},close}}
+
+const PERIODS=[{key:'2026-10',label:'2026年10月'},{key:'2026-11',label:'2026年11月'},{key:'2026-12',label:'2026年12月（1—28日）'}];
+const WATER={'2026-10':2790000,'2026-11':2760000,'2026-12':2850000};
+const SCOPES=['全厂','预处理单元','生化处理单元','深度处理单元','污泥处理单元','除臭单元'];
+const UNITS=[
+  {name:'预处理单元',totals:{'2026-10':101200,'2026-11':99600,'2026-12':102300},status:{'2026-10':'正常','2026-11':'正常','2026-12':'正常'},source:'DB-PT-01 预处理总表',note:''},
+  {name:'生化处理单元',totals:{'2026-10':468000,'2026-11':474500,'2026-12':486200},status:{'2026-10':'正常','2026-11':'正常','2026-12':'正常'},source:'DB-BC-01 生化池总表、DB-BC-02 鼓风机房总表',note:'含生化池及鼓风机房计量'},
+  {name:'深度处理单元',totals:{'2026-10':82400,'2026-11':80900,'2026-12':84700},status:{'2026-10':'正常','2026-11':'正常','2026-12':'正常'},source:'DB-DP-01 深度处理总表',note:''},
+  {name:'污泥处理单元',totals:{'2026-10':48600,'2026-11':49100,'2026-12':29800},status:{'2026-10':'正常','2026-11':'正常','2026-12':'数据缺失'},source:'DB-SL-03 脱水机房总表',note:'12月18日—20日表计接入异常，缺失3日数据'},
+  {name:'除臭单元',totals:{'2026-10':18400,'2026-11':18900,'2026-12':11200},status:{'2026-10':'正常','2026-11':'正常','2026-12':'异常'},source:'DB-OD-01 除臭系统总表',note:'12月22日起设备停机，用电量骤降'}
+];
+const STATUS_TAG={'正常':'vc-tag--ok','异常':'vc-tag--err','数据缺失':'vc-tag--warn'};
+let query={period:'2026-12',scope:'全厂'};
+function elecOf(scope,key){return scope==='全厂'?UNITS.reduce((s,u)=>s+(u.totals[key]||0),0):(UNITS.find(u=>u.name===scope)?.totals[key]||0)}
+function tpeOf(scope,key){return elecOf(scope,key)/WATER[key]}
+function buildQuery(){
+  $('query').innerHTML=`
+    <div class="vc-search__item"><label for="q-period">统计周期</label><select class="vc-select" id="q-period">${PERIODS.slice().reverse().map(p=>`<option value="${p.key}" ${p.key===query.period?'selected':''}>${p.label}</option>`).join('')}</select></div>
+    <div class="vc-search__item"><label for="q-scope">工艺单元</label><select class="vc-select" id="q-scope">${SCOPES.map(o=>`<option value="${o}" ${o===query.scope?'selected':''}>${o}</option>`).join('')}</select></div>
+    <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>`;
+  $('reset').onclick=()=>{query={period:'2026-12',scope:'全厂'};buildQuery();render()};
+  $('search').onclick=()=>{query={period:$('q-period').value,scope:$('q-scope').value};render()};
+}
+const curPeriod=()=>PERIODS.find(p=>p.key===query.period);
+function render(){renderKpis();renderTrend();renderCompare();renderDetail()}
+function renderKpis(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),prevP=idx>0?PERIODS[idx-1]:null;
+  const elec=elecOf(query.scope,p.key),water=WATER[p.key],v=elec/water,prevV=prevP?tpeOf(query.scope,prevP.key):null,c=prevV?pct(v,prevV):null;
+  const cards=[
+    {label:'吨水电耗',value:v.toFixed(3),unit:'kWh/m³',sub:`${esc(query.scope)} · ${esc(p.label)}`},
+    {label:'用电量',value:fmt(elec),unit:'kWh',sub:'取自「电耗分析」统计'},
+    {label:'处理水量',value:fmt(water),unit:'m³',sub:'取自生产监测计量'},
+    {label:'较上期变化',value:c==null?'—':(c>0?'+':'')+c.toFixed(1),unit:'%',sub:prevP?`上期 ${prevV.toFixed(3)} kWh/m³`:'无上期数据'}
+  ];
+  $('kpis').innerHTML=cards.map(c=>`<div class="kpi"><div class="kpi__label">${esc(c.label)}</div><div class="kpi__value">${esc(c.value)}<span class="kpi__unit">${esc(c.unit)}</span></div><div class="kpi__sub">${c.sub}</div></div>`).join('');
+}
+function renderTrend(){
+  const p=curPeriod();
+  const pts=PERIODS.map(pp=>({label:pp.label.replace('（1—28日）',''),v:tpeOf(query.scope,pp.key),cur:pp.key===p.key}));
+  $('trendPanel').innerHTML='<div class="panel-head"><div><h2>周期趋势</h2><p class="sub">'+esc(query.scope+' · 吨水电耗（kWh/m³）')+'</p></div></div>'+lineSvg(pts,{label:'吨水电耗周期趋势',valFmt:v=>v.toFixed(3)});
+}
+function renderCompare(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),prevP=idx>0?PERIODS[idx-1]:null;
+  const rows=UNITS.map(u=>{const v=u.totals[p.key]/WATER[p.key],pv=prevP?u.totals[prevP.key]/WATER[prevP.key]:null,c=pv?pct(v,pv):null;return {name:u.name.replace('单元',''),value:v,text:v.toFixed(3)+' kWh/m³',pct:c==null?'—':(c>0?'+':'')+c.toFixed(1)+'%'}});
+  $('comparePanel').innerHTML='<div class="panel-head"><div><h2>工艺单元对比</h2><p class="sub">'+esc(p.label)+' · 各工艺单元吨水电耗（kWh/m³）</p></div></div>'+barList(rows);
+}
+function renderDetail(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),prevP=idx>0?PERIODS[idx-1]:null;
+  const list=UNITS.filter(u=>query.scope==='全厂'||u.name===query.scope);
+  let html='<div class="panel-head"><div><h2>核算明细与数据来源</h2><p class="sub">'+esc(p.label)+' · 用电量、处理水量与吨水电耗</p></div></div><div class="table-scroll"><table class="vc-table"><thead><tr><th>工艺单元</th><th>统计周期</th><th class="vc-table__num">用电量(kWh)</th><th class="vc-table__num">处理水量(m³)</th><th class="vc-table__num">吨水电耗(kWh/m³)</th><th class="vc-table__num">较上期</th><th>数据状态</th><th>数据来源</th><th>说明</th></tr></thead><tbody>';
+  html+=list.map(u=>{const elec=u.totals[p.key],water=WATER[p.key],v=elec/water,pv=prevP?u.totals[prevP.key]/WATER[prevP.key]:null,c=pv?pct(v,pv):null,st=u.status[p.key];return `<tr><td>${esc(u.name)}</td><td>${esc(p.label)}</td><td class="vc-table__num">${fmt(elec)}</td><td class="vc-table__num">${fmt(water)}</td><td class="vc-table__num">${v.toFixed(3)}</td><td class="vc-table__num">${c==null?'—':(c>0?'+':'')+c.toFixed(1)+'%'}</td><td><span class="vc-tag ${STATUS_TAG[st]||'vc-tag--info'}">${esc(st)}</span></td><td>${esc(u.source)}</td><td class="wrap">${esc(u.note||'—')}</td></tr>`}).join('');
+  html+='</tbody></table></div>';
+  $('detailPanel').innerHTML=html;
+  $('notePanel').innerHTML='<div class="panel-head"><div><h2>计算口径与说明</h2></div></div><p class="note"><b>计算公式：</b>吨水电耗（kWh/m³）= 用电量（kWh）÷ 处理水量（m³）。<b>数据来源：</b>用电量取自「电耗分析」（电力单元在线电表汇总），处理水量为全厂处理水量（取自生产监测计量），各工艺单元按同一处理水量核算。<b>异常标识：</b>数据缺失或接入异常的单元在明细中标识，不据异常数据形成运行结论。</p>';
+}
+function exportCsv(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),prevP=idx>0?PERIODS[idx-1]:null;
+  const elec=elecOf(query.scope,p.key),water=WATER[p.key],v=elec/water,prevV=prevP?tpeOf(query.scope,prevP.key):null,c=prevV?pct(v,prevV):null;
+  const lines=[['吨水电耗（'+p.label+'）'],['统计周期',p.label,'工艺单元',query.scope],[]];
+  lines.push(['指标','数值','单位']);lines.push(['吨水电耗',v.toFixed(3),'kWh/m³']);lines.push(['用电量',elec,'kWh']);lines.push(['处理水量',water,'m³']);lines.push(['较上期变化',c==null?'':c.toFixed(1),'%']);
+  lines.push([],['核算明细与数据来源'],['工艺单元','统计周期','用电量(kWh)','处理水量(m³)','吨水电耗(kWh/m³)','较上期(%)','数据状态','数据来源','说明']);
+  UNITS.filter(u=>query.scope==='全厂'||u.name===query.scope).forEach(u=>{const e=u.totals[p.key],vv=e/water,pv=prevP?u.totals[prevP.key]/WATER[prevP.key]:null,cc=pv?pct(vv,pv):null;lines.push([u.name,p.label,e,water,vv.toFixed(3),cc==null?'':cc.toFixed(1),u.status[p.key],u.source,u.note||''])});
+  downloadCsv('吨水电耗_'+p.key+'.csv',lines);
+}
+buildQuery();
+$('actions').replaceChildren(button('导出',exportCsv,'vc-btn'));
+render();
+  </script>
+</body>
+</html>

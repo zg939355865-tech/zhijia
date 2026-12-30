@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>分时费率</title>
+  <!--
+    2026-12-28：依据用户提供的「能源与成本需求设计」生成，菜单依据 智驾_菜单页_V0.1.html「能源与成本／分时费率」。
+    页面职责：维护分时电价并核算分时电费——配置峰、平、谷等时段及对应电价；设置费率适用范围和生效时间，保留历史版本；根据分时电量核算电费；查看电费明细、趋势和期间对比；支持导出与复核。
+    展示口径：按项目统一列表规范（查询白卡、固定勾选列/编码列/操作列、勾选整行浅青高亮、默认5条/页、按创建时间倒序、页面视图表单、单行备注）。详情分「费率配置」「电费核算」两个页签。
+    AI假设（待确认）：编码规则 FL+3位流水；时段划分取 峰 08:00—11:00、18:00—21:00，平 11:00—18:00、21:00—23:00，谷 23:00—次日07:00；演示电价 峰1.0650/平0.6320/谷0.3210 元/kWh（10月前为 1.0500/0.6200/0.3150）；分时电量取演示口径 峰32%/平38%/谷30%；复核动作将复核状态置为已复核并记录复核人、复核时间，草稿复核后转待生效；已复核或生效中的费率版本不可删除；样例数据为虚构演示数据。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:10px;justify-content:flex-start;white-space:nowrap}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:0 0 10px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px;width:100%}
+    .field .vc-textarea{width:100%;min-height:56px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-size:13px;resize:vertical}
+    .field.span2{grid-column:span 2}.field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly],.field>.value>.vc-select:disabled{background:transparent;border-color:transparent;color:var(--ink);opacity:1;pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-error{margin:12px 0 0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .checks{display:flex;flex-wrap:wrap;gap:6px 18px}
+    .chk{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-table__link:disabled{color:var(--gray-l);cursor:not-allowed}
+    .vc-tabs{margin:0 0 16px}.vc-tabs__item{cursor:pointer;letter-spacing:0}
+    .tab-panel{min-height:0}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}}
+    .vc-tabs{margin:0 0 16px}.vc-tabs__item{cursor:pointer;letter-spacing:0}
+    .tab-panel{min-height:0}
+    .calc-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+    .calc-kpi{border:1px solid var(--line-soft);border-radius:6px;padding:12px 14px;background:var(--bg-soft);min-width:0}
+    .calc-kpi .k{font-size:12px;color:var(--gray);line-height:1.4}
+    .calc-kpi .v{margin-top:4px;font-family:var(--font-disp);font-size:22px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .calc-kpi .v small{font-family:var(--font-ui);font-size:12px;font-weight:400;color:var(--gray);margin-left:4px}
+    .calc-kpi .s{margin-top:6px;font-size:12px;color:var(--gray)}
+    .calc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+    .calc-panel{border:1px solid var(--line-soft);border-radius:6px;padding:14px 16px;min-width:0}
+    .calc-panel h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--ink)}
+    .table-scroll{overflow-x:auto}
+    .table-scroll .vc-table{width:100%}
+    .calc-note{margin:14px 0 0;padding:10px 12px;border:1px solid var(--line-soft);border-radius:6px;background:var(--bg-soft);font-size:12px;color:var(--gray);line-height:1.7}
+    .trend-svg{display:block;width:100%;height:auto;max-height:170px;margin-top:10px}
+    .trend-svg .grid{stroke:var(--line-soft);stroke-width:1}
+    .trend-svg text{fill:var(--gray);font-size:11px}
+    .trend-svg polyline{fill:none;stroke:var(--teal-web);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+    .trend-svg .pt{fill:var(--panel-bg);stroke:var(--teal-web);stroke-width:2}
+    .trend-svg .pt.cur{fill:var(--gold-web);stroke:var(--gold-web)}
+    .trend-svg .val{fill:var(--ink);font-family:var(--font-mono);font-size:12px;font-weight:600}
+    .trend-svg .xlab{fill:var(--gray);font-size:12px}
+    @media(max-width:1100px){.calc-grid{grid-template-columns:1fr}.calc-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.calc-kpis{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1 id="title">分时费率</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query"></section>
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" id="table"><colgroup id="cols"></colgroup><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="vc-toast" id="toast" hidden></div>
+  <script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function currentPlant(){try{return localStorage.getItem('waterplant.selectedPlant')||'江陵污水厂'}catch(e){return '江陵污水厂'}}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(window._tt);window._tt=setTimeout(()=>t.hidden=true,3500)}
+function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+
+const CFG={"prefix": "FL", "title": "分时费率", "key": "code", "sortKey": "createdAt", "opsWidth": 170, "filters": [{"key": "kw", "label": "方案名称", "type": "text", "keys": ["name", "code"]}, {"key": "scope", "label": "适用范围", "type": "select", "options": ["全厂", "预处理单元", "生化处理单元", "深度处理单元", "污泥处理单元", "除臭单元"]}, {"key": "status", "label": "状态", "type": "select", "options": ["待生效", "生效中", "已失效", "草稿"]}], "columns": [{"key": "code", "label": "方案编码", "type": "code", "width": 110}, {"key": "name", "label": "方案名称", "width": 230}, {"key": "scope", "label": "适用范围", "width": 120}, {"key": "effective", "label": "生效时间", "type": "mono", "width": 110}, {"key": "peakPrice", "label": "峰电价(元/kWh)", "type": "mono", "align": "right", "width": 130}, {"key": "flatPrice", "label": "平电价(元/kWh)", "type": "mono", "align": "right", "width": 130}, {"key": "valleyPrice", "label": "谷电价(元/kWh)", "type": "mono", "align": "right", "width": 130}, {"key": "status", "label": "状态", "type": "tag", "tagMap": {"生效中": "vc-tag--ok", "待生效": "vc-tag--info", "已失效": "vc-tag--muted", "草稿": "vc-tag--warn"}, "width": 90}, {"key": "review", "label": "复核状态", "type": "tag", "tagMap": {"已复核": "vc-tag--ok", "待复核": "vc-tag--warn", "退回": "vc-tag--err"}, "width": 90}, {"key": "createdAt", "label": "创建时间", "type": "mono", "width": 150}], "headerActions": [{"label": "导入", "act": "import"}, {"label": "导出", "act": "export"}, {"label": "批量删除", "act": "batchDelete"}, {"label": "新增", "act": "create", "style": "primary"}], "rowActions": [{"label": "编辑", "act": "edit"}, {"label": "复核", "act": "review"}, {"label": "删除", "act": "delete"}], "fields": [{"key": "code", "label": "方案编码", "type": "text", "readonly": true}, {"key": "name", "label": "方案名称", "type": "text", "required": true, "placeholder": "请输入"}, {"key": "scope", "label": "适用范围", "type": "select", "required": true, "options": ["全厂", "预处理单元", "生化处理单元", "深度处理单元", "污泥处理单元", "除臭单元"], "allowEmpty": true, "emptyText": "请选择"}, {"key": "effective", "label": "生效时间", "type": "text", "required": true, "placeholder": "YYYY-MM-DD"}, {"key": "endDate", "label": "失效时间", "type": "text", "placeholder": "留空表示长期有效（YYYY-MM-DD）"}, {"key": "status", "label": "状态", "type": "select", "required": true, "options": ["草稿", "待生效", "生效中", "已失效"]}, {"key": "review", "label": "复核状态", "type": "select", "readonly": true, "options": ["待复核", "已复核", "退回"]}, {"key": "peakPeriod", "label": "峰时段", "type": "text", "required": true, "placeholder": "如 08:00—11:00、18:00—21:00"}, {"key": "peakPrice", "label": "峰电价", "type": "text", "required": true, "placeholder": "元/kWh"}, {"key": "flatPeriod", "label": "平时段", "type": "text", "required": true, "placeholder": "如 11:00—18:00、21:00—23:00"}, {"key": "flatPrice", "label": "平电价", "type": "text", "required": true, "placeholder": "元/kWh"}, {"key": "valleyPeriod", "label": "谷时段", "type": "text", "required": true, "placeholder": "如 23:00—次日07:00"}, {"key": "valleyPrice", "label": "谷电价", "type": "text", "required": true, "placeholder": "元/kWh"}, {"key": "plant", "label": "所属工厂", "type": "text", "readonly": true}, {"key": "createdBy", "label": "创建人", "type": "text", "readonly": true}, {"key": "createdAt", "label": "创建时间", "type": "text", "readonly": true}, {"key": "reviewer", "label": "复核人", "type": "text", "readonly": true}, {"key": "reviewedAt", "label": "复核时间", "type": "text", "readonly": true}, {"key": "remark", "label": "说明", "type": "text", "placeholder": "请输入", "span": 3}], "defaults": {"code": "", "name": "", "scope": "全厂", "effective": "", "endDate": "", "status": "草稿", "review": "待复核", "peakPeriod": "08:00—11:00、18:00—21:00", "peakPrice": "1.0650", "flatPeriod": "11:00—18:00、21:00—23:00", "flatPrice": "0.6320", "valleyPeriod": "23:00—次日07:00", "valleyPrice": "0.3210", "reviewer": "", "reviewedAt": "", "remark": ""}, "importRequired": ["name", "scope", "effective", "peakPeriod", "peakPrice", "flatPeriod", "flatPrice", "valleyPeriod", "valleyPrice"]};
+let ROWS=[{"code": "FL006", "name": "2027年1月分时电价方案", "scope": "全厂", "effective": "2027-01-01", "endDate": "2027-01-31", "status": "待生效", "review": "待复核", "peakPeriod": "08:00—11:00、18:00—21:00", "peakPrice": "1.0650", "flatPeriod": "11:00—18:00、21:00—23:00", "flatPrice": "0.6320", "valleyPeriod": "23:00—次日07:00", "valleyPrice": "0.3210", "plant": "江陵污水厂", "createdBy": "张海峰", "createdAt": "2026-12-26 14:20:00", "reviewer": "", "reviewedAt": "", "remark": "沿用2026年12月电价水平，待复核后生效。"}, {"code": "FL005", "name": "2026年12月分时电价方案", "scope": "全厂", "effective": "2026-12-01", "endDate": "2026-12-31", "status": "生效中", "review": "已复核", "peakPeriod": "08:00—11:00、18:00—21:00", "peakPrice": "1.0650", "flatPeriod": "11:00—18:00、21:00—23:00", "flatPrice": "0.6320", "valleyPeriod": "23:00—次日07:00", "valleyPrice": "0.3210", "plant": "江陵污水厂", "createdBy": "张海峰", "createdAt": "2026-11-28 10:05:00", "reviewer": "王敏", "reviewedAt": "2026-12-01 09:10:00", "remark": ""}, {"code": "FL004", "name": "脱水机房分时电价方案（试算）", "scope": "污泥处理单元", "effective": "2026-11-01", "endDate": "", "status": "草稿", "review": "退回", "peakPeriod": "08:00—11:00、18:00—21:00", "peakPrice": "1.0650", "flatPeriod": "11:00—18:00、21:00—23:00", "flatPrice": "0.6320", "valleyPeriod": "23:00—次日07:00", "valleyPrice": "0.3210", "plant": "江陵污水厂", "createdBy": "刘建国", "createdAt": "2026-10-29 15:30:00", "reviewer": "王敏", "reviewedAt": "2026-11-12 16:40:00", "remark": "退回原因：适用范围与计量电表对应关系需确认。"}, {"code": "FL003", "name": "2026年11月分时电价方案", "scope": "全厂", "effective": "2026-11-01", "endDate": "2026-11-30", "status": "已失效", "review": "已复核", "peakPeriod": "08:00—11:00、18:00—21:00", "peakPrice": "1.0650", "flatPeriod": "11:00—18:00、21:00—23:00", "flatPrice": "0.6320", "valleyPeriod": "23:00—次日07:00", "valleyPrice": "0.3210", "plant": "江陵污水厂", "createdBy": "张海峰", "createdAt": "2026-10-26 09:40:00", "reviewer": "王敏", "reviewedAt": "2026-10-28 10:15:00", "remark": ""}, {"code": "FL002", "name": "2026年10月分时电价方案", "scope": "全厂", "effective": "2026-10-01", "endDate": "2026-10-31", "status": "已失效", "review": "已复核", "peakPeriod": "08:00—11:00、18:00—21:00", "peakPrice": "1.0500", "flatPeriod": "11:00—18:00、21:00—23:00", "flatPrice": "0.6200", "valleyPeriod": "23:00—次日07:00", "valleyPrice": "0.3150", "plant": "江陵污水厂", "createdBy": "张海峰", "createdAt": "2026-09-25 10:15:00", "reviewer": "王敏", "reviewedAt": "2026-09-27 09:30:00", "remark": ""}, {"code": "FL001", "name": "2026年三季度分时电价方案", "scope": "全厂", "effective": "2026-07-01", "endDate": "2026-09-30", "status": "已失效", "review": "已复核", "peakPeriod": "08:00—11:00、18:00—21:00", "peakPrice": "1.0500", "flatPeriod": "11:00—18:00、21:00—23:00", "flatPrice": "0.6200", "valleyPeriod": "23:00—次日07:00", "valleyPrice": "0.3150", "plant": "江陵污水厂", "createdBy": "张海峰", "createdAt": "2026-06-24 11:00:00", "reviewer": "王敏", "reviewedAt": "2026-06-26 14:20:00", "remark": ""}];
+const USED=[];
+const BLOCK_MSG='该费率版本不可删除。';
+let HOOKS={};
+let state={page:1,size:5,selected:new Set(),query:{},draft:null,isCopy:false,editingId:null};
+function genCode(){const max=ROWS.reduce((m,r)=>{const c=String(r[CFG.key]||''),p=CFG.prefix;return c.startsWith(p)&&/^\d+$/.test(c.slice(p.length))?Math.max(m,+c.slice(p.length)):m},0);return CFG.prefix+String(max+1).padStart(3,'0')}
+function init(){buildQuery();renderList()}
+function buildQuery(){
+  $('query').innerHTML=CFG.filters.map(f=>{
+    if(f.type==='select')return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><select class="vc-select" id="q-${f.key}"><option value="">请选择</option>${f.options.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`;
+    return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><input class="vc-input" id="q-${f.key}" placeholder="请输入"></div>`;
+  }).join('')+'<div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>';
+  $('reset').onclick=()=>{CFG.filters.forEach(f=>$('q-'+f.key).value='');state.query={};state.page=1;state.selected.clear();renderList()};
+  $('search').onclick=()=>{const qv={};CFG.filters.forEach(f=>qv[f.key]=$('q-'+f.key).value.trim());state.query=qv;state.page=1;state.selected.clear();renderList()};
+}
+function filtered(){
+  const q=state.query;
+  return ROWS.filter(r=>CFG.filters.every(f=>{
+    const val=q[f.key];if(!val)return true;
+    if(f.type==='select')return r[f.key]===val;
+    const keys=f.keys||[f.key];return keys.some(k=>String(r[k]??'').toLowerCase().includes(val.toLowerCase()));
+  })).sort((a,b)=>String(b[CFG.sortKey]||'').localeCompare(String(a[CFG.sortKey]||'')));
+}
+function setActions(items){$('actions').replaceChildren(...items)}
+function setupTable(){
+  const cols=CFG.columns;let total=44+190;
+  $('cols').innerHTML='<col style="width:44px">'+cols.map(c=>`<col style="width:${c.width||120}px">`).join('')+'<col style="width:'+(CFG.opsWidth||160)+'px">';
+  $('thead').innerHTML='<tr><th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th>'+cols.map((c,i)=>{total+=(c.width||120);const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');return `<th${cls.length?` class="${cls.join(' ')}"`:''}>${esc(c.label)}</th>`}).join('')+'<th class="vc-table__ops">操作</th></tr>';
+  $('table').style.setProperty('--table-min',total+'px');
+}
+function headerButtons(){
+  return CFG.headerActions.map(a=>{
+    const cls='vc-btn '+(a.act==='batchDelete'?'batch-danger ':'')+(a.style==='primary'?'vc-btn--primary':'');
+    return button(a.label,()=>{
+      if(a.act==='batchDelete'){removeSelected();return}
+      if(a.act==='export'){exportCsv();return}
+      if(a.act==='import'){importCsv();return}
+      if(a.act==='create')openForm(null);
+      if(HOOKS.headerAction)HOOKS.headerAction(a.act);
+    },cls.trim(),a.act==='batchDelete'&&!state.selected.size);
+  });
+}
+function renderList(){
+  const data=filtered(),pages=Math.max(1,Math.ceil(data.length/state.size));state.page=Math.min(state.page,pages);
+  const visible=data.slice((state.page-1)*state.size,state.page*state.size);
+  setActions(headerButtons());setupTable();
+  $('tbody').innerHTML=visible.map(r=>{
+    const id=esc(r[CFG.key]);
+    const cells=CFG.columns.map((c,i)=>{
+      let v=r[c.key];if(Array.isArray(v))v=v.join('、');let h;
+      if(c.type==='code'&&i===0)h=`<button class="vc-table__link" type="button" data-open="${id}">${esc(v)}</button>`;
+      else if(c.type==='tag')h=`<span class="vc-tag ${(c.tagMap&&c.tagMap[v])||'vc-tag--info'}">${esc(v)}</span>`;
+      else h=esc(v===''||v==null?'—':v);
+      const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');
+      return `<td${cls.length?` class="${cls.join(' ')}"`:''}>${h}</td>`;
+    }).join('');
+    const acts=(HOOKS.rowActions?HOOKS.rowActions(r):CFG.rowActions)||[];
+    const ops=acts.map(a=>`<button class="vc-table__link" type="button" data-act="${a.act}" data-id="${id}">${esc(a.label)}</button>`).join('');
+    return `<tr class="${state.selected.has(r[CFG.key])?'is-selected':''}"><td class="vc-table__check"><input type="checkbox" data-check="${id}" ${state.selected.has(r[CFG.key])?'checked':''} aria-label="选择"></td>${cells}<td class="vc-table__ops"><span class="row-ops">${ops}</span></td></tr>`;
+  }).join('')||`<tr><td class="empty" colspan="${CFG.columns.length+2}">暂无数据</td></tr>`;
+  $('all').checked=visible.length>0&&visible.every(r=>state.selected.has(r[CFG.key]));
+  $('all').onchange=e=>{visible.forEach(r=>e.target.checked?state.selected.add(r[CFG.key]):state.selected.delete(r[CFG.key]));renderList()};
+  document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?state.selected.add(el.dataset.check):state.selected.delete(el.dataset.check);renderList()});
+  document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{const r=ROWS.find(x=>x[CFG.key]===el.dataset.open);if(r)renderDetail(r)});
+  document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>{
+    const r=ROWS.find(x=>x[CFG.key]===el.dataset.id);if(!r)return;const act=el.dataset.act;
+    if(act==='edit')openForm(r);else if(act==='copy')openForm(r,true);else if(act==='delete')removeOne(r);else if(HOOKS.rowAction)HOOKS.rowAction(act,r);
+  });
+  $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${state.page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===state.size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${state.page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${state.page===pages?'disabled':''}>下一页</button></div>`;
+  $('pageSize').onchange=e=>{state.size=+e.target.value;state.page=1;renderList()};
+  $('prevPage').onclick=()=>{state.page--;renderList()};$('nextPage').onclick=()=>{state.page++;renderList()};
+}
+function blockMsgOf(r){if(HOOKS.deleteBlock)return HOOKS.deleteBlock(r);return USED.includes(r[CFG.key])?BLOCK_MSG:null}
+function removeOne(r){
+  const msg=blockMsgOf(r);if(msg){toast(msg);return}
+  ROWS=ROWS.filter(x=>x[CFG.key]!==r[CFG.key]);state.selected.delete(r[CFG.key]);renderList();
+}
+function removeSelected(){
+  if(!state.selected.size)return;
+  const picked=ROWS.filter(r=>state.selected.has(r[CFG.key]));
+  const blocked=picked.filter(r=>blockMsgOf(r));
+  const removable=picked.filter(r=>!blockMsgOf(r));
+  if(!removable.length){toast(blocked.length?blockMsgOf(blocked[0]):'所选记录不可删除。');return}
+  ROWS=ROWS.filter(r=>!removable.includes(r));
+  state.selected.clear();renderList();
+  if(blocked.length)toast('有 '+blocked.length+' 条记录不可删除，未删除。');
+}
+function parseCsv(text){const rows=[];let cur=[],val='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){val+='"';i++}else if(c==='"'){q=false}else val+=c}else if(c==='"'){q=true}else if(c===','){cur.push(val);val=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;cur.push(val);rows.push(cur);cur=[];val=''}else val+=c}if(val||cur.length){cur.push(val);rows.push(cur)}return rows.filter(r=>r.some(x=>x!==''))}
+function importCsv(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.csv,text/csv';
+  inp.onchange=()=>{const f=inp.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{
+    try{
+      const lines=parseCsv(String(reader.result).replace(/^\ufeff/,''));if(lines.length<2){toast('导入文件没有数据行。');return}
+      const heads=lines[0].map(x=>x.trim());const idx={};CFG.columns.forEach(c=>{const i=heads.indexOf(c.label);if(i>=0)idx[c.key]=i});
+      if(!Object.keys(idx).length){toast('导入文件表头与列表字段不匹配。');return}
+      let bad=0;
+      for(let i=1;i<lines.length;i++){
+        const ln=lines[i];const obj={};CFG.columns.forEach(c=>{if(idx[c.key]!=null)obj[c.key]=ln[idx[c.key]]??''});
+        const missing=(CFG.importRequired||[]).some(k=>!String(obj[k]??'').trim());
+        if(missing){bad++;continue}
+        CFG.fields.forEach(f=>{if(f.readonly&&!obj[f.key]){if(f.key==='plant')obj[f.key]=currentPlant();else if(f.key==='createdBy')obj[f.key]=CURRENT_USER;else if(f.key==='createdAt')obj[f.key]=now();else if(f.key==='version')obj[f.key]='V1.0';else if(f.key==='access'||f.key==='dataStatus'||f.key==='review')obj[f.key]=f.options&&f.options[0]||'';else obj[f.key]=''}});
+        if(CFG.fields.some(f=>f.key==='status'&&f.type==='switch'))obj.status=obj.status==='停用'?'停用':'启用';
+        if(!obj.code||ROWS.some(r=>r.code===obj.code))obj.code=genCode();
+        if(HOOKS.beforeImport)HOOKS.beforeImport(obj);
+        ROWS.push(obj);
+      }
+      state.page=1;renderList();if(bad)toast('有 '+bad+' 行缺少必填字段，已跳过。');
+    }catch(e){toast('导入文件解析失败，请检查CSV格式。')}
+  };reader.readAsText(f,'utf-8')};inp.click();
+}
+function exportCsv(){const data=filtered();const lines=[CFG.columns.map(c=>c.label),...data.map(r=>CFG.columns.map(c=>String(Array.isArray(r[c.key])?r[c.key].join('、'):(r[c.key]??''))))];const csv='\ufeff'+lines.map(l=>l.map(x=>`"${x.replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=CFG.title+'.csv';a.click();URL.revokeObjectURL(a.href)}
+function stage(title,items){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(items);$('form').scrollTop=0}
+function showList(){state.draft=null;state.isCopy=false;state.editingId=null;$('title').textContent=CFG.title;$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;renderList();if(HOOKS.afterList)HOOKS.afterList()}
+function valText(v){if(Array.isArray(v))return v.length?v.join('、'):'—';return v===''||v==null?'—':v}
+function layoutFields(fields){const out=(fields||[]).map(f=>Object.assign({},f));let col=0,rowStart=0;for(let i=0;i<out.length;i++){let sp=Math.max(1,Math.min(3,out[i].span||1));if(col+sp>3){if(i>rowStart){out[i-1].span=(out[i-1].span||1)+(3-col)}col=0;rowStart=i}out[i].span=Math.max(1,Math.min(3,sp));col=(col+out[i].span)%3}if(col>0&&out.length){out[out.length-1].span=Math.min(3,(out[out.length-1].span||1)+(3-col))}return out}
+function staticGrid(fields,r){fields=layoutFields(fields);return `<div class="grid">${fields.map(f=>`<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${esc(f.label)}</label><div class="value"><span class="mtext">${esc(valText(r[f.key]))}</span></div></div>`).join('')}</div>`}
+function renderDetail(r){
+  stage(CFG.title+'详情',[button('返回列表',showList,'vc-btn')].concat(HOOKS.detailActions?HOOKS.detailActions(r):[]));
+  if(HOOKS.detail){$('form').innerHTML=HOOKS.detail(r);if(HOOKS.bindDetail)HOOKS.bindDetail(r);return}
+  $('form').innerHTML='<div class="vc-section-head"><h2>基础信息</h2></div>'+staticGrid(CFG.fields,r);
+  if(HOOKS.afterDetail){$('form').insertAdjacentHTML('beforeend',HOOKS.afterDetail(r));if(HOOKS.bindDetail)HOOKS.bindDetail(r)}
+}
+function fieldControl(f,v,ro){
+  const id='f-'+f.key;const dis=ro?'readonly tabindex="-1"':'';
+  if(f.type==='select'){if(ro)return `<span class="mtext">${esc(valText(v))}</span>`;return `<select class="vc-select" id="${id}">${f.allowEmpty?`<option value="">${esc(f.emptyText||'')}</option>`:''}${f.options.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`}
+  if(f.type==='checks'){const arr=Array.isArray(v)?v:[];return `<div class="checks">${f.options.map(o=>`<label class="chk"><input type="checkbox" data-check-field="${f.key}" value="${esc(o)}" ${arr.includes(o)?'checked':''}>${esc(o)}</label>`).join('')}</div>`}
+  if(f.type==='switch'){const on=v!=='停用';return `<button class="vc-switch ${on?'is-on':''}" type="button" role="switch" aria-checked="${on}" id="${id}" aria-label="${on?'启用':'停用'}" data-switch></button>`}
+  if(f.type==='textarea')return `<textarea class="vc-textarea" id="${id}" placeholder="${ro?'':(f.placeholder||'请输入')}" ${dis}>${esc(v??'')}</textarea>`;
+  return `<input class="vc-input" id="${id}" value="${esc(v??'')}" placeholder="${ro?'':(f.placeholder||'请输入')}" ${dis}>`;
+}
+function fieldForm(f,d){const ro=!!f.readonly;return `<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${f.required?'<span class="required">*</span>':''}${esc(f.label)}</label><div class="value">${fieldControl(f,d[f.key],ro)}</div></div>`}
+function openForm(row,isCopy){
+  const isNew=!row;state.isCopy=!!isCopy;
+  if(isNew)state.draft=HOOKS.newDraft?HOOKS.newDraft():JSON.parse(JSON.stringify(CFG.defaults||{}));
+  else{state.draft=JSON.parse(JSON.stringify(row));if(isCopy){state.draft.code='';state.draft.status='停用';state.draft.version='V1.0';state.draft.createdAt='';state.draft.createdBy=CURRENT_USER;state.draft.plant=currentPlant()}}
+  state.editingId=(isNew||isCopy)?null:row[CFG.key];
+  const title=HOOKS.formTitle?HOOKS.formTitle(isNew,isCopy,row):(isCopy?'新增'+CFG.title:(isNew?'新增'+CFG.title:'编辑'+CFG.title));
+  stage(title,[button('返回列表',showList,'vc-btn'),button('保存',saveForm,'vc-btn vc-btn--primary')]);
+  $('form').innerHTML='<div class="vc-section-head"><h2>基础信息</h2></div><div class="grid">'+layoutFields(CFG.fields).map(f=>fieldForm(f,state.draft)).join('')+'</div><p class="vc-error" id="error" role="alert"></p>';
+  $('form').querySelectorAll('[data-switch]').forEach(b=>b.onclick=()=>{b.classList.toggle('is-on');b.setAttribute('aria-checked',String(b.classList.contains('is-on')));b.setAttribute('aria-label',b.classList.contains('is-on')?'启用':'停用')});
+  if(HOOKS.bindForm)HOOKS.bindForm(state.draft,isNew);
+}
+function collectForm(){
+  const d=state.draft;CFG.fields.forEach(f=>{if(f.type==='checks'){d[f.key]=[...$('form').querySelectorAll(`[data-check-field="${f.key}"]:checked`)].map(x=>x.value);return}const el=$('f-'+f.key);if(!el)return;if(f.type==='switch')d[f.key]=el.classList.contains('is-on')?'启用':'停用';else d[f.key]=el.value});
+  return d;
+}
+function showError(msg){const e=$('error');if(e){e.textContent=msg;e.scrollIntoView({block:'center'})}}
+function saveForm(){
+  const d=collectForm();
+  for(const f of CFG.fields){if(f.required&&f.type!=='switch'&&!String(d[f.key]??'').trim()){showError('请填写：'+f.label);return}}
+  if(HOOKS.validate){const msg=HOOKS.validate(d);if(msg){showError(msg);return}}
+  if(!d[CFG.key])d[CFG.key]=genCode();
+  if(ROWS.some(r=>r[CFG.key]===d[CFG.key]&&r[CFG.key]!==state.editingId)){showError(CFG.title+'编码已存在');return}
+  if(!d.createdBy)d.createdBy=CURRENT_USER;
+  if(!d.createdAt)d.createdAt=now();
+  if(!d.plant)d.plant=currentPlant();
+  if(HOOKS.prepareSave)HOOKS.prepareSave(d,state);
+  const idx=state.editingId?ROWS.findIndex(r=>r[CFG.key]===state.editingId):-1;
+  if(idx>=0)ROWS[idx]=d;else ROWS.unshift(d);
+  showList();
+}
+const fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const r2=n=>Math.round((Number(n)||0)*100)/100;
+const pct=(cur,prev)=>prev?r2((cur-prev)/prev*100):null;
+window.HOOKS={
+  newDraft:()=>Object.assign({},CFG.defaults,{plant:currentPlant(),createdBy:CURRENT_USER,createdAt:'',reviewer:'',reviewedAt:''}),
+  beforeImport:(obj)=>{if(!obj.status)obj.status='草稿';if(!obj.review)obj.review='待复核';if(!obj.version)obj.version='V1.0';},
+  rowActions:(r)=>CFG.rowActions.filter(a=>a.act!=='review'||r.review!=='已复核'),
+  rowAction:(act,r)=>{
+    if(act!=='review')return;
+    r.review='已复核';r.reviewer=CURRENT_USER;r.reviewedAt=now();
+    if(r.status==='草稿')r.status='待生效';
+    renderList();
+  },
+  deleteBlock:(r)=>(r.review==='已复核'||r.status==='生效中')?'已复核或生效中的费率版本不可删除，历史版本需保留。':null,
+  validate:(d)=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d.effective||'').trim()))return '生效时间格式应为 YYYY-MM-DD';
+    if(String(d.endDate||'').trim()&&!/^\d{4}-\d{2}-\d{2}$/.test(String(d.endDate||'').trim()))return '失效时间格式应为 YYYY-MM-DD';
+    if(String(d.endDate||'').trim()&&d.endDate<d.effective)return '失效时间不能早于生效时间';
+    const ps=[['peakPrice','峰电价'],['flatPrice','平电价'],['valleyPrice','谷电价']];
+    for(const [k,label] of ps){const v=String(d[k]||'').trim();if(!/^\d+(\.\d+)?$/.test(v)||Number(v)<=0)return label+'请输入大于0的数值'}
+    return null;
+  },
+  detailActions:(r)=>[button('导出核算',()=>exportCalc(r),'vc-btn')],
+  detail:(r)=>{
+    state.detailRow=r;
+    return '<div class="vc-tabs"><button class="vc-tabs__item vc-tabs__item--active" type="button" data-tab="cfg">费率配置</button><button class="vc-tabs__item" type="button" data-tab="calc">电费核算</button></div>'
+      +'<div class="tab-panel" id="tab-cfg"><div class="vc-section-head"><h2>基础信息</h2></div>'+staticGrid(CFG.fields,r)+'</div>'
+      +'<div class="tab-panel" id="tab-calc" hidden>'+calcHtml(r)+'</div>';
+  },
+  bindDetail:(r)=>{
+    $('form').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+      $('form').querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('vc-tabs__item--active',x===b));
+      $('tab-cfg').hidden=b.dataset.tab!=='cfg';$('tab-calc').hidden=b.dataset.tab!=='calc';
+    });
+  }
+};
+const CALC_MONTHS=[{key:'2026-10',label:'2026年10月',kwh:718600},{key:'2026-11',label:'2026年11月',kwh:723000},{key:'2026-12',label:'2026年12月（1—28日）',kwh:714200}];
+const CALC_SHARES={peak:0.32,flat:0.38,valley:0.30};
+function calcData(r){
+  const pk=Number(r.peakPrice)||0,pf=Number(r.flatPrice)||0,pv=Number(r.valleyPrice)||0;
+  return CALC_MONTHS.map(m=>{
+    const peakKwh=Math.round(m.kwh*CALC_SHARES.peak),flatKwh=Math.round(m.kwh*CALC_SHARES.flat),valleyKwh=m.kwh-peakKwh-flatKwh;
+    const peakFee=r2(peakKwh*pk),flatFee=r2(flatKwh*pf),valleyFee=r2(valleyKwh*pv),total=r2(peakFee+flatFee+valleyFee);
+    return {key:m.key,label:m.label,kwh:m.kwh,peakKwh,flatKwh,valleyKwh,peakFee,flatFee,valleyFee,total,avg:r2(total/m.kwh),pk,pf,pv};
+  });
+}
+function calcHtml(r){
+  const data=calcData(r),cur=data[data.length-1],prev=data[data.length-2],chg=pct(cur.total,prev.total);
+  const kpis=[
+    {k:'本期电费（'+cur.label+'）',v:fmt(cur.total),u:'元',s:'按本版本时段电价试算'},
+    {k:'本期用电量',v:fmt(cur.kwh),u:'kWh',s:'取自分时用电演示数据'},
+    {k:'平均电价',v:cur.avg.toFixed(4),u:'元/kWh',s:'电费 ÷ 用电量'},
+    {k:'较上期变化',v:(chg>0?'+':'')+chg.toFixed(1),u:'%',s:prev.label+' '+fmt(prev.total)+' 元'}
+  ];
+  let html='<div class="calc-kpis">'+kpis.map(c=>`<div class="calc-kpi"><div class="k">${esc(c.k)}</div><div class="v">${esc(c.v)}<small>${esc(c.u)}</small></div><div class="s">${esc(c.s)}</div></div>`).join('')+'</div>';
+  const rows=[['峰段',cur.peakKwh,cur.pk,cur.peakFee],['平段',cur.flatKwh,cur.pf,cur.flatFee],['谷段',cur.valleyKwh,cur.pv,cur.valleyFee]];
+  let detail='<div class="calc-panel"><h3>电费明细 · '+esc(cur.label)+'</h3><div class="table-scroll"><table class="vc-table"><thead><tr><th>时段</th><th class="vc-table__num">电量(kWh)</th><th class="vc-table__num">电价(元/kWh)</th><th class="vc-table__num">电费(元)</th><th class="vc-table__num">占比</th></tr></thead><tbody>'
+    +rows.map(([n,kwh,p,fee])=>`<tr><td>${n}</td><td class="vc-table__num">${fmt(kwh)}</td><td class="vc-table__num">${Number(p).toFixed(4)}</td><td class="vc-table__num">${fmt(fee)}</td><td class="vc-table__num">${(fee/cur.total*100).toFixed(1)}%</td></tr>`).join('')
+    +`<tr><td><b>合计</b></td><td class="vc-table__num">${fmt(cur.kwh)}</td><td class="vc-table__num">${cur.avg.toFixed(4)}</td><td class="vc-table__num"><b>${fmt(cur.total)}</b></td><td class="vc-table__num">100.0%</td></tr>`
+    +'</tbody></table></div></div>';
+  const W=480,H=160,L=56,R=20,T=20,B=30;const vals=data.map(d=>d.total);let lo=Math.min(...vals)*0.9,hi=Math.max(...vals)*1.08;
+  const x=i=>L+(W-L-R)*(data.length===1?0.5:i/(data.length-1)),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let svg=`<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="期间电费趋势">`;
+  svg+='<polyline points="'+data.map((d,i)=>x(i).toFixed(1)+','+y(d.total).toFixed(1)).join(' ')+'"/>';
+  data.forEach((d,i)=>{const curM=d.key===cur.key;svg+=`<circle class="pt ${curM?'cur':''}" cx="${x(i).toFixed(1)}" cy="${y(d.total).toFixed(1)}" r="${curM?5:4}"/><text class="val" x="${x(i).toFixed(1)}" y="${(y(d.total)-9).toFixed(1)}" text-anchor="middle">${fmt(d.total)}</text><text class="xlab" x="${x(i).toFixed(1)}" y="${H-10}" text-anchor="middle">${esc(d.label)}</text>`});
+  svg+='</svg>';
+  let trend='<div class="calc-panel"><h3>期间趋势与对比</h3><div class="table-scroll"><table class="vc-table"><thead><tr><th>月份</th><th class="vc-table__num">用电量(kWh)</th><th class="vc-table__num">电费(元)</th><th class="vc-table__num">平均电价</th><th class="vc-table__num">较上期</th></tr></thead><tbody>'
+    +data.map((d,i)=>{const c=i>0?pct(d.total,data[i-1].total):null;return `<tr><td>${esc(d.label)}</td><td class="vc-table__num">${fmt(d.kwh)}</td><td class="vc-table__num">${fmt(d.total)}</td><td class="vc-table__num">${d.avg.toFixed(4)}</td><td class="vc-table__num">${c==null?'—':(c>0?'+':'')+c.toFixed(1)+'%'}</td></tr>`}).join('')
+    +'</tbody></table></div>'+svg+'</div>';
+  html+='<div class="calc-grid">'+detail+trend+'</div>';
+  html+='<p class="calc-note"><b>核算口径：</b>分时电费 = 峰段电量 × 峰电价 + 平段电量 × 平电价 + 谷段电量 × 谷电价。电量取自「分时用电」演示数据（峰 32%、平 38%、谷 30%），电价取自本费率版本，按适用范围内汇总电量试算；复核状态与复核人见基础信息。</p>';
+  return html;
+}
+function exportCalc(r){
+  const data=calcData(r),cur=data[data.length-1];
+  const lines=[[CFG.title+'电费核算'],[ '方案编码',r.code,'方案名称',r.name,'适用范围',r.scope,'生效时间',r.effective],[]];
+  lines.push(['月份','用电量(kWh)','峰段电费(元)','平段电费(元)','谷段电费(元)','合计电费(元)','平均电价(元/kWh)']);
+  data.forEach(d=>lines.push([d.label,d.kwh,d.peakFee,d.flatFee,d.valleyFee,d.total,d.avg.toFixed(4)]));
+  lines.push([],['本期明细 · '+cur.label],['时段','电量(kWh)','电价(元/kWh)','电费(元)']);
+  [['峰段',cur.peakKwh,cur.pk,cur.peakFee],['平段',cur.flatKwh,cur.pf,cur.flatFee],['谷段',cur.valleyKwh,cur.pv,cur.valleyFee],['合计',cur.kwh,cur.avg,cur.total]].forEach(x=>lines.push(x));
+  downloadCsv('分时电费核算_'+r.code+'.csv',lines);
+}
+function downloadCsv(filename,lines){const csv='\ufeff'+lines.map(l=>l.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href)}
+
+if(window.HOOKS)HOOKS=window.HOOKS;
+init();
+  </script>
+</body>
+</html>

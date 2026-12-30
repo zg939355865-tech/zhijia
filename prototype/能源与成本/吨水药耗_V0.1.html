@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>吨水药耗</title>
+  <!--
+    2026-12-28：依据用户提供的「能源与成本需求设计」生成，菜单依据 智驾_菜单页_V0.1.html「能源与成本／吨水药耗」。
+    页面职责：核算单位处理水量对应的药剂消耗——按药剂、周期和工艺单元核算吨水药耗；展示药剂用量、处理水量和计算结果；支持周期及工艺单元对比；显示计算口径和数据来源。
+    AI假设（待确认）：统计周期取2026年10月、11月、12月（12月按1—28日已发生日统计）；处理水量为演示数据（10月2,790千m³、11月2,760千m³、12月2,850千m³），各工艺单元按全厂处理水量核算；药剂用量取自「药耗分析」演示数据；吨水药耗单位为 药剂计量单位/千m³（kg/千m³ 等价于 g/m³，L/千m³ 单独标注）；异常/缺失为演示标注；样例数据为虚构演示数据。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .analysis{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px}
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;flex:none}
+    .kpi{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;padding:16px 18px;min-width:0}
+    .kpi__label{font-size:12px;color:var(--gray);line-height:1.4}
+    .kpi__value{margin-top:6px;font-family:var(--font-disp);font-size:26px;font-weight:700;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .kpi__unit{font-family:var(--font-ui);font-size:12px;font-weight:400;color:var(--gray);margin-left:4px}
+    .kpi__sub{margin-top:8px;font-size:12px;color:var(--gray);line-height:1.5}
+    .kpi__sub b{color:var(--teal);font-weight:600}
+    .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;padding:16px 18px;min-width:0}
+    .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .panel-head h2{position:relative;margin:0;padding-left:10px;font-size:14px;font-weight:600;line-height:1.5;color:var(--ink)}
+    .panel-head h2::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:3px;border-radius:2px;background:linear-gradient(180deg,var(--teal-web),var(--teal))}
+    .panel-head .sub{margin:3px 0 0 10px;font-size:12px;color:var(--gray);line-height:1.5}
+    .panel-head .ops{display:flex;gap:10px;align-items:center;flex:none}
+    .table-scroll{overflow-x:auto}
+    .table-scroll .vc-table{min-width:100%}
+    .table-scroll td.wrap{white-space:normal;line-height:1.6}
+    .empty-row td{height:90px;text-align:center;color:var(--gray)}
+    .trend-svg{display:block;width:100%;height:auto;max-height:240px}
+    .trend-svg .grid{stroke:var(--line-soft);stroke-width:1}
+    .trend-svg text{fill:var(--gray);font-size:11px}
+    .trend-svg polyline{fill:none;stroke:var(--teal-web);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+    .trend-svg .pt{fill:var(--panel-bg);stroke:var(--teal-web);stroke-width:2}
+    .trend-svg .pt.cur{fill:var(--gold-web);stroke:var(--gold-web)}
+    .trend-svg .val{fill:var(--ink);font-family:var(--font-mono);font-size:12px;font-weight:600}
+    .trend-svg .xlab{fill:var(--gray);font-size:12px}
+    .trend-svg .xlab.cur{fill:var(--ink);font-weight:600}
+    .bar-list{display:flex;flex-direction:column;gap:10px}
+    .bar-row{display:grid;grid-template-columns:150px minmax(0,1fr) 140px auto;gap:10px;align-items:center;font-size:12px;color:var(--gray)}
+    .bar-row .bar-name{color:var(--ink)}
+    .bar-track{height:10px;border-radius:5px;background:var(--bg-soft);overflow:hidden}
+    .bar-fill{height:100%;border-radius:5px;background:var(--teal-web)}
+    .bar-val{font-family:var(--font-mono);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .bar-pct{text-align:right;color:var(--gray);white-space:nowrap}
+    .note{margin:0;padding:10px 12px;border:1px solid var(--line-soft);border-radius:6px;background:var(--bg-soft);font-size:12px;color:var(--gray);line-height:1.7}
+    .note b{color:var(--ink);font-weight:600}
+    .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--gray);margin-top:8px}
+    .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+    .section-title{font-size:13px;font-weight:600;margin:14px 0 8px;color:var(--ink)}
+    .vc-modal{width:min(780px,94vw);position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;background:var(--panel-bg);border-radius:8px;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(15,23,42,.18)}
+    .vc-modal[hidden],.vc-modal__mask[hidden]{display:none!important}
+    .vc-modal__head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line-soft)}
+    .vc-modal__body{padding:18px 20px;overflow:auto}
+    .vc-modal__close{border:0;background:none;color:var(--gray);font-size:16px;line-height:1;padding:2px 4px}
+    .modal-table{margin-top:0}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    @media(max-width:1100px){.grid2{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.kpi-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1>吨水药耗</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query" data-fields="3" data-ops-inline="true" data-ops-start="4"></section>
+    <div class="analysis" id="analysis">
+      <div class="kpi-grid" id="kpis"></div>
+      <div class="grid2">
+        <section class="panel" id="trendPanel"></section>
+        <section class="panel" id="comparePanel"></section>
+      </div>
+      <section class="panel" id="detailPanel"></section>
+      <section class="panel" id="notePanel"></section>
+    </div>
+  </main>
+  <script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function button(text,fn,cls=''){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=fn;return b}
+const fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const r2=n=>Math.round((Number(n)||0)*100)/100;
+const pct=(cur,prev)=>prev?r2((cur-prev)/prev*100):null;
+function deltaTag(d){if(d==null)return '—';const s=(d>0?'+':'')+d.toFixed(1)+'%';return s}
+function lineSvg(points,{label='',W=560,H=210,valFmt=v=>fmt(v),minV=null,maxV=null,valMode='all'}={}){
+  const L=56,R=24,T=24,B=36;
+  const vals=points.map(p=>p.v).filter(v=>v!=null);
+  if(!vals.length)return `<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><text x="${W/2}" y="${H/2}" text-anchor="middle">暂无数据</text></svg>`;
+  let lo=minV!=null?minV:Math.min(...vals),hi=maxV!=null?maxV:Math.max(...vals);
+  if(hi===lo){hi=lo+1}const pad=(hi-lo)*0.15;if(minV==null)lo-=pad;if(maxV==null)hi+=pad;
+  const x=i=>L+(W-L-R)*(points.length===1?0.5:i/(points.length-1));
+  const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let svg=`<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">`;
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);svg+=`<line class="grid" x1="${L}" y1="${yy.toFixed(1)}" x2="${W-R}" y2="${yy.toFixed(1)}"/><text x="${L-8}" y="${(yy+4).toFixed(1)}" text-anchor="end">${esc(valFmt(v))}</text>`}
+  const seg=points.filter(p=>p.v!=null);
+  if(seg.length>1)svg+='<polyline points="'+seg.map(p=>x(points.indexOf(p)).toFixed(1)+','+y(p.v).toFixed(1)).join(' ')+'"/>';
+  points.forEach((p,i)=>{if(p.v==null){svg+=`<text x="${x(i).toFixed(1)}" y="${H-12}" text-anchor="middle" class="xlab">${esc(p.label)}</text><text x="${x(i).toFixed(1)}" y="${(H-T-B+24).toFixed(1)}" text-anchor="middle" class="xlab">缺失</text>`;return}const cur=!!p.cur;const showVal=valMode==='all'||(valMode==='cur'&&cur);svg+=`<circle class="pt ${cur?'cur':''}" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${cur?5:4}"/>${showVal?`<text class="val" x="${x(i).toFixed(1)}" y="${(y(p.v)-10).toFixed(1)}" text-anchor="middle">${esc(valFmt(p.v))}</text>`:''}<text class="xlab ${cur?'cur':''}" x="${x(i).toFixed(1)}" y="${H-12}" text-anchor="middle">${esc(p.label)}</text>`});
+  svg+='</svg>';return svg;
+}
+function barList(rows){return '<div class="bar-list">'+rows.map(r=>{const max=r.max||Math.max(...rows.map(x=>x.value),1);const w=max?Math.max(2,Math.round(r.value/max*100)):0;return `<div class="bar-row"><span class="bar-name">${esc(r.name)}</span><span class="bar-track"><span class="bar-fill" style="display:block;width:${w}%"></span></span><span class="bar-val">${esc(r.text)}</span><span class="bar-pct">${esc(r.pct||'')}</span></div>`}).join('')+'</div>'}
+function dailySeries(total,days,seed=0){const w=[];let s=0;for(let i=0;i<days;i++){const v=1+0.08*Math.sin((i+seed)*0.7)+0.04*Math.cos((i+seed)*1.9)+((i%7===5||i%7===6)?-0.06:0);w.push(v);s+=v}return w.map(v=>Math.round(total*v/s))}
+function downloadCsv(filename,lines){const csv='\ufeff'+lines.map(l=>l.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href)}
+function bindModal(maskId,dialogId,closeId){const mask=$(maskId),dlg=$(dialogId);const close=()=>{mask.hidden=true;dlg.hidden=true};$(closeId).onclick=close;mask.onclick=close;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close()});return {open:()=>{mask.hidden=false;dlg.hidden=false},close}}
+
+const PERIODS=[{key:'2026-10',label:'2026年10月',days:31},{key:'2026-11',label:'2026年11月',days:30},{key:'2026-12',label:'2026年12月（1—28日）',days:28}];
+const PROCESS_UNITS=['预处理单元','生化处理单元','深度处理单元','污泥处理单元','除臭单元'];
+const DRUGS=[
+  {code:'YH001',name:'聚合氯化铝（PAC）',unit:'kg',process:'深度处理单元',source:'加药间PAC计量泵流量计',totals:{'2026-10':44600,'2026-11':45200,'2026-12':46800},status:{'2026-10':'正常','2026-11':'正常','2026-12':'正常'},note:''},
+  {code:'YH002',name:'阴离子PAM',unit:'kg',process:'污泥处理单元',source:'脱水机房PAM制备装置计量',totals:{'2026-10':1280,'2026-11':1310,'2026-12':1260},status:{'2026-10':'正常','2026-11':'正常','2026-12':'正常'},note:''},
+  {code:'YH003',name:'乙酸钠',unit:'kg',process:'生化处理单元',source:'加药间乙酸钠储罐液位计',totals:{'2026-10':35800,'2026-11':36200,'2026-12':38500},status:{'2026-10':'正常','2026-11':'正常','2026-12':'异常'},note:'12月12日—14日用量突增，待核查'},
+  {code:'YH004',name:'次氯酸钠',unit:'L',process:'深度处理单元',source:'加药间次氯酸钠计量泵',totals:{'2026-10':12900,'2026-11':13100,'2026-12':12400},status:{'2026-10':'正常','2026-11':'正常','2026-12':'数据缺失'},note:'12月20日—22日计量数据缺失'},
+  {code:'YH005',name:'聚合硫酸铁（PFS）',unit:'kg',process:'深度处理单元',source:'加药间PFS计量泵',totals:{'2026-10':9500,'2026-11':9800,'2026-12':9600},status:{'2026-10':'正常','2026-11':'正常','2026-12':'正常'},note:'单元已停用，保留历史数据'},
+  {code:'YH006',name:'阳离子PAM',unit:'kg',process:'污泥处理单元',source:'脱水机房阳离子PAM制备装置计量',totals:{'2026-10':805,'2026-11':820,'2026-12':860},status:{'2026-10':'正常','2026-11':'正常','2026-12':'正常'},note:''}
+];
+const STATUS_TAG={'正常':'vc-tag--ok','异常':'vc-tag--err','数据缺失':'vc-tag--warn'};
+let query={period:'2026-12',drug:'',process:''};
+const curPeriod=()=>PERIODS.find(p=>p.key===query.period);
+function scopeDrugs(){return DRUGS.filter(d=>(!query.drug||d.name===query.drug)&&(!query.process||d.process===query.process))}
+function primaryOf(list){return list.length===1?list[0]:(list.find(d=>d.code==='YH001')||list[0])}
+const WATER={'2026-10':2790,'2026-11':2760,'2026-12':2850};
+const tpeOf=(d,key)=>d.totals[key]/WATER[key];
+function buildQuery(){
+  $('query').innerHTML=`
+    <div class="vc-search__item"><label for="q-period">统计周期</label><select class="vc-select" id="q-period">${PERIODS.slice().reverse().map(p=>`<option value="${p.key}" ${p.key===query.period?'selected':''}>${p.label}</option>`).join('')}</select></div>
+    <div class="vc-search__item"><label for="q-drug">药剂</label><select class="vc-select" id="q-drug"><option value="">全部</option>${DRUGS.map(d=>`<option value="${d.name}" ${d.name===query.drug?'selected':''}>${d.name}</option>`).join('')}</select></div>
+    <div class="vc-search__item"><label for="q-process">工艺单元</label><select class="vc-select" id="q-process"><option value="">全部</option>${PROCESS_UNITS.map(o=>`<option value="${o}" ${o===query.process?'selected':''}>${o}</option>`).join('')}</select></div>
+    <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>`;
+  $('reset').onclick=()=>{query={period:'2026-12',drug:'',process:''};buildQuery();render()};
+  $('search').onclick=()=>{query={period:$('q-period').value,drug:$('q-drug').value,process:$('q-process').value};render()};
+}
+function render(){renderKpis();renderTrend();renderCompare();renderDetail()}
+function renderKpis(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),prevP=idx>0?PERIODS[idx-1]:null,list=scopeDrugs(),primary=primaryOf(list);
+  const v=primary?tpeOf(primary,p.key):null,pv=primary&&prevP?tpeOf(primary,prevP.key):null,c=pv?pct(v,pv):null;
+  const cards=[
+    {label:'吨水药耗'+(primary?'（'+primary.name+'）':''),value:primary?v.toFixed(2):'—',unit:primary?primary.unit+'/千m³':'',sub:primary?esc((primary.process||'')+' · '+(p.label)):'当前筛选范围无数据'},
+    {label:'药剂用量',value:primary?fmt(primary.totals[p.key]):'—',unit:primary?primary.unit:'',sub:primary?esc(primary.name):'—'},
+    {label:'处理水量',value:fmt(WATER[p.key]),unit:'千m³',sub:'取自生产监测计量（演示）'},
+    {label:'较上期变化',value:c==null?'—':(c>0?'+':'')+c.toFixed(1),unit:'%',sub:pv==null?'无上期数据':`上期 ${pv.toFixed(2)} ${primary.unit}/千m³`}
+  ];
+  $('kpis').innerHTML=cards.map(c=>`<div class="kpi"><div class="kpi__label">${esc(c.label)}</div><div class="kpi__value">${esc(c.value)}<span class="kpi__unit">${esc(c.unit)}</span></div><div class="kpi__sub">${c.sub}</div></div>`).join('');
+}
+function renderTrend(){
+  const p=curPeriod(),primary=primaryOf(scopeDrugs());
+  if(!primary){$('trendPanel').innerHTML='<div class="panel-head"><div><h2>周期趋势</h2></div></div><p class="note">当前筛选范围暂无数据</p>';return}
+  const pts=PERIODS.map(pp=>({label:pp.label.replace('（1—28日）',''),v:tpeOf(primary,pp.key),cur:pp.key===p.key}));
+  $('trendPanel').innerHTML='<div class="panel-head"><div><h2>周期趋势</h2><p class="sub">'+esc(primary.name+' · 吨水药耗（'+primary.unit+'/千m³）')+'</p></div></div>'+lineSvg(pts,{label:'吨水药耗周期趋势',valFmt:v=>v.toFixed(2)});
+}
+function renderCompare(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),prevP=idx>0?PERIODS[idx-1]:null,list=scopeDrugs();
+  let html='<div class="panel-head"><div><h2>周期与工艺单元对比</h2><p class="sub">各药剂按周期对比 · 单位 '+esc('药剂单位/千m³')+'</p></div></div><div class="table-scroll"><table class="vc-table"><thead><tr><th>药剂</th><th>所属工艺单元</th><th>单位</th><th class="vc-table__num">10月</th><th class="vc-table__num">11月</th><th class="vc-table__num">12月</th><th class="vc-table__num">较上期</th><th>数据状态</th></tr></thead><tbody>';
+  html+=list.map(d=>{const c=prevP?pct(tpeOf(d,p.key),tpeOf(d,prevP.key)):null,st=d.status[p.key];return `<tr><td>${esc(d.name)}</td><td>${esc(d.process)}</td><td>${esc(d.unit)}/千m³</td><td class="vc-table__num">${tpeOf(d,'2026-10').toFixed(2)}</td><td class="vc-table__num">${tpeOf(d,'2026-11').toFixed(2)}</td><td class="vc-table__num">${tpeOf(d,'2026-12').toFixed(2)}</td><td class="vc-table__num">${c==null?'—':(c>0?'+':'')+c.toFixed(1)+'%'}</td><td><span class="vc-tag ${STATUS_TAG[st]||'vc-tag--info'}">${esc(st)}</span></td></tr>`}).join('')||'<tr class="empty-row"><td colspan="8">当前筛选范围暂无数据</td></tr>';
+  html+='</tbody></table></div>';
+  $('comparePanel').innerHTML=html;
+}
+function renderDetail(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),prevP=idx>0?PERIODS[idx-1]:null,list=scopeDrugs();
+  let html='<div class="panel-head"><div><h2>核算明细与计算口径</h2><p class="sub">'+esc(p.label)+' · 药剂用量、处理水量与吨水药耗</p></div></div><div class="table-scroll"><table class="vc-table"><thead><tr><th>药剂</th><th>所属工艺单元</th><th class="vc-table__num">药剂用量</th><th class="vc-table__num">处理水量(千m³)</th><th class="vc-table__num">吨水药耗</th><th>计算式</th><th>数据来源</th><th>数据状态</th></tr></thead><tbody>';
+  html+=list.map(d=>{const usage=d.totals[p.key],water=WATER[p.key],v=usage/water,st=d.status[p.key];return `<tr><td>${esc(d.name)}</td><td>${esc(d.process)}</td><td class="vc-table__num">${fmt(usage)} ${esc(d.unit)}</td><td class="vc-table__num">${fmt(water)}</td><td class="vc-table__num">${v.toFixed(2)} ${esc(d.unit)}/千m³</td><td class="vc-table__mono">${fmt(usage)} ÷ ${fmt(water)}</td><td>${esc(d.source)}</td><td><span class="vc-tag ${STATUS_TAG[st]||'vc-tag--info'}">${esc(st)}</span></td></tr>`}).join('')||'<tr class="empty-row"><td colspan="8">当前筛选范围暂无核算明细</td></tr>';
+  html+='</tbody></table></div>';
+  $('detailPanel').innerHTML=html;
+  $('notePanel').innerHTML='<div class="panel-head"><div><h2>计算口径与说明</h2></div></div><p class="note"><b>计算公式：</b>吨水药耗（'+esc('药剂单位/千m³')+'）= 药剂用量 ÷ 处理水量（千m³）；1 千m³ = 1,000 m³。<b>数据来源：</b>药剂用量取自「药耗分析」（药耗单元计量点），处理水量为全厂处理水量（取自生产监测计量）。<b>说明：</b>不同药剂计量单位不同（kg、L），按各自单位分别展示，不跨药剂合计；次氯酸钠按 L/千m³ 展示。</p>';
+}
+function exportCsv(){
+  const p=curPeriod(),idx=PERIODS.findIndex(x=>x.key===p.key),prevP=idx>0?PERIODS[idx-1]:null,list=scopeDrugs();
+  const lines=[['吨水药耗（'+p.label+'）'],['统计周期',p.label,'药剂',query.drug||'全部','工艺单元',query.process||'全部'],[]];
+  lines.push(['药剂','所属工艺单元','药剂用量','单位','处理水量(千m³)','吨水药耗('+'单位/千m³)', '较上期(%)','数据状态','计算式','数据来源']);
+  list.forEach(d=>{const usage=d.totals[p.key],v=usage/WATER[p.key],pv=prevP?tpeOf(d,prevP.key):null,c=pv?pct(v,pv):null;lines.push([d.name,d.process,usage,d.unit,WATER[p.key],v.toFixed(2),c==null?'':c.toFixed(1),d.status[p.key],usage+' ÷ '+WATER[p.key],d.source])});
+  downloadCsv('吨水药耗_'+p.key+'.csv',lines);
+}
+buildQuery();
+$('actions').replaceChildren(button('导出',exportCsv,'vc-btn'));
+render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>成本构成分析</title>
+  <!--
+    2026-12-28：依据用户提供的「能源与成本需求设计」生成，菜单依据 智驾_菜单页_V0.1.html「能源与成本／成本构成分析」。
+    页面职责：分析运营成本的组成和变化——按费用类别查看电费、药剂费及其他已确认成本；比较计划、实际或历史期间数据；登记成本差异说明和改进措施；支持按厂区或区域汇总及导出。
+    AI假设（待确认）：成本数据与「吨水成本」演示口径一致；计划成本为演示值（电费50.0万/49.5万/49.0万、药剂费14.5万/14.2万/14.0万、其他6.0万元）；“上期”取前一统计周期实际值，10月无上期；城北污水厂及江陵片区合计为虚构演示数据，仅用于验证按厂区/区域汇总；差异说明与改进措施登记采用页面视图表单，登记人取当前登录人、登记时间保存时写入；样例数据为虚构演示数据。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .analysis{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px}
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;flex:none}
+    .kpi{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;padding:16px 18px;min-width:0}
+    .kpi__label{font-size:12px;color:var(--gray);line-height:1.4}
+    .kpi__value{margin-top:6px;font-family:var(--font-disp);font-size:26px;font-weight:700;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .kpi__unit{font-family:var(--font-ui);font-size:12px;font-weight:400;color:var(--gray);margin-left:4px}
+    .kpi__sub{margin-top:8px;font-size:12px;color:var(--gray);line-height:1.5}
+    .kpi__sub b{color:var(--teal);font-weight:600}
+    .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;flex:none}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px;padding:16px 18px;min-width:0}
+    .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .panel-head h2{position:relative;margin:0;padding-left:10px;font-size:14px;font-weight:600;line-height:1.5;color:var(--ink)}
+    .panel-head h2::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:3px;border-radius:2px;background:linear-gradient(180deg,var(--teal-web),var(--teal))}
+    .panel-head .sub{margin:3px 0 0 10px;font-size:12px;color:var(--gray);line-height:1.5}
+    .panel-head .ops{display:flex;gap:10px;align-items:center;flex:none}
+    .table-scroll{overflow-x:auto}
+    .table-scroll .vc-table{min-width:100%}
+    .table-scroll td.wrap{white-space:normal;line-height:1.6}
+    .empty-row td{height:90px;text-align:center;color:var(--gray)}
+    .trend-svg{display:block;width:100%;height:auto;max-height:240px}
+    .trend-svg .grid{stroke:var(--line-soft);stroke-width:1}
+    .trend-svg text{fill:var(--gray);font-size:11px}
+    .trend-svg polyline{fill:none;stroke:var(--teal-web);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+    .trend-svg .pt{fill:var(--panel-bg);stroke:var(--teal-web);stroke-width:2}
+    .trend-svg .pt.cur{fill:var(--gold-web);stroke:var(--gold-web)}
+    .trend-svg .val{fill:var(--ink);font-family:var(--font-mono);font-size:12px;font-weight:600}
+    .trend-svg .xlab{fill:var(--gray);font-size:12px}
+    .trend-svg .xlab.cur{fill:var(--ink);font-weight:600}
+    .bar-list{display:flex;flex-direction:column;gap:10px}
+    .bar-row{display:grid;grid-template-columns:150px minmax(0,1fr) 140px auto;gap:10px;align-items:center;font-size:12px;color:var(--gray)}
+    .bar-row .bar-name{color:var(--ink)}
+    .bar-track{height:10px;border-radius:5px;background:var(--bg-soft);overflow:hidden}
+    .bar-fill{height:100%;border-radius:5px;background:var(--teal-web)}
+    .bar-val{font-family:var(--font-mono);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .bar-pct{text-align:right;color:var(--gray);white-space:nowrap}
+    .note{margin:0;padding:10px 12px;border:1px solid var(--line-soft);border-radius:6px;background:var(--bg-soft);font-size:12px;color:var(--gray);line-height:1.7}
+    .note b{color:var(--ink);font-weight:600}
+    .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--gray);margin-top:8px}
+    .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+    .section-title{font-size:13px;font-weight:600;margin:14px 0 8px;color:var(--ink)}
+    .vc-modal{width:min(780px,94vw);position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;background:var(--panel-bg);border-radius:8px;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(15,23,42,.18)}
+    .vc-modal[hidden],.vc-modal__mask[hidden]{display:none!important}
+    .vc-modal__head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line-soft)}
+    .vc-modal__body{padding:18px 20px;overflow:auto}
+    .vc-modal__close{border:0;background:none;color:var(--gray);font-size:16px;line-height:1;padding:2px 4px}
+    .modal-table{margin-top:0}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    @media(max-width:1100px){.grid2{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.kpi-grid{grid-template-columns:1fr}}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px;background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:8px}
+    .form .vc-section-head{margin:0 0 10px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px;width:100%}
+    .field .vc-textarea{width:100%;min-height:56px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-size:13px;resize:vertical}
+    .field.span2{grid-column:span 2}.field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly],.field>.value>.vc-select:disabled{background:transparent;border-color:transparent;color:var(--ink);opacity:1;pointer-events:none}
+    input:focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-error{margin:12px 0 0}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}}
+
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1 id="title">成本构成分析</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query" data-fields="3" data-ops-inline="true" data-ops-start="4"></section>
+    <div class="analysis" id="analysis">
+      <div class="kpi-grid" id="kpis"></div>
+      <div class="grid2">
+        <section class="panel" id="catPanel"></section>
+        <section class="panel" id="trendPanel"></section>
+      </div>
+      <section class="panel" id="diffPanel"></section>
+      <section class="panel" id="summaryPanel"></section>
+    </div>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function button(text,fn,cls=''){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=fn;return b}
+const fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const r2=n=>Math.round((Number(n)||0)*100)/100;
+const pct=(cur,prev)=>prev?r2((cur-prev)/prev*100):null;
+function deltaTag(d){if(d==null)return '—';const s=(d>0?'+':'')+d.toFixed(1)+'%';return s}
+function lineSvg(points,{label='',W=560,H=210,valFmt=v=>fmt(v),minV=null,maxV=null,valMode='all'}={}){
+  const L=56,R=24,T=24,B=36;
+  const vals=points.map(p=>p.v).filter(v=>v!=null);
+  if(!vals.length)return `<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><text x="${W/2}" y="${H/2}" text-anchor="middle">暂无数据</text></svg>`;
+  let lo=minV!=null?minV:Math.min(...vals),hi=maxV!=null?maxV:Math.max(...vals);
+  if(hi===lo){hi=lo+1}const pad=(hi-lo)*0.15;if(minV==null)lo-=pad;if(maxV==null)hi+=pad;
+  const x=i=>L+(W-L-R)*(points.length===1?0.5:i/(points.length-1));
+  const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let svg=`<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">`;
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);svg+=`<line class="grid" x1="${L}" y1="${yy.toFixed(1)}" x2="${W-R}" y2="${yy.toFixed(1)}"/><text x="${L-8}" y="${(yy+4).toFixed(1)}" text-anchor="end">${esc(valFmt(v))}</text>`}
+  const seg=points.filter(p=>p.v!=null);
+  if(seg.length>1)svg+='<polyline points="'+seg.map(p=>x(points.indexOf(p)).toFixed(1)+','+y(p.v).toFixed(1)).join(' ')+'"/>';
+  points.forEach((p,i)=>{if(p.v==null){svg+=`<text x="${x(i).toFixed(1)}" y="${H-12}" text-anchor="middle" class="xlab">${esc(p.label)}</text><text x="${x(i).toFixed(1)}" y="${(H-T-B+24).toFixed(1)}" text-anchor="middle" class="xlab">缺失</text>`;return}const cur=!!p.cur;const showVal=valMode==='all'||(valMode==='cur'&&cur);svg+=`<circle class="pt ${cur?'cur':''}" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${cur?5:4}"/>${showVal?`<text class="val" x="${x(i).toFixed(1)}" y="${(y(p.v)-10).toFixed(1)}" text-anchor="middle">${esc(valFmt(p.v))}</text>`:''}<text class="xlab ${cur?'cur':''}" x="${x(i).toFixed(1)}" y="${H-12}" text-anchor="middle">${esc(p.label)}</text>`});
+  svg+='</svg>';return svg;
+}
+function barList(rows){return '<div class="bar-list">'+rows.map(r=>{const max=r.max||Math.max(...rows.map(x=>x.value),1);const w=max?Math.max(2,Math.round(r.value/max*100)):0;return `<div class="bar-row"><span class="bar-name">${esc(r.name)}</span><span class="bar-track"><span class="bar-fill" style="display:block;width:${w}%"></span></span><span class="bar-val">${esc(r.text)}</span><span class="bar-pct">${esc(r.pct||'')}</span></div>`}).join('')+'</div>'}
+function dailySeries(total,days,seed=0){const w=[];let s=0;for(let i=0;i<days;i++){const v=1+0.08*Math.sin((i+seed)*0.7)+0.04*Math.cos((i+seed)*1.9)+((i%7===5||i%7===6)?-0.06:0);w.push(v);s+=v}return w.map(v=>Math.round(total*v/s))}
+function downloadCsv(filename,lines){const csv='\ufeff'+lines.map(l=>l.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href)}
+function bindModal(maskId,dialogId,closeId){const mask=$(maskId),dlg=$(dialogId);const close=()=>{mask.hidden=true;dlg.hidden=true};$(closeId).onclick=close;mask.onclick=close;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close()});return {open:()=>{mask.hidden=false;dlg.hidden=false},close}}
+
+const PERIODS=[{key:'2026-10',label:'2026年10月'},{key:'2026-11',label:'2026年11月'},{key:'2026-12',label:'2026年12月（1—28日）'}];
+const WATER={'2026-10':2790,'2026-11':2760,'2026-12':2850};
+const ELEC_KWH={'2026-10':718600,'2026-11':723000,'2026-12':714200};
+const PRICES={'2026-10':{peak:1.05,flat:0.62,valley:0.315},'2026-11':{peak:1.065,flat:0.632,valley:0.321},'2026-12':{peak:1.065,flat:0.632,valley:0.321}};
+const SHARES={peak:0.32,flat:0.38,valley:0.30};
+const OTHER={'2026-10':59800,'2026-11':60500,'2026-12':62000};
+const CHEM=[
+  {name:'聚合氯化铝（PAC）',unit:'kg',price:1.10,usage:{'2026-10':44600,'2026-11':45200,'2026-12':46800}},
+  {name:'阴离子PAM',unit:'kg',price:13.00,usage:{'2026-10':1280,'2026-11':1310,'2026-12':1260}},
+  {name:'阳离子PAM',unit:'kg',price:18.00,usage:{'2026-10':805,'2026-11':820,'2026-12':860}},
+  {name:'乙酸钠',unit:'kg',price:0.85,usage:{'2026-10':35800,'2026-11':36200,'2026-12':38500}},
+  {name:'次氯酸钠',unit:'L',price:1.35,usage:{'2026-10':12900,'2026-11':13100,'2026-12':12400}},
+  {name:'聚合硫酸铁（PFS）',unit:'kg',price:0.60,usage:{'2026-10':9500,'2026-11':9800,'2026-12':9600}}
+];
+function elecCost(key){const p=PRICES[key];return r2(ELEC_KWH[key]*(SHARES.peak*p.peak+SHARES.flat*p.flat+SHARES.valley*p.valley))}
+function chemItemCost(it,key){return r2(it.usage[key]*it.price)}
+function chemCost(key){return r2(CHEM.reduce((s,it)=>s+chemItemCost(it,key),0))}
+function costOf(key){const elec=elecCost(key),chem=chemCost(key),other=OTHER[key],total=r2(elec+chem+other),waterM3=WATER[key]*1000;return {key,elec,chem,other,total,waterM3,waterK:WATER[key],perTon:total/waterM3}}
+const PLAN_FIX={'2026-10':{elec:490000,chem:140000,other:60000},'2026-11':{elec:495000,chem:142000,other:60000},'2026-12':{elec:500000,chem:145000,other:60000}};
+const EXPLAN={elec:'电费',chem:'药剂费',other:'其他已确认费用'};
+const FACTORIES=[{name:'江陵污水厂',demo:false},{name:'城北污水厂',demo:true}];
+const DEMO_NORTH={elec:210000,chem:62000,other:28000,water:1200};
+let DIFF_NOTES=[
+  {id:1,category:'电费',period:'2026-12',basis:'计划',note:'12月按1—28日统计且除臭系统22日起停机，用电量低于计划水平。',measure:'跟踪除臭系统恢复后的用电变化，1月复核电量与电费预算偏差。',owner:'设备管理部 刘建国',due:'2027-01-15',remark:'',by:'张海峰',at:'2026-12-27 10:20:00'},
+  {id:2,category:'药剂费',period:'2026-12',basis:'计划',note:'PAC 单耗基本持平，次氯酸钠12月20—22日计量缺失影响核算。',measure:'补录次氯酸钠缺失数据，复核药剂采购单价与用量。',owner:'生产运行部 王强',due:'2027-01-10',remark:'',by:'张海峰',at:'2026-12-27 10:35:00'}
+];
+let query={period:'2026-12',basis:'计划',dim:'按厂区'};
+let view='analysis',draft=null;
+const curPeriod=()=>PERIODS.find(p=>p.key===query.period);
+function setActions(items){$('actions').replaceChildren(...items)}
+function buildQuery(){
+  $('query').innerHTML=`
+    <div class="vc-search__item"><label for="q-period">统计周期</label><select class="vc-select" id="q-period">${PERIODS.slice().reverse().map(p=>`<option value="${p.key}" ${p.key===query.period?'selected':''}>${p.label}</option>`).join('')}</select></div>
+    <div class="vc-search__item"><label for="q-basis">对比口径</label><select class="vc-select" id="q-basis">${['计划','上期'].map(o=>`<option value="${o}" ${o===query.basis?'selected':''}>${o}</option>`).join('')}</select></div>
+    <div class="vc-search__item"><label for="q-dim">汇总维度</label><select class="vc-select" id="q-dim">${['按厂区','按区域'].map(o=>`<option value="${o}" ${o===query.dim?'selected':''}>${o}</option>`).join('')}</select></div>
+    <div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>`;
+  $('reset').onclick=()=>{query={period:'2026-12',basis:'计划',dim:'按厂区'};buildQuery();render()};
+  $('search').onclick=()=>{query={period:$('q-period').value,basis:$('q-basis').value,dim:$('q-dim').value};render()};
+}
+function actualOf(key){const c=costOf(key);return {elec:c.elec,chem:c.chem,other:c.other,total:c.total,water:c.waterK,perTon:c.perTon}}
+function compareOf(key){
+  const act=actualOf(key);let cmp=null;
+  if(query.basis==='计划'){const p=PLAN_FIX[key];cmp={elec:p.elec,chem:p.chem,other:p.other};}
+  else{const idx=PERIODS.findIndex(x=>x.key===key);if(idx>0)cmp=actualOf(PERIODS[idx-1].key);}
+  if(cmp)cmp.total=r2(cmp.elec+cmp.chem+cmp.other);
+  return {act,cmp};
+}
+function render(){
+  if(view==='form')return;
+  $('title').textContent='成本构成分析';$('query').hidden=false;$('analysis').hidden=false;$('form').hidden=true;
+  setActions([button('导出',exportCsv,'vc-btn')]);
+  renderKpis();renderCat();renderTrend();renderDiff();renderSummary();
+}
+function renderKpis(){
+  const p=curPeriod(),{act,cmp}=compareOf(p.key);
+  const diff=cmp?r2(act.total-cmp.total):null,rate=cmp?pct(act.total,cmp.total):null;
+  const cards=[
+    {label:'成本总额（实际）',value:fmt(act.total),unit:'元',sub:esc(p.label)},
+    {label:'对比期金额（'+esc(query.basis)+'）',value:cmp?fmt(cmp.total):'—',unit:'元',sub:cmp?'同口径汇总':'无对比期数据'},
+    {label:'差异额',value:diff==null?'—':(diff>0?'+':diff<0?'-':'')+fmt(Math.abs(diff)),unit:'元',sub:rate==null?'—':`差异率 ${(rate>0?'+':'')+rate.toFixed(1)}%`},
+    {label:'吨水成本',value:act.perTon.toFixed(3),unit:'元/m³',sub:`处理水量 ${fmt(act.water)} 千m³`}
+  ];
+  $('kpis').innerHTML=cards.map(c=>`<div class="kpi"><div class="kpi__label">${esc(c.label)}</div><div class="kpi__value">${esc(c.value)}<span class="kpi__unit">${esc(c.unit)}</span></div><div class="kpi__sub">${c.sub}</div></div>`).join('');
+}
+function renderCat(){
+  const p=curPeriod(),{act,cmp}=compareOf(p.key);
+  let html='<div class="panel-head"><div><h2>费用类别构成对比</h2><p class="sub">'+esc(p.label+' · 对比口径：'+query.basis)+'</p></div></div><div class="table-scroll"><table class="vc-table"><thead><tr><th>费用类别</th><th class="vc-table__num">本期实际(元)</th><th class="vc-table__num">'+esc(query.basis)+'(元)</th><th class="vc-table__num">差异额(元)</th><th class="vc-table__num">差异率</th><th class="vc-table__num">占比</th><th>判断</th></tr></thead><tbody>';
+  ['elec','chem','other'].forEach(k=>{
+    const a=act[k],b=cmp?cmp[k]:null,d=b==null?null:r2(a-b),r=b?pct(a,b):null;
+    const judge=d==null?'—':d<0?'<span class="vc-tag vc-tag--ok">节约</span>':d>0?'<span class="vc-tag vc-tag--err">超支</span>':'<span class="vc-tag vc-tag--muted">持平</span>';
+    html+=`<tr><td>${EXPLAN[k]}</td><td class="vc-table__num">${fmt(a)}</td><td class="vc-table__num">${b==null?'—':fmt(b)}</td><td class="vc-table__num">${d==null?'—':(d>0?'+':'')+fmt(d)}</td><td class="vc-table__num">${r==null?'—':(r>0?'+':'')+r.toFixed(1)+'%'}</td><td class="vc-table__num">${(a/act.total*100).toFixed(1)}%</td><td>${judge}</td></tr>`;
+  });
+  html+=`<tr><td><b>合计</b></td><td class="vc-table__num"><b>${fmt(act.total)}</b></td><td class="vc-table__num">${cmp?fmt(cmp.total):'—'}</td><td class="vc-table__num">${cmp?(r2(act.total-cmp.total)>0?'+':'')+fmt(r2(act.total-cmp.total)):'—'}</td><td class="vc-table__num">${cmp?((pct(act.total,cmp.total)>0?'+':'')+pct(act.total,cmp.total).toFixed(1)+'%'):'—'}</td><td class="vc-table__num">100.0%</td><td>—</td></tr>`;
+  html+='</tbody></table></div>';
+  $('catPanel').innerHTML=html;
+}
+function renderTrend(){
+  const p=curPeriod();
+  const pts=PERIODS.map(pp=>({label:pp.label.replace('（1—28日）',''),v:actualOf(pp.key).total,cur:pp.key===p.key}));
+  $('trendPanel').innerHTML='<div class="panel-head"><div><h2>期间趋势</h2><p class="sub">成本总额（元）· 2026年10月—12月实际</p></div></div>'+lineSvg(pts,{label:'成本总额期间趋势',valFmt:v=>fmt(Math.round(v))});
+}
+function renderDiff(){
+  const p=curPeriod(),list=DIFF_NOTES.filter(d=>d.period===p.key).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  let html='<div class="panel-head"><div><h2>差异说明与改进措施</h2><p class="sub">'+esc(p.label)+' · 登记成本差异说明与改进措施</p></div><div class="ops"><button class="vc-btn" type="button" id="regBtn">登记</button></div></div><div class="table-scroll"><table class="vc-table"><thead><tr><th>费用类别</th><th>对比口径</th><th>差异说明</th><th>改进措施</th><th>责任人</th><th>计划完成时间</th><th>登记人</th><th>登记时间</th></tr></thead><tbody>';
+  html+=list.map(d=>`<tr><td>${esc(d.category)}</td><td>${esc(d.basis)}</td><td class="wrap">${esc(d.note)}</td><td class="wrap">${esc(d.measure)}</td><td>${esc(d.owner)}</td><td class="vc-table__mono">${esc(d.due)}</td><td>${esc(d.by)}</td><td class="vc-table__mono">${esc(d.at)}</td></tr>`).join('')||'<tr class="empty-row"><td colspan="8">本期暂无登记记录，可点击“登记”补充差异说明与改进措施</td></tr>';
+  html+='</tbody></table></div>';
+  $('diffPanel').innerHTML=html;
+  $('regBtn').onclick=openReg;
+}
+function renderSummary(){
+  const p=curPeriod(),{act}=compareOf(p.key);
+  let rows=[];
+  if(query.dim==='按厂区'){
+    rows=[{name:'江陵污水厂',elec:act.elec,chem:act.chem,other:act.other,total:act.total,water:act.water},{name:'城北污水厂（演示）',elec:DEMO_NORTH.elec,chem:DEMO_NORTH.chem,other:DEMO_NORTH.other,total:DEMO_NORTH.elec+DEMO_NORTH.chem+DEMO_NORTH.other,water:DEMO_NORTH.water}];
+  }else{
+    const t={elec:act.elec+DEMO_NORTH.elec,chem:act.chem+DEMO_NORTH.chem,other:act.other+DEMO_NORTH.other,water:act.water+DEMO_NORTH.water};t.total=t.elec+t.chem+t.other;
+    rows=[{name:'江陵片区合计（含江陵污水厂、城北污水厂）',...t}];
+  }
+  let html='<div class="panel-head"><div><h2>'+esc(query.dim+'汇总')+'</h2><p class="sub">'+esc(p.label)+' · 按厂区或区域汇总</p></div></div><div class="table-scroll"><table class="vc-table"><thead><tr><th>汇总范围</th><th class="vc-table__num">成本总额(元)</th><th class="vc-table__num">吨水成本(元/m³)</th><th class="vc-table__num">电费(元)</th><th class="vc-table__num">药剂费(元)</th><th class="vc-table__num">其他(元)</th><th class="vc-table__num">电费占比</th></tr></thead><tbody>';
+  html+=rows.map(r=>`<tr><td>${esc(r.name)}</td><td class="vc-table__num">${fmt(r.total)}</td><td class="vc-table__num">${(r.total/(r.water*1000)).toFixed(3)}</td><td class="vc-table__num">${fmt(r.elec)}</td><td class="vc-table__num">${fmt(r.chem)}</td><td class="vc-table__num">${fmt(r.other)}</td><td class="vc-table__num">${(r.elec/r.total*100).toFixed(1)}%</td></tr>`).join('');
+  html+='</tbody></table></div>';
+  $('summaryPanel').innerHTML=html;
+}
+function diffFor(category,period,basis){
+  const {act,cmp}=compareOf(period);
+  if(!cmp)return null;
+  const map={'电费':'elec','药剂费':'chem','其他已确认费用':'other'};
+  const k=map[category];return r2(act[k]-cmp[k]);
+}
+function openReg(){
+  view='form';draft={category:'电费',period:query.period,basis:query.basis,note:'',measure:'',owner:'',due:'',remark:''};
+  renderForm();
+}
+function renderForm(){
+  $('title').textContent='登记成本差异说明';$('query').hidden=true;$('analysis').hidden=true;$('form').hidden=false;
+  setActions([button('返回列表',showList,'vc-btn'),button('保存',saveForm,'vc-btn vc-btn--primary')]);
+  const d=draft,p=PERIODS.find(x=>x.key===d.period);
+  const catOpts=['电费','药剂费','其他已确认费用'].map(o=>`<option value="${o}" ${o===d.category?'selected':''}>${o}</option>`).join('');
+  $('form').innerHTML=`<div class="vc-section-head"><h2>基础信息</h2></div><div class="grid">
+    <div class="field"><label><span class="required">*</span>费用类别</label><div class="value"><select class="vc-select" id="f-category">${catOpts}</select></div></div>
+    <div class="field"><label>统计周期</label><div class="value"><span class="mtext">${esc(p.label)}</span></div></div>
+    <div class="field"><label>对比口径</label><div class="value"><span class="mtext">${esc(d.basis)}</span></div></div>
+    <div class="field"><label>差异额(元)</label><div class="value"><span class="mtext" id="diffVal">${diffFor(d.category,d.period,d.basis)==null?'—':diffFor(d.category,d.period,d.basis)>0?'+'+fmt(diffFor(d.category,d.period,d.basis)):fmt(diffFor(d.category,d.period,d.basis))}</span></div></div>
+    <div class="field"><label>登记人</label><div class="value"><span class="mtext">${esc(CURRENT_USER)}</span></div></div>
+    <div class="field"><label>登记时间</label><div class="value"><span class="mtext">保存后自动写入</span></div></div>
+    <div class="field span3"><label><span class="required">*</span>差异说明</label><div class="value"><textarea class="vc-textarea" id="f-note" placeholder="请输入差异原因及说明">${esc(d.note)}</textarea></div></div>
+    <div class="field span3"><label><span class="required">*</span>改进措施</label><div class="value"><textarea class="vc-textarea" id="f-measure" placeholder="请输入改进措施">${esc(d.measure)}</textarea></div></div>
+    <div class="field"><label><span class="required">*</span>责任人</label><div class="value"><input class="vc-input" id="f-owner" value="${esc(d.owner)}" placeholder="请输入"></div></div>
+    <div class="field"><label><span class="required">*</span>计划完成时间</label><div class="value"><input class="vc-input" id="f-due" value="${esc(d.due)}" placeholder="YYYY-MM-DD"></div></div>
+    <div class="field"><label>备注</label><div class="value"><input class="vc-input" id="f-remark" value="${esc(d.remark)}" placeholder="请输入"></div></div>
+  </div><p class="vc-error" id="error" role="alert"></p>`;
+  $('f-category').onchange=()=>{d.category=$('f-category').value;const df=diffFor(d.category,d.period,d.basis);$('diffVal').textContent=df==null?'—':(df>0?'+':'')+fmt(df)};
+}
+function showList(){view='analysis';draft=null;render()}
+function showError(msg){const e=$('error');if(e){e.textContent=msg;e.scrollIntoView({block:'center'})}}
+function saveForm(){
+  const d=draft;d.category=$('f-category').value;d.note=$('f-note').value.trim();d.measure=$('f-measure').value.trim();d.owner=$('f-owner').value.trim();d.due=$('f-due').value.trim();d.remark=$('f-remark').value.trim();
+  if(!d.note){showError('请填写：差异说明');return}
+  if(!d.measure){showError('请填写：改进措施');return}
+  if(!d.owner){showError('请填写：责任人');return}
+  if(!d.due){showError('请填写：计划完成时间');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d.due)){showError('计划完成时间格式应为 YYYY-MM-DD');return}
+  const df=diffFor(d.category,d.period,d.basis);
+  DIFF_NOTES.unshift({id:(DIFF_NOTES.reduce((m,x)=>Math.max(m,x.id),0)+1),category:d.category,period:d.period,basis:d.basis,diff:df,note:d.note,measure:d.measure,owner:d.owner,due:d.due,remark:d.remark,by:CURRENT_USER,at:now()});
+  showList();
+}
+function exportCsv(){
+  const p=curPeriod(),{act,cmp}=compareOf(p.key);
+  const lines=[['成本构成分析（'+p.label+'）'],['统计周期',p.label,'对比口径',query.basis,'汇总维度',query.dim],[]];
+  lines.push(['费用类别','本期实际(元)','对比值(元)','差异额(元)','差异率(%)','占比(%)']);
+  ['elec','chem','other'].forEach(k=>{const a=act[k],b=cmp?cmp[k]:null,d=b==null?null:r2(a-b),r=b?pct(a,b):null;lines.push([EXPLAN[k],a,b==null?'':b,d==null?'':d,r==null?'':r.toFixed(1),(a/act.total*100).toFixed(1)])});
+  lines.push(['合计',act.total,cmp?cmp.total:'',cmp?r2(act.total-cmp.total):'',cmp?pct(act.total,cmp.total).toFixed(1):'','100.0']);
+  lines.push([],['期间趋势'],['月份','成本总额(元)']);PERIODS.forEach(pp=>lines.push([pp.label,actualOf(pp.key).total]));
+  lines.push([],['差异说明与改进措施'],['费用类别','对比口径','差异说明','改进措施','责任人','计划完成时间','登记人','登记时间']);
+  DIFF_NOTES.filter(d=>d.period===p.key).forEach(d=>lines.push([d.category,d.basis,d.note,d.measure,d.owner,d.due,d.by,d.at]));
+  lines.push([],['按厂区或区域汇总'],['汇总范围','成本总额(元)','吨水成本(元/m³)','电费(元)','药剂费(元)','其他(元)']);
+  if(query.dim==='按厂区'){lines.push(['江陵污水厂',act.total,(act.total/(act.water*1000)).toFixed(3),act.elec,act.chem,act.other]);const n=DEMO_NORTH,t=n.elec+n.chem+n.other;lines.push(['城北污水厂（演示）',t,(t/(n.water*1000)).toFixed(3),n.elec,n.chem,n.other])}
+  else{const t={elec:act.elec+DEMO_NORTH.elec,chem:act.chem+DEMO_NORTH.chem,other:act.other+DEMO_NORTH.other,water:act.water+DEMO_NORTH.water},tot=t.elec+t.chem+t.other;lines.push(['江陵片区合计',tot,(tot/(t.water*1000)).toFixed(3),t.elec,t.chem,t.other])}
+  downloadCsv('成本构成分析_'+p.key+'.csv',lines);
+}
+buildQuery();
+render();
+  </script>
+</body>
+</html>

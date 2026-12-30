@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>班次设置</title>
+  <!--
+    2026-12-28：依据用户提供的《运行管理需求设计》生成，菜单依据 智驾_菜单页_V0.1.html「运行管理／班次设置」。
+    页面职责：维护班次名称和时间范围，供排班计划使用；支持新增、编辑、启停、删除、批量删除与导入导出。
+    展示口径：按项目统一列表规范（查询白卡、固定勾选列/编码列/操作列、勾选整行浅青高亮、默认5条/页、按创建时间倒序、页面视图表单、单行备注、启停开关）。
+    AI假设（待确认）：编码规则 BC+3位流水；时间格式 HH:MM；交接要求为单行文本；样例数据为虚构演示数据。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:10px;justify-content:flex-start;white-space:nowrap}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:0 0 10px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px;width:100%}
+    .field .vc-textarea{width:100%;min-height:56px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-size:13px;resize:vertical}
+    .field.span2{grid-column:span 2}.field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly],.field>.value>.vc-select:disabled{background:transparent;border-color:transparent;color:var(--ink);opacity:1;pointer-events:none}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-error{margin:12px 0 0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .checks{display:flex;flex-wrap:wrap;gap:6px 18px}
+    .chk{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-table__link:disabled{color:var(--gray-l);cursor:not-allowed}
+    .vc-tabs{margin:0 0 16px}.vc-tabs__item{cursor:pointer;letter-spacing:0}
+    .tab-panel{min-height:0}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1 id="title">班次设置</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query"></section>
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" id="table"><colgroup id="cols"></colgroup><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="vc-toast" id="toast" hidden></div>
+  <script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function currentPlant(){try{return localStorage.getItem('waterplant.selectedPlant')||'江陵污水厂'}catch(e){return '江陵污水厂'}}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(window._tt);window._tt=setTimeout(()=>t.hidden=true,3500)}
+function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+
+const CFG={"prefix": "BC", "title": "班次设置", "key": "code", "sortKey": "createdAt", "filters": [{"key": "kw", "label": "班次名称", "type": "text", "keys": ["name"]}, {"key": "status", "label": "状态", "type": "select", "options": ["启用", "停用"]}], "columns": [{"key": "code", "label": "班次编码", "type": "code", "width": 110}, {"key": "name", "label": "班次名称", "width": 130}, {"key": "startTime", "label": "开始时间", "type": "mono", "width": 100}, {"key": "endTime", "label": "结束时间", "type": "mono", "width": 100}, {"key": "handover", "label": "交接要求", "width": 300}, {"key": "status", "label": "状态", "type": "tag", "tagMap": {"启用": "vc-tag--ok", "停用": "vc-tag--muted"}, "width": 80}, {"key": "createdAt", "label": "创建时间", "type": "mono", "width": 150}], "headerActions": [{"label": "导入", "act": "import"}, {"label": "导出", "act": "export"}, {"label": "批量删除", "act": "batchDelete"}, {"label": "新增", "act": "create", "style": "primary"}], "rowActions": [{"label": "编辑", "act": "edit"}, {"label": "删除", "act": "delete"}], "fields": [{"key": "code", "label": "班次编码", "type": "text", "readonly": true}, {"key": "name", "label": "班次名称", "type": "text", "required": true, "placeholder": "请输入"}, {"key": "startTime", "label": "开始时间", "type": "text", "required": true, "placeholder": "如 08:00"}, {"key": "endTime", "label": "结束时间", "type": "text", "required": true, "placeholder": "如 16:00"}, {"key": "handover", "label": "交接要求", "type": "text", "placeholder": "请输入", "span": 2}, {"key": "status", "label": "状态", "type": "switch", "required": true}, {"key": "plant", "label": "所属工厂", "type": "text", "readonly": true}, {"key": "createdBy", "label": "创建人", "type": "text", "readonly": true}, {"key": "createdAt", "label": "创建时间", "type": "text", "readonly": true}, {"key": "remark", "label": "备注", "type": "text", "placeholder": "请输入", "span": 3}], "defaults": {"code": "", "name": "", "startTime": "", "endTime": "", "handover": "", "status": "启用", "plant": "江陵污水厂", "createdBy": "", "createdAt": "", "remark": ""}};
+let ROWS=[{"code": "BC004", "name": "常白班", "startTime": "08:00", "endTime": "17:00", "handover": "仅工作日值班，节假日按排班执行。", "status": "停用", "plant": "江陵污水厂", "createdBy": "张海峰", "createdAt": "2026-12-16 11:20:00", "remark": "2026年12月起改用三班制。"}, {"code": "BC003", "name": "夜班", "startTime": "00:00", "endTime": "08:00", "handover": "交接设备运行状态、夜间异常及待办事项。", "status": "启用", "plant": "江陵污水厂", "createdBy": "刘建国", "createdAt": "2026-11-20 10:15:00", "remark": ""}, {"code": "BC002", "name": "中班", "startTime": "16:00", "endTime": "24:00", "handover": "交接当班运行数据、未完成工单及设备异常。", "status": "启用", "plant": "江陵污水厂", "createdBy": "刘建国", "createdAt": "2026-11-20 10:10:00", "remark": ""}, {"code": "BC001", "name": "白班", "startTime": "08:00", "endTime": "16:00", "handover": "交接上一班遗留事项及当班注意事项。", "status": "启用", "plant": "江陵污水厂", "createdBy": "张海峰", "createdAt": "2026-11-20 10:05:00", "remark": ""}];
+const USED=[];
+const BLOCK_MSG='当前记录已被引用，无法删除。';
+let HOOKS={};
+let state={page:1,size:5,selected:new Set(),query:{},draft:null,isCopy:false,editingId:null};
+function genCode(){const max=ROWS.reduce((m,r)=>{const c=String(r[CFG.key]||''),p=CFG.prefix;return c.startsWith(p)&&/^\d+$/.test(c.slice(p.length))?Math.max(m,+c.slice(p.length)):m},0);return CFG.prefix+String(max+1).padStart(3,'0')}
+function init(){buildQuery();renderList()}
+function buildQuery(){
+  $('query').innerHTML=CFG.filters.map(f=>{
+    if(f.type==='select')return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><select class="vc-select" id="q-${f.key}"><option value="">请选择</option>${f.options.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`;
+    return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><input class="vc-input" id="q-${f.key}" placeholder="请输入"></div>`;
+  }).join('')+'<div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>';
+  $('reset').onclick=()=>{CFG.filters.forEach(f=>$('q-'+f.key).value='');state.query={};state.page=1;state.selected.clear();renderList()};
+  $('search').onclick=()=>{const qv={};CFG.filters.forEach(f=>qv[f.key]=$('q-'+f.key).value.trim());state.query=qv;state.page=1;state.selected.clear();renderList()};
+}
+function filtered(){
+  const q=state.query;
+  return ROWS.filter(r=>CFG.filters.every(f=>{
+    const val=q[f.key];if(!val)return true;
+    if(f.type==='select')return r[f.key]===val;
+    const keys=f.keys||[f.key];return keys.some(k=>String(r[k]??'').toLowerCase().includes(val.toLowerCase()));
+  })).sort((a,b)=>String(b[CFG.sortKey]||'').localeCompare(String(a[CFG.sortKey]||'')));
+}
+function setActions(items){$('actions').replaceChildren(...items)}
+function setupTable(){
+  const cols=CFG.columns;let total=44+190;
+  $('cols').innerHTML='<col style="width:44px">'+cols.map(c=>`<col style="width:${c.width||120}px">`).join('')+'<col style="width:'+(CFG.opsWidth||160)+'px">';
+  $('thead').innerHTML='<tr><th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th>'+cols.map((c,i)=>{total+=(c.width||120);const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');return `<th${cls.length?` class="${cls.join(' ')}"`:''}>${esc(c.label)}</th>`}).join('')+'<th class="vc-table__ops">操作</th></tr>';
+  $('table').style.setProperty('--table-min',total+'px');
+}
+function headerButtons(){
+  return CFG.headerActions.map(a=>{
+    const cls='vc-btn '+(a.act==='batchDelete'?'batch-danger ':'')+(a.style==='primary'?'vc-btn--primary':'');
+    return button(a.label,()=>{
+      if(a.act==='batchDelete'){removeSelected();return}
+      if(a.act==='export'){exportCsv();return}
+      if(a.act==='import'){importCsv();return}
+      if(a.act==='create')openForm(null);
+      if(HOOKS.headerAction)HOOKS.headerAction(a.act);
+    },cls.trim(),a.act==='batchDelete'&&!state.selected.size);
+  });
+}
+function renderList(){
+  const data=filtered(),pages=Math.max(1,Math.ceil(data.length/state.size));state.page=Math.min(state.page,pages);
+  const visible=data.slice((state.page-1)*state.size,state.page*state.size);
+  setActions(headerButtons());setupTable();
+  $('tbody').innerHTML=visible.map(r=>{
+    const id=esc(r[CFG.key]);
+    const cells=CFG.columns.map((c,i)=>{
+      let v=r[c.key];if(Array.isArray(v))v=v.join('、');let h;
+      if(c.type==='code'&&i===0)h=`<button class="vc-table__link" type="button" data-open="${id}">${esc(v)}</button>`;
+      else if(c.type==='tag')h=`<span class="vc-tag ${(c.tagMap&&c.tagMap[v])||'vc-tag--info'}">${esc(v)}</span>`;
+      else h=esc(v===''||v==null?'—':v);
+      const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');
+      return `<td${cls.length?` class="${cls.join(' ')}"`:''}>${h}</td>`;
+    }).join('');
+    const acts=(HOOKS.rowActions?HOOKS.rowActions(r):CFG.rowActions)||[];
+    const ops=acts.map(a=>`<button class="vc-table__link" type="button" data-act="${a.act}" data-id="${id}">${esc(a.label)}</button>`).join('');
+    return `<tr class="${state.selected.has(r[CFG.key])?'is-selected':''}"><td class="vc-table__check"><input type="checkbox" data-check="${id}" ${state.selected.has(r[CFG.key])?'checked':''} aria-label="选择"></td>${cells}<td class="vc-table__ops"><span class="row-ops">${ops}</span></td></tr>`;
+  }).join('')||`<tr><td class="empty" colspan="${CFG.columns.length+2}">暂无数据</td></tr>`;
+  $('all').checked=visible.length>0&&visible.every(r=>state.selected.has(r[CFG.key]));
+  $('all').onchange=e=>{visible.forEach(r=>e.target.checked?state.selected.add(r[CFG.key]):state.selected.delete(r[CFG.key]));renderList()};
+  document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?state.selected.add(el.dataset.check):state.selected.delete(el.dataset.check);renderList()});
+  document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{const r=ROWS.find(x=>x[CFG.key]===el.dataset.open);if(r)renderDetail(r)});
+  document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>{
+    const r=ROWS.find(x=>x[CFG.key]===el.dataset.id);if(!r)return;const act=el.dataset.act;
+    if(act==='edit')openForm(r);else if(act==='copy')openForm(r,true);else if(act==='delete')removeOne(r);else if(HOOKS.rowAction)HOOKS.rowAction(act,r);
+  });
+  $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${state.page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===state.size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${state.page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${state.page===pages?'disabled':''}>下一页</button></div>`;
+  $('pageSize').onchange=e=>{state.size=+e.target.value;state.page=1;renderList()};
+  $('prevPage').onclick=()=>{state.page--;renderList()};$('nextPage').onclick=()=>{state.page++;renderList()};
+}
+function blockMsgOf(r){if(HOOKS.deleteBlock)return HOOKS.deleteBlock(r);return USED.includes(r[CFG.key])?BLOCK_MSG:null}
+function removeOne(r){
+  const msg=blockMsgOf(r);if(msg){toast(msg);return}
+  ROWS=ROWS.filter(x=>x[CFG.key]!==r[CFG.key]);state.selected.delete(r[CFG.key]);renderList();
+}
+function removeSelected(){
+  if(!state.selected.size)return;
+  const picked=ROWS.filter(r=>state.selected.has(r[CFG.key]));
+  const blocked=picked.filter(r=>blockMsgOf(r));
+  const removable=picked.filter(r=>!blockMsgOf(r));
+  if(!removable.length){toast(blocked.length?blockMsgOf(blocked[0]):'所选记录不可删除。');return}
+  ROWS=ROWS.filter(r=>!removable.includes(r));
+  state.selected.clear();renderList();
+  if(blocked.length)toast('有 '+blocked.length+' 条记录不可删除，未删除。');
+}
+function parseCsv(text){const rows=[];let cur=[],val='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){val+='"';i++}else if(c==='"'){q=false}else val+=c}else if(c==='"'){q=true}else if(c===','){cur.push(val);val=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;cur.push(val);rows.push(cur);cur=[];val=''}else val+=c}if(val||cur.length){cur.push(val);rows.push(cur)}return rows.filter(r=>r.some(x=>x!==''))}
+function importCsv(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.csv,text/csv';
+  inp.onchange=()=>{const f=inp.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{
+    try{
+      const lines=parseCsv(String(reader.result).replace(/^\ufeff/,''));if(lines.length<2){toast('导入文件没有数据行。');return}
+      const heads=lines[0].map(x=>x.trim());const idx={};CFG.columns.forEach(c=>{const i=heads.indexOf(c.label);if(i>=0)idx[c.key]=i});
+      if(!Object.keys(idx).length){toast('导入文件表头与列表字段不匹配。');return}
+      let bad=0;
+      for(let i=1;i<lines.length;i++){
+        const ln=lines[i];const obj={};CFG.columns.forEach(c=>{if(idx[c.key]!=null)obj[c.key]=ln[idx[c.key]]??''});
+        const missing=(CFG.importRequired||[]).some(k=>!String(obj[k]??'').trim());
+        if(missing){bad++;continue}
+        CFG.fields.forEach(f=>{if(f.readonly&&!obj[f.key]){if(f.key==='plant')obj[f.key]=currentPlant();else if(f.key==='createdBy')obj[f.key]=CURRENT_USER;else if(f.key==='createdAt')obj[f.key]=now();else if(f.key==='version')obj[f.key]='V1.0';else if(f.key==='access'||f.key==='dataStatus'||f.key==='review')obj[f.key]=f.options&&f.options[0]||'';else obj[f.key]=''}});
+        if(CFG.fields.some(f=>f.key==='status'&&f.type==='switch'))obj.status=obj.status==='停用'?'停用':'启用';
+        if(!obj.code||ROWS.some(r=>r.code===obj.code))obj.code=genCode();
+        if(HOOKS.beforeImport)HOOKS.beforeImport(obj);
+        ROWS.push(obj);
+      }
+      state.page=1;renderList();if(bad)toast('有 '+bad+' 行缺少必填字段，已跳过。');
+    }catch(e){toast('导入文件解析失败，请检查CSV格式。')}
+  };reader.readAsText(f,'utf-8')};inp.click();
+}
+function exportCsv(){const data=filtered();const lines=[CFG.columns.map(c=>c.label),...data.map(r=>CFG.columns.map(c=>String(Array.isArray(r[c.key])?r[c.key].join('、'):(r[c.key]??''))))];const csv='\ufeff'+lines.map(l=>l.map(x=>`"${x.replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=CFG.title+'.csv';a.click();URL.revokeObjectURL(a.href)}
+function stage(title,items){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(items);$('form').scrollTop=0}
+function showList(){state.draft=null;state.isCopy=false;state.editingId=null;$('title').textContent=CFG.title;$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;renderList();if(HOOKS.afterList)HOOKS.afterList()}
+function valText(v){if(Array.isArray(v))return v.length?v.join('、'):'—';return v===''||v==null?'—':v}
+function layoutFields(fields){const out=(fields||[]).map(f=>Object.assign({},f));let col=0,rowStart=0;for(let i=0;i<out.length;i++){let sp=Math.max(1,Math.min(3,out[i].span||1));if(col+sp>3){if(i>rowStart){out[i-1].span=(out[i-1].span||1)+(3-col)}col=0;rowStart=i}out[i].span=Math.max(1,Math.min(3,sp));col=(col+out[i].span)%3}if(col>0&&out.length){out[out.length-1].span=Math.min(3,(out[out.length-1].span||1)+(3-col))}return out}
+function staticGrid(fields,r){fields=layoutFields(fields);return `<div class="grid">${fields.map(f=>`<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${esc(f.label)}</label><div class="value"><span class="mtext">${esc(valText(r[f.key]))}</span></div></div>`).join('')}</div>`}
+function renderDetail(r){
+  stage(HOOKS.detailTitle?HOOKS.detailTitle(r):CFG.title+'详情',[button('返回列表',showList,'vc-btn')].concat(HOOKS.detailActions?HOOKS.detailActions(r):[]));
+  if(HOOKS.detail){$('form').innerHTML=HOOKS.detail(r);if(HOOKS.bindDetail)HOOKS.bindDetail(r);return}
+  $('form').innerHTML='<div class="vc-section-head"><h2>基础信息</h2></div>'+staticGrid(CFG.fields,r);
+  if(HOOKS.afterDetail){$('form').insertAdjacentHTML('beforeend',HOOKS.afterDetail(r));if(HOOKS.bindDetail)HOOKS.bindDetail(r)}
+}
+function fieldControl(f,v,ro){
+  const id='f-'+f.key;const dis=ro?'readonly tabindex="-1"':'';
+  if(f.type==='select'){if(ro)return `<span class="mtext">${esc(valText(v))}</span>`;return `<select class="vc-select" id="${id}">${f.allowEmpty?`<option value="">${esc(f.emptyText||'')}</option>`:''}${f.options.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`}
+  if(f.type==='checks'){const arr=Array.isArray(v)?v:[];return `<div class="checks">${f.options.map(o=>`<label class="chk"><input type="checkbox" data-check-field="${f.key}" value="${esc(o)}" ${arr.includes(o)?'checked':''}>${esc(o)}</label>`).join('')}</div>`}
+  if(f.type==='switch'){const on=v!=='停用';return `<button class="vc-switch ${on?'is-on':''}" type="button" role="switch" aria-checked="${on}" id="${id}" aria-label="${on?'启用':'停用'}" data-switch></button>`}
+  if(f.type==='textarea')return `<textarea class="vc-textarea" id="${id}" placeholder="${ro?'':(f.placeholder||'请输入')}" ${dis}>${esc(v??'')}</textarea>`;
+  return `<input class="vc-input" id="${id}" value="${esc(v??'')}" placeholder="${ro?'':(f.placeholder||'请输入')}" ${dis}>`;
+}
+function fieldForm(f,d){const ro=!!f.readonly;return `<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${f.required?'<span class="required">*</span>':''}${esc(f.label)}</label><div class="value">${fieldControl(f,d[f.key],ro)}</div></div>`}
+function openForm(row,isCopy){
+  const isNew=!row;state.isCopy=!!isCopy;
+  if(isNew)state.draft=HOOKS.newDraft?HOOKS.newDraft():JSON.parse(JSON.stringify(CFG.defaults||{}));
+  else{state.draft=JSON.parse(JSON.stringify(row));if(isCopy){state.draft.code='';state.draft.status='停用';state.draft.version='V1.0';state.draft.createdAt='';state.draft.createdBy=CURRENT_USER;state.draft.plant=currentPlant()}}
+  state.editingId=(isNew||isCopy)?null:row[CFG.key];
+  const title=HOOKS.formTitle?HOOKS.formTitle(isNew,isCopy,row):(isCopy?'新增'+CFG.title:(isNew?'新增'+CFG.title:'编辑'+CFG.title));
+  stage(title,[button('返回列表',showList,'vc-btn'),button('保存',saveForm,'vc-btn vc-btn--primary')]);
+  $('form').innerHTML='<div class="vc-section-head"><h2>基础信息</h2></div><div class="grid">'+layoutFields(CFG.fields).map(f=>fieldForm(f,state.draft)).join('')+'</div><p class="vc-error" id="error" role="alert"></p>';
+  $('form').querySelectorAll('[data-switch]').forEach(b=>b.onclick=()=>{b.classList.toggle('is-on');b.setAttribute('aria-checked',String(b.classList.contains('is-on')));b.setAttribute('aria-label',b.classList.contains('is-on')?'启用':'停用')});
+  if(HOOKS.bindForm)HOOKS.bindForm(state.draft,isNew);
+}
+function collectForm(){
+  const d=state.draft;CFG.fields.forEach(f=>{if(f.type==='checks'){d[f.key]=[...$('form').querySelectorAll(`[data-check-field="${f.key}"]:checked`)].map(x=>x.value);return}const el=$('f-'+f.key);if(!el)return;if(f.type==='switch')d[f.key]=el.classList.contains('is-on')?'启用':'停用';else d[f.key]=el.value});
+  return d;
+}
+function showError(msg){const e=$('error');if(e){e.textContent=msg;e.scrollIntoView({block:'center'})}}
+function saveForm(){
+  const d=collectForm();
+  for(const f of CFG.fields){if(f.required&&f.type!=='switch'&&!String(d[f.key]??'').trim()){showError('请填写：'+f.label);return}}
+  if(HOOKS.validate){const msg=HOOKS.validate(d);if(msg){showError(msg);return}}
+  if(!d[CFG.key])d[CFG.key]=genCode();
+  if(ROWS.some(r=>r[CFG.key]===d[CFG.key]&&r[CFG.key]!==state.editingId)){showError(CFG.title+'编码已存在');return}
+  if(!d.createdBy)d.createdBy=CURRENT_USER;
+  if(!d.createdAt)d.createdAt=now();
+  if(!d.plant)d.plant=currentPlant();
+  if(HOOKS.prepareSave)HOOKS.prepareSave(d,state);
+  const idx=state.editingId?ROWS.findIndex(r=>r[CFG.key]===state.editingId):-1;
+  if(idx>=0)ROWS[idx]=d;else ROWS.unshift(d);
+  showList();
+}
+window.HOOKS={
+  newDraft:()=>Object.assign({},CFG.defaults,{plant:currentPlant(),createdBy:CURRENT_USER,createdAt:''}),
+  formTitle:(isNew)=>isNew?'新增班次':'编辑班次',
+  detailTitle:(r)=>(r.name||'班次')+'详情',
+  validate:(d)=>{
+    const t=/^([01]\d|2[0-3]):[0-5]\d$/;
+    if(!t.test(String(d.startTime||'').trim()))return '开始时间请按 HH:MM 格式填写，如 08:00';
+    if(!t.test(String(d.endTime||'').trim()))return '结束时间请按 HH:MM 格式填写，如 16:00';
+    if(d.startTime===d.endTime)return '结束时间不能与开始时间相同';
+    return null;
+  }
+};
+if(window.HOOKS)HOOKS=window.HOOKS;
+init();
+  </script>
+</body>
+</html>

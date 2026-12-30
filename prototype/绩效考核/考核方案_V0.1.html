@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>考核方案</title>
+  <!--
+    2026-12-27：按用户要求调整考核方案页面，菜单依据 智驾_菜单页_V0.1.html「绩效考核／考核方案」。
+    字段：编码、考核方案、考核周期、考核对象类型（个人/班组）、适用部门（个人必选，班组不可编辑）、状态（启用/停用，开关）、所属工厂、创建人、创建时间、备注。
+    2026-12-30：按用户要求将字段“考核对象”（个人/班组）改为“考核对象类型”，详情基础信息、列表列与查询条件同步改名。
+    考核项配置：点击“添加考核项”弹窗选择，弹窗列表字段为编码、考核项、所属维度、版本，支持关键字搜索；选中列表展示编码、考核项、所属维度、客观指标、数据来源、权重（%）、评分说明、操作，权重在选中列表中设置，保存时校验权重合计等于100%。
+    AI假设（待确认）：编码规则 AS+4位流水（如 AS0001）；状态取启用、停用；方案详情按“基础信息、考核项配置”上下结构展示；考核项数据取自考核项页面当前启用项（AI001–AI005），停用项不可选择；样例数据为虚构演示数据。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .vc-btn.batch-danger{color:var(--err)}
+    .vc-btn.batch-danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:10px;justify-content:flex-start;white-space:nowrap}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:18px 0 10px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px;width:100%}
+    .field.span2{grid-column:span 2}.field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .required{color:var(--err);margin-right:3px}
+    .field>.value>.vc-input[readonly]{background:transparent;border-color:transparent;color:var(--ink);opacity:1;pointer-events:none}
+    .field>.value>.vc-select:disabled{background:var(--bg-soft);border-color:transparent;color:var(--gray);opacity:1;pointer-events:none;cursor:not-allowed}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-error{margin:12px 0 0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-tabs{margin:0 0 16px}
+    .sub-table{max-height:360px;overflow:auto;margin-bottom:8px}
+    .sub-table .vc-table{min-width:0}
+    .sub-table .vc-input.cell{height:28px;line-height:26px;font-size:13px;width:100%;min-width:80px}
+    .sub-table td.wrap{white-space:normal;line-height:1.6;color:var(--gray)}
+    .weight-hint{font-size:12px;color:var(--gray);margin-right:4px;white-space:nowrap}
+    .weight-hint b{font-family:var(--font-mono);font-weight:600;color:var(--ok)}
+    .weight-hint b.bad{color:var(--err)}
+    .checks{display:flex;flex-wrap:wrap;gap:6px 18px}
+    .chk{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+    .vc-modal{width:min(760px,92vw)}
+    .modal-query{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;margin-bottom:14px}
+    .modal-query label{display:flex;flex-direction:column;gap:6px;color:var(--gray);white-space:nowrap}
+    .modal-query .vc-input{height:32px}
+    .modal-query .query-ops{display:flex;gap:8px;justify-content:flex-end}
+    .modal-table{max-height:46vh}
+    .modal-table tbody tr{cursor:pointer}
+    .modal-table tbody tr.is-selected td,.modal-table tbody tr.is-selected:hover td{background:var(--info-bg)}
+    .modal-table input[type="checkbox"]{width:15px;height:15px;margin:0;accent-color:var(--teal);vertical-align:middle;pointer-events:none}
+    /* 2026-12-27：操作列固定右侧（表头与单元格同步置顶，避免横向滚动时表头被其他列覆盖） */
+    .vc-table th.vc-table__ops{position:sticky;right:0;z-index:5;background:var(--table-head-bg);box-shadow:-1px 0 0 var(--panel-line)}
+    .vc-table td.vc-table__ops{position:sticky;right:0;z-index:4;background:var(--table-sticky-bg);box-shadow:-1px 0 0 var(--panel-line)}
+    .vc-table tbody tr:hover td.vc-table__ops{background:var(--table-sticky-hover)}
+    .vc-table tbody tr.is-selected td.vc-table__ops{background:var(--info-bg)}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1 id="title">考核方案</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query"></section>
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" id="table"><colgroup id="cols"></colgroup><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="vc-modal__mask" id="itemMask" hidden></div>
+  <div class="vc-modal" id="itemDialog" role="dialog" aria-modal="true" aria-labelledby="itemTitle" hidden>
+    <div class="vc-modal__head"><h3 id="itemTitle">选择考核项</h3><button class="vc-modal__close" type="button" id="itemClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="vc-modal__body">
+      <div class="modal-query"><label>关键字<input class="vc-input" id="itemQ" placeholder="请输入"></label><div class="query-ops"><button class="vc-btn" type="button" id="itemReset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="itemSearch">查询</button></div></div>
+      <div id="itemPickBody"></div>
+    </div>
+    <div class="vc-modal__foot"><button class="vc-btn" type="button" id="itemCancel">取消</button><button class="vc-btn vc-btn--primary" type="button" id="itemOk" disabled>确定</button></div>
+  </div>
+  <div class="vc-toast" id="toast" hidden></div>
+  <script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function currentPlant(){try{return localStorage.getItem('waterplant.selectedPlant')||'江陵污水厂'}catch(e){return '江陵污水厂'}}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(window._tt);window._tt=setTimeout(()=>t.hidden=true,3500)}
+function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+const r1=n=>Math.round((Number(n)||0)*10)/10;
+const fmtNum=n=>String(r1(n)).replace(/\.0$/,'');
+
+/* 考核项主数据（对应“考核项”页面当前启用项，停用项不进入选择弹窗） */
+const ITEMS=[
+  {code:'AI001',name:'巡检准时率',dimension:'工作效率',metric:'巡检准时率',source:'巡检工单',version:'V1.1',status:'启用',standard:'按期完成率≥98%得100分，每低1个百分点扣5分，低于85%得0分；按巡检工单计划完成时间统计。'},
+  {code:'AI002',name:'保养准时率',dimension:'工作效率',metric:'保养准时率',source:'保养工单',version:'V1.0',status:'启用',standard:'按期完成率≥95%得100分，每低1个百分点扣4分，低于80%得0分；以保养工单计划完成时间统计。'},
+  {code:'AI003',name:'保养完成率',dimension:'工作效率',metric:'保养完成率',source:'保养工单',version:'V1.0',status:'启用',standard:'完成率≥95%得100分，每低1个百分点扣4分，低于80%得0分；以已保养工单数÷计划保养工单数计算。'},
+  {code:'AI004',name:'现场问题发现与处置',dimension:'工作质量',metric:'—',source:'—',version:'V1.0',status:'启用',standard:'按问题发现质量、处置闭环情况分档评分：优秀90–100分、良好75–89分、合格60–74分、待改进0–59分。'},
+  {code:'AI005',name:'团队协作与沟通',dimension:'团队协作',metric:'—',source:'—',version:'V1.0',status:'启用',standard:'依据跨班组协作、信息传递与配合情况评分，需填写评分说明；出现推诿影响生产的，每次扣10分。'},
+  {code:'AI006',name:'应急演练组织与复盘',dimension:'安全合规',metric:'—',source:'—',version:'V2.0',status:'停用',standard:'按演练组织、过程记录与复盘改进质量分档评分：优秀90–100分、良好75–89分、合格60–74分、待改进0–59分。'}
+];
+const ITEM_MAP=Object.fromEntries(ITEMS.map(i=>[i.code,i]));
+
+const DEPTS=['生产运行部','设备管理部','水质化验室','安全环保部'];
+const CFG={
+  prefix:'AS',title:'考核方案',key:'code',sortKey:'createdAt',selectable:true,
+  filters:[
+    {key:'kw',label:'编码或考核方案',type:'text',keys:['code','name']},
+    {key:'cycle',label:'考核周期',type:'select',options:['月度','季度','年度']},
+    {key:'targetType',label:'考核对象类型',type:'select',options:['个人','班组']},
+    {key:'status',label:'状态',type:'select',options:['启用','停用']}
+  ],
+  columns:[
+    {key:'code',label:'编码',type:'code',width:130},
+    {key:'name',label:'考核方案',width:240},
+    {key:'cycle',label:'考核周期',width:100},
+    {key:'targetType',label:'考核对象类型',width:100},
+    {key:'status',label:'状态',type:'tag',tagMap:{'启用':'vc-tag--ok','停用':'vc-tag--muted'},width:90},
+    {key:'createdAt',label:'创建时间',type:'mono',width:160}
+  ],
+  headerActions:[{label:'批量删除',act:'batchDelete'},{label:'新增',act:'create',style:'primary'}],
+  rowActions:[{label:'编辑',act:'edit'},{label:'复制',act:'copy'},{label:'删除',act:'delete'}],
+  fields:[
+    {key:'code',label:'编码',type:'text',readonly:true},
+    {key:'name',label:'考核方案',type:'text',required:true,placeholder:'请输入'},
+    {key:'cycle',label:'考核周期',type:'select',required:true,options:['月度','季度','年度'],allowEmpty:true,emptyText:'请选择'},
+    {key:'targetType',label:'考核对象类型',type:'select',required:true,options:['个人','班组'],allowEmpty:true,emptyText:'请选择'},
+    {key:'applyDept',label:'适用部门',type:'select',options:DEPTS,allowEmpty:true,emptyText:'请选择'},
+    {key:'status',label:'状态',type:'switch'},
+    {key:'plant',label:'所属工厂',type:'text',readonly:true},
+    {key:'createdBy',label:'创建人',type:'text',readonly:true},
+    {key:'createdAt',label:'创建时间',type:'text',readonly:true},
+    {key:'remark',label:'备注',type:'text',placeholder:'请输入',span:3}
+  ]
+};
+const mkItems=arr=>arr.map(([code,weight])=>({code,weight}));
+let ROWS=[
+  {code:'AS0008',applyDept:'设备管理部',targetType:'个人',name:'设备管理部年度绩效考核方案',cycle:'年度',status:'停用',plant:'江陵污水厂',createdBy:'刘建国',createdAt:'2026-12-24 15:20:00',remark:'年度方案初稿，待部门内部确认。',items:mkItems([['AI001',20],['AI002',20],['AI003',20],['AI004',20],['AI005',20]])},
+  {code:'AS0005',applyDept:'水质化验室',targetType:'个人',name:'水质化验室季度绩效考核方案',cycle:'季度',status:'停用',plant:'江陵污水厂',createdBy:'马文华',createdAt:'2026-12-22 10:36:00',remark:'季度方案暂未启用。',items:mkItems([['AI001',35],['AI002',35],['AI003',30]])},
+  {code:'AS0006',applyDept:'生产运行部',targetType:'个人',name:'生产运行部季度绩效考核方案',cycle:'季度',status:'停用',plant:'江陵污水厂',createdBy:'张海峰',createdAt:'2026-08-15 09:30:00',remark:'2026年四季度起改用月度方案，本方案停用留档。',items:mkItems([['AI001',20],['AI002',20],['AI003',20],['AI004',20],['AI005',20]])},
+  {code:'AS0001',applyDept:'生产运行部',targetType:'个人',name:'生产运行部月度绩效考核方案',cycle:'月度',status:'启用',plant:'江陵污水厂',createdBy:'张海峰',createdAt:'2026-08-18 10:05:00',remark:'2026年12月起执行版本。',items:mkItems([['AI001',25],['AI002',25],['AI003',20],['AI004',20],['AI005',10]])},
+  {code:'AS0007',applyDept:'',targetType:'班组',name:'设备管理部班组月度考核方案',cycle:'月度',status:'启用',plant:'江陵污水厂',createdBy:'刘建国',createdAt:'2026-11-26 14:20:00',remark:'适用于维修班、电仪班月度考核。',items:mkItems([['AI002',30],['AI003',30],['AI004',20],['AI005',20]])},
+  {code:'AS0002',applyDept:'',targetType:'班组',name:'生产运行部班组月度考核方案',cycle:'月度',status:'启用',plant:'江陵污水厂',createdBy:'张海峰',createdAt:'2026-09-10 16:00:00',remark:'适用于运行一班、运行二班月度考核。',items:mkItems([['AI001',35],['AI002',25],['AI003',20],['AI004',15],['AI005',5]])},
+  {code:'AS0004',applyDept:'水质化验室',targetType:'个人',name:'水质化验室月度绩效考核方案',cycle:'月度',status:'启用',plant:'江陵污水厂',createdBy:'马文华',createdAt:'2026-11-20 10:12:00',remark:'适用于化验室个人月度考核。',items:mkItems([['AI001',20],['AI004',45],['AI005',35]])},
+  {code:'AS0003',applyDept:'设备管理部',targetType:'个人',name:'设备管理部月度绩效考核方案',cycle:'月度',status:'启用',plant:'江陵污水厂',createdBy:'刘建国',createdAt:'2026-11-18 09:45:00',remark:'适用于设备管理部个人月度考核（不含班组）。',items:mkItems([['AI002',30],['AI003',35],['AI004',20],['AI005',15]])}
+];
+
+let state={page:1,size:5,selected:new Set(),query:{},draft:null,editingId:null,pick:new Set(),pickQ:''};
+function genCode(){const max=ROWS.reduce((m,r)=>{const c=String(r.code||'');return /^AS\d{4}$/.test(c)?Math.max(m,+c.slice(2)):m},0);return 'AS'+String(max+1).padStart(4,'0')}
+function weightTotal(items){return r1((items||[]).reduce((n,it)=>n+(Number(it.weight)||0),0))}
+function init(){buildQuery();renderList();bindModalOnce()}
+function buildQuery(){
+  $('query').innerHTML=CFG.filters.map(f=>{
+    if(f.type==='select')return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><select class="vc-select" id="q-${f.key}"><option value="">请选择</option>${f.options.map(o=>`<option value="${esc(o)}" ${state.query[f.key]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+    return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><input class="vc-input" id="q-${f.key}" value="${esc(state.query[f.key]||'')}" placeholder="请输入"></div>`;
+  }).join('')+'<div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>';
+  $('reset').onclick=()=>{state.query={};state.page=1;state.selected.clear();renderList()};
+  $('search').onclick=()=>{const qv={};CFG.filters.forEach(f=>qv[f.key]=($('q-'+f.key).value||'').trim());state.query=qv;state.page=1;state.selected.clear();renderList()};
+}
+function filtered(){
+  const q=state.query;
+  return ROWS.filter(r=>CFG.filters.every(f=>{
+    const val=q[f.key];if(!val)return true;
+    if(f.type==='select')return r[f.key]===val;
+    const keys=f.keys||[f.key];return keys.some(k=>String(r[k]??'').toLowerCase().includes(val.toLowerCase()));
+  })).sort((a,b)=>String(b[CFG.sortKey]||'').localeCompare(String(a[CFG.sortKey]||'')));
+}
+function setActions(items){$('actions').replaceChildren(...items)}
+function setupTable(){
+  const cols=CFG.columns,opsWidth=160;let total=44+opsWidth;
+  $('cols').innerHTML='<col style="width:44px">'+cols.map(c=>`<col style="width:${c.width||120}px">`).join('')+`<col style="width:${opsWidth}px">`;
+  $('thead').innerHTML='<tr><th class="vc-table__check"><input type="checkbox" id="all" aria-label="当前页全选"></th>'+cols.map((c,i)=>{total+=(c.width||120);const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');return `<th${cls.length?` class="${cls.join(' ')}"`:''}>${esc(c.label)}</th>`}).join('')+'<th class="vc-table__ops">操作</th></tr>';
+  $('table').style.setProperty('--table-min',total+'px');
+}
+function headerButtons(){
+  return CFG.headerActions.map(a=>{
+    const cls='vc-btn '+(a.act==='batchDelete'?'batch-danger ':'')+(a.style==='primary'?'vc-btn--primary':'');
+    return button(a.label,()=>{
+      if(a.act==='batchDelete'){removeSelected();return}
+      if(a.act==='export'){exportCsv();return}
+      if(a.act==='import'){importCsv();return}
+      if(a.act==='create')openForm(null,'new');
+    },cls.trim(),a.act==='batchDelete'&&!state.selected.size);
+  });
+}
+function renderList(){
+  const data=filtered(),pages=Math.max(1,Math.ceil(data.length/state.size));state.page=Math.min(state.page,pages);
+  const visible=data.slice((state.page-1)*state.size,state.page*state.size);
+  setActions(headerButtons());setupTable();
+  $('tbody').innerHTML=visible.map(r=>{
+    const id=esc(r.code);
+    const cells=CFG.columns.map((c,i)=>{
+      const v=r[c.key];let h;
+      if(c.type==='code'&&i===0)h=`<button class="vc-table__link" type="button" data-open="${id}">${esc(v)}</button>`;
+      else if(c.type==='tag')h=`<span class="vc-tag ${(c.tagMap&&c.tagMap[v])||'vc-tag--info'}">${esc(v)}</span>`;
+      else h=esc(v===''||v==null?'—':v);
+      const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');
+      return `<td${cls.length?` class="${cls.join(' ')}"`:''}>${h}</td>`;
+    }).join('');
+    const ops=CFG.rowActions.map(a=>`<button class="vc-table__link" type="button" data-act="${a.act}" data-id="${id}">${esc(a.label)}</button>`).join('');
+    return `<tr class="${state.selected.has(r.code)?'is-selected':''}"><td class="vc-table__check"><input type="checkbox" data-check="${id}" ${state.selected.has(r.code)?'checked':''} aria-label="选择"></td>${cells}<td class="vc-table__ops"><span class="row-ops">${ops}</span></td></tr>`;
+  }).join('')||`<tr><td class="empty" colspan="${CFG.columns.length+2}">暂无数据</td></tr>`;
+  $('all').checked=visible.length>0&&visible.every(r=>state.selected.has(r.code));
+  $('all').onchange=e=>{visible.forEach(r=>e.target.checked?state.selected.add(r.code):state.selected.delete(r.code));renderList()};
+  document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?state.selected.add(el.dataset.check):state.selected.delete(el.dataset.check);renderList()});
+  document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{const r=ROWS.find(x=>x.code===el.dataset.open);if(r)renderDetail(r)});
+  document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>{
+    const r=ROWS.find(x=>x.code===el.dataset.id);if(!r)return;const act=el.dataset.act;
+    if(act==='edit')openForm(r,'edit');
+    else if(act==='copy')openForm(r,'copy');
+    else if(act==='delete')removeOne(r);
+  });
+  $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${state.page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===state.size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${state.page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${state.page===pages?'disabled':''}>下一页</button></div>`;
+  $('pageSize').onchange=e=>{state.size=+e.target.value;state.page=1;renderList()};
+  $('prevPage').onclick=()=>{state.page--;renderList()};$('nextPage').onclick=()=>{state.page++;renderList()};
+}
+function removeOne(r){
+  ROWS=ROWS.filter(x=>x.code!==r.code);state.selected.delete(r.code);renderList();
+}
+function removeSelected(){
+  if(!state.selected.size)return;
+  ROWS=ROWS.filter(r=>!state.selected.has(r.code));state.selected.clear();renderList();
+}
+function parseCsv(text){const rows=[];let cur=[],val='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){val+='"';i++}else if(c==='"'){q=false}else val+=c}else if(c==='"'){q=true}else if(c===','){cur.push(val);val=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;cur.push(val);rows.push(cur);cur=[];val=''}else val+=c}if(val||cur.length){cur.push(val);rows.push(cur)}return rows.filter(r=>r.some(x=>x!==''))}
+function exportCsv(){const data=filtered();const lines=[CFG.columns.map(c=>c.label),...data.map(r=>CFG.columns.map(c=>String(r[c.key]??'')))];const csv='\ufeff'+lines.map(l=>l.map(x=>`"${x.replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='考核方案.csv';a.click();URL.revokeObjectURL(a.href)}
+function importCsv(){const inp=document.createElement('input');inp.type='file';inp.accept='.csv,text/csv';inp.onchange=()=>{const f=inp.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{try{const lines=parseCsv(String(reader.result).replace(/^\ufeff/,''));if(lines.length<2){toast('导入文件没有数据行。');return}const heads=lines[0].map(x=>x.trim());const labelMap={'编码':'code','考核方案':'name','考核周期':'cycle','状态':'status','所属工厂':'plant','创建人':'createdBy','创建时间':'createdAt','备注':'remark'};const idx={};Object.keys(labelMap).forEach(label=>{const i=heads.indexOf(label);if(i>=0)idx[labelMap[label]]=i});if(idx.name==null){toast('导入文件表头与列表字段不匹配。');return}let bad=0;for(let i=1;i<lines.length;i++){const ln=lines[i];const obj={};Object.keys(idx).forEach(k=>{obj[k]=ln[idx[k]]??''});const name=String(obj.name||'').trim();if(!name){bad++;continue}if(!obj.code||ROWS.some(r=>r.code===obj.code))obj.code=genCode();const t=now();ROWS.push({code:obj.code,name,cycle:['月度','季度','年度'].includes(obj.cycle)?obj.cycle:'月度',status:obj.status==='停用'?'停用':'启用',plant:obj.plant||currentPlant(),createdBy:obj.createdBy||CURRENT_USER,createdAt:obj.createdAt||t,remark:obj.remark||'',items:[]})}state.page=1;renderList();if(bad)toast('有 '+bad+' 行缺少考核方案名称，已跳过。')}catch(e){toast('导入文件解析失败，请检查CSV格式。')}};reader.readAsText(f,'utf-8')};inp.click()}
+function stage(title,items){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(items);$('form').scrollTop=0}
+function showList(){closeItemModal();state.draft=null;state.editingId=null;$('title').textContent=CFG.title;$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;renderList()}
+function valText(v){if(Array.isArray(v))return v.length?v.join('、'):'—';return v===''||v==null?'—':v}
+function layoutFields(fields){const out=(fields||[]).map(f=>Object.assign({},f));let col=0,rowStart=0;for(let i=0;i<out.length;i++){let sp=Math.max(1,Math.min(3,out[i].span||1));if(col+sp>3){if(i>rowStart){out[i-1].span=(out[i-1].span||1)+(3-col)}col=0;rowStart=i}out[i].span=Math.max(1,Math.min(3,sp));col=(col+out[i].span)%3}if(col>0&&out.length){out[out.length-1].span=Math.min(3,(out[out.length-1].span||1)+(3-col))}return out}
+function staticGrid(fields,r){fields=layoutFields(fields);return `<div class="grid">${fields.map(f=>`<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${esc(f.label)}</label><div class="value"><span class="mtext">${esc(valText(r[f.key]))}</span></div></div>`).join('')}</div>`}
+function staticTable(cols,rows){
+  return `<div class="vc-table__wrap sub-table"><table class="vc-table"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${(rows||[]).map(row=>`<tr>${cols.map(c=>`<td${c.wrap?' class="wrap"':''}>${esc(valText(c.get(row)))}</td>`).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${cols.length}">暂无数据</td></tr>`}</tbody></table></div>`;
+}
+function renderDetail(r){
+  stage('考核方案详情',[button('返回列表',showList,'vc-btn')]);
+  const itemRows=(r.items||[]).map(it=>{const m=ITEM_MAP[it.code]||{};return {code:it.code,name:m.name||'—',dimension:m.dimension||'—',metric:m.metric||'—',source:m.source||'—',weight:it.weight,standard:m.standard||'—'}});
+  const itemCols=[
+    {label:'编码',get:it=>it.code},{label:'考核项',get:it=>it.name},{label:'所属维度',get:it=>it.dimension},{label:'客观指标',get:it=>it.metric},
+    {label:'数据来源',get:it=>it.source},{label:'权重（%）',get:it=>it.weight},{label:'评分说明',get:it=>it.standard,wrap:true}
+  ];
+  let html='<div class="vc-section-head"><h2>基础信息</h2></div>'+staticGrid(CFG.fields,r);
+  html+='<div class="vc-section-head"><h2>考核项配置</h2><span class="weight-hint">总权重：<b class="'+(weightTotal(r.items)===100?'':'bad')+'">'+fmtNum(weightTotal(r.items))+'%</b>（须等于 100%）</span></div>'+staticTable(itemCols,itemRows);
+  $('form').innerHTML=html;
+}
+function fieldControl(f,v,ro){
+  const id='f-'+f.key;const dis=ro?'readonly tabindex="-1"':'';
+  if(f.key==='applyDept'){const dis=state.draft.targetType!=='个人';return `<select class="vc-select" id="${id}" ${dis?'disabled tabindex="-1"':''}><option value="">请选择</option>${DEPTS.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`}
+  if(f.type==='select'){if(ro)return `<span class="mtext">${esc(valText(v))}</span>`;return `<select class="vc-select" id="${id}">${f.allowEmpty?`<option value="">${esc(f.emptyText||'')}</option>`:''}${f.options.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`}
+  if(f.type==='checks'){const arr=Array.isArray(v)?v:[];return `<div class="checks">${f.options.map(o=>`<label class="chk"><input type="checkbox" data-check-field="${f.key}" value="${esc(o)}" ${arr.includes(o)?'checked':''}>${esc(o)}</label>`).join('')}</div>`}
+  if(f.type==='switch'){const on=v!=='停用';return `<button class="vc-switch ${on?'is-on':''}" type="button" role="switch" aria-checked="${on}" id="${id}" aria-label="${on?'启用':'停用'}" data-switch></button>`}
+  return `<input class="vc-input" id="${id}" value="${esc(v??'')}" placeholder="${ro?'':(f.placeholder||'请输入')}" ${dis}>`;
+}
+function fieldForm(f,d){const ro=!!f.readonly;return `<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${f.required?'<span class="required">*</span>':''}${esc(f.label)}</label><div class="value">${fieldControl(f,d[f.key],ro)}</div></div>`}
+function openForm(row,mode){
+  const isNew=!row;
+  if(isNew){state.draft={code:'',name:'',cycle:'',targetType:'',status:'启用',plant:currentPlant(),createdBy:CURRENT_USER,createdAt:'',applyDept:'',remark:'',items:[]};state.editingId=null}
+  else{
+    state.draft=JSON.parse(JSON.stringify(row));
+    if(mode==='copy'){state.draft.code='';state.draft.name=row.name+'（副本）';state.draft.status='停用';state.draft.createdAt='';state.draft.createdBy=CURRENT_USER;state.draft.plant=currentPlant();state.editingId=null}
+    else state.editingId=row.code;
+  }
+  const title=isNew?'新增考核方案':(mode==='edit'?'编辑考核方案':'新增考核方案');
+  stage(title,[button('返回列表',showList,'vc-btn'),button('保存',saveForm,'vc-btn vc-btn--primary')]);
+  drawForm();
+}
+function updateWeightHint(){
+  const total=r1([...$('form').querySelectorAll('[data-tw]')].reduce((n,el)=>n+(Number(el.value)||0),0));
+  const w=$('weightSum');if(w){w.textContent=fmtNum(total)+'%';w.className=total===100?'':'bad'}
+}
+function drawForm(){
+  const d=state.draft;
+  let html='<div class="vc-section-head"><h2>基础信息</h2></div><div class="grid">'+layoutFields(CFG.fields).map(f=>fieldForm(f,d)).join('')+'</div>';
+  html+='<div class="vc-section-head"><h2>考核项配置</h2><div style="display:flex;align-items:center;gap:10px"><span class="weight-hint">总权重：<b id="weightSum" class="'+(weightTotal(d.items)===100?'':'bad')+'">'+fmtNum(weightTotal(d.items))+'%</b>（须等于 100%）</span><button class="vc-btn" type="button" id="addItem">添加考核项</button></div></div>';
+  const rows=d.items||[];
+  html+='<div class="vc-table__wrap sub-table"><table class="vc-table"><colgroup><col style="width:110px"><col style="width:170px"><col style="width:96px"><col style="width:110px"><col style="width:100px"><col style="width:90px"><col style="width:290px"><col style="width:64px"></colgroup><thead><tr><th>编码</th><th>考核项</th><th>所属维度</th><th>客观指标</th><th>数据来源</th><th>权重（%）</th><th>评分说明</th><th class="vc-table__ops">操作</th></tr></thead><tbody>';
+  html+=rows.map((it,ri)=>{
+    const m=ITEM_MAP[it.code]||{};
+    return `<tr><td class="vc-table__mono">${esc(it.code)}</td><td>${esc(m.name||'—')}</td><td>${esc(m.dimension||'—')}</td><td>${esc(m.metric||'—')}</td><td>${esc(m.source||'—')}</td><td><input class="vc-input cell" type="number" min="0" max="100" step="0.5" data-tw="${ri}" value="${esc(it.weight??'')}" placeholder="请输入" aria-label="${esc(m.name||'')}权重"></td><td class="wrap">${esc(m.standard||'—')}</td><td class="vc-table__ops"><button class="vc-table__link" type="button" data-del-row="${ri}">删除</button></td></tr>`;
+  }).join('')||'<tr><td class="empty" colspan="8">暂未配置考核项，请点击“添加考核项”选择。</td></tr>';
+  html+='</tbody></table></div><p class="vc-error" id="error" role="alert"></p>';
+  $('form').innerHTML=html;
+  $('form').querySelectorAll('[data-switch]').forEach(b=>b.onclick=()=>{b.classList.toggle('is-on');const on=b.classList.contains('is-on');b.setAttribute('aria-checked',String(on));b.setAttribute('aria-label',on?'启用':'停用')});
+  const tt=$('f-targetType');if(tt)tt.onchange=()=>{collectForm();if(state.draft.targetType!=='个人'){state.draft.applyDept=''}drawForm()};
+  $('form').querySelectorAll('[data-tw]').forEach(inp=>inp.oninput=updateWeightHint);
+  $('form').querySelectorAll('[data-del-row]').forEach(b=>b.onclick=()=>{collectForm();state.draft.items.splice(+b.dataset.delRow,1);drawForm()});
+  const add=$('addItem');if(add)add.onclick=()=>{collectForm();openItemModal()};
+}
+function collectForm(){
+  const d=state.draft;
+  CFG.fields.forEach(f=>{
+    const el=$('f-'+f.key);if(!el)return;
+    if(f.type==='checks'){d[f.key]=[...$('form').querySelectorAll(`[data-check-field="${f.key}"]:checked`)].map(x=>x.value);return}
+    if(f.type==='switch')d[f.key]=el.classList.contains('is-on')?'启用':'停用';
+    else if(!el.disabled)d[f.key]=el.value;
+  });
+  if(d.targetType!=='个人')d.applyDept='';
+  $('form').querySelectorAll('[data-tw]').forEach(el=>{const i=+el.dataset.tw;if(d.items[i])d.items[i].weight=el.value===''?'':Number(el.value)});
+  return d;
+}
+function showError(msg){const e=$('error');if(e){e.textContent=msg;e.scrollIntoView({block:'center'})}}
+function saveForm(){
+  const d=collectForm();
+  const miss=CFG.fields.find(f=>f.required&&!f.readonly&&!String(d[f.key]??'').trim());
+  if(miss){showError('请填写：'+miss.label);return}
+  if(d.targetType==='个人'&&!String(d.applyDept||'').trim()){showError('请选择：适用部门');return}
+  if(d.targetType!=='个人')d.applyDept='';
+  if(!Array.isArray(d.items)||!d.items.length){showError('请至少选择一个考核项');return}
+  const seen=new Set();
+  for(let i=0;i<d.items.length;i++){
+    const it=d.items[i],m=ITEM_MAP[it.code];
+    if(!m){showError('第 '+(i+1)+' 行考核项不存在');return}
+    if(seen.has(it.code)){showError('考核项重复：'+m.name);return}
+    seen.add(it.code);
+    const w=Number(it.weight);
+    if(it.weight===''||!Number.isFinite(w)||w<0||w>100){showError('第 '+(i+1)+' 行「'+m.name+'」权重须为 0–100 的数字');return}
+    it.weight=w;
+  }
+  if(weightTotal(d.items)!==100){showError('总权重须等于 100%（当前 '+fmtNum(weightTotal(d.items))+'%）');return}
+  if(!d.code)d.code=genCode();
+  if(ROWS.some(r=>r.code===d.code&&r!==ROWS.find(x=>x.code===state.editingId))){showError('方案编码已存在');return}
+  const t=now();
+  if(!d.createdAt)d.createdAt=t;
+  if(!d.createdBy)d.createdBy=CURRENT_USER;
+  if(!d.plant)d.plant=currentPlant();
+  const idx=state.editingId?ROWS.findIndex(r=>r.code===state.editingId):-1;
+  if(idx>=0)ROWS[idx]=d;else ROWS.unshift(d);
+  showList();
+}
+
+/* ---------- 考核项选择弹窗 ---------- */
+function bindModalOnce(){
+  $('itemClose').onclick=closeItemModal;$('itemCancel').onclick=closeItemModal;$('itemMask').onclick=closeItemModal;
+  $('itemOk').onclick=confirmItemPick;
+  $('itemReset').onclick=()=>{state.pickQ='';$('itemQ').value='';renderItemPick()};
+  $('itemSearch').onclick=()=>{state.pickQ=$('itemQ').value.trim();renderItemPick()};
+  $('itemQ').oninput=()=>{state.pickQ=$('itemQ').value.trim();renderItemPick()};
+  $('itemQ').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();state.pickQ=$('itemQ').value.trim();renderItemPick()}};
+}
+function openItemModal(){
+  state.pick=new Set();state.pickQ='';$('itemQ').value='';
+  renderItemPick();$('itemMask').hidden=false;$('itemDialog').hidden=false;$('itemDialog').scrollTop=0;
+}
+function closeItemModal(){$('itemMask').hidden=true;$('itemDialog').hidden=true}
+function availableItems(){
+  const used=new Set((state.draft&&state.draft.items||[]).map(x=>x.code));
+  const q=String(state.pickQ||'').toLowerCase();
+  return ITEMS.filter(it=>it.status!=='停用'&&!used.has(it.code)&&(!q||[it.code,it.name,it.dimension,it.version].some(v=>String(v||'').toLowerCase().includes(q))));
+}
+function renderItemPick(){
+  const list=availableItems();
+  $('itemPickBody').innerHTML=`<div class="vc-table__wrap modal-table"><table class="vc-table"><colgroup><col style="width:44px"><col style="width:120px"><col style="width:220px"><col style="width:130px"><col style="width:80px"></colgroup>
+    <thead><tr><th class="vc-table__check">选择</th><th>编码</th><th>考核项</th><th>所属维度</th><th>版本</th></tr></thead>
+    <tbody>${list.map(it=>`<tr class="${state.pick.has(it.code)?'is-selected':''}" data-pick-row="${esc(it.code)}">
+      <td class="vc-table__check"><input type="checkbox" ${state.pick.has(it.code)?'checked':''} aria-label="选择${esc(it.name)}"></td>
+      <td class="vc-table__mono">${esc(it.code)}</td><td>${esc(it.name)}</td><td>${esc(it.dimension)}</td><td>${esc(it.version)}</td></tr>`).join('')||'<tr><td class="empty" colspan="5">暂无可添加的考核项</td></tr>'}</tbody></table></div>`;
+  $('itemPickBody').querySelectorAll('[data-pick-row]').forEach(tr=>tr.onclick=()=>{
+    const code=tr.dataset.pickRow;
+    if(state.pick.has(code))state.pick.delete(code);else state.pick.add(code);
+    renderItemPick();
+  });
+  $('itemOk').disabled=state.pick.size===0;
+}
+function confirmItemPick(){
+  if(!state.pick.size)return;
+  const d=state.draft;
+  ITEMS.forEach(it=>{if(state.pick.has(it.code))d.items.push({code:it.code,weight:''})});
+  closeItemModal();drawForm();
+}
+init();
+  </script>
+</body>
+</html>

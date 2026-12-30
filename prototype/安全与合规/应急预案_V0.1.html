@@ -103,7 +103,7 @@
   <script>
 'use strict';
 /* 2026-12-25：一次性清除旧缓存样例数据（localStorage），确保加载最新内置样例 */
-const SAFETY_CACHE_VER='2026-12-28.8';
+const SAFETY_CACHE_VER='2026-12-28.9';
 try{
   if(localStorage.getItem('waterplant.safetyCacheVersion')!==SAFETY_CACHE_VER){
     ['waterplant.hazardRows','waterplant.safetyCheckRows','waterplant.rectifyRecords.v2','waterplant.rectifyRecords.v3','waterplant.emergencyPlans','waterplant.hazardResult','waterplant.hazardPrefill','waterplant.workTickets','waterplant.permitPrefill'].forEach(k=>localStorage.removeItem(k));

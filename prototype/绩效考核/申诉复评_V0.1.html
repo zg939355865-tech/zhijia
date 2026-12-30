@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>申诉复评</title>
+  <!--
+    2026-12-27：按用户要求菜单名称调整为“申诉复评”，位于「绩效考核／考核结果」下方。
+    页面职责：集中查看考核结果申诉记录，针对已完成考核（已考核）的考核任务结果登记申诉（右上角“登记申诉”或“考核结果”中登记），对待受理申诉填写处理意见与复评结果（维持原结果／调整得分），记录处理人与处理时间，并查看申诉详情。
+    2026-12-30（多选申诉项）：按用户要求“有可能一次申诉多个”：登记申诉的“申诉考核项”由单选下拉改为多选复选框（可一次勾选多个考核项，至少选1项），提交后申诉记录“申诉考核项”以“、”拼接展示；当前用户为 admin/演示账号时演示口径按“王强”处理。
+    2026-12-30（权限与详情）：按用户要求“申诉复评当前用户只能申诉自己被考核得分；详情信息也不需要页签”：登记申诉可选结果限定为当前登录用户（当前登录用户，演示默认“王强”，读取 localStorage waterplant.user）本人被考核的已完成考核结果，提交时再次校验；申诉详情改为上下结构（申诉信息 + 处理信息），去除页签。
+    2026-12-30：按用户要求“申诉复评可以针对已完成的考核任务结果进行申诉”：新增右上角“登记申诉”入口，选择已完成考核的任务结果（AT+年月日+3位流水）后自动带出考核对象、所属部门、考核阶段、考核方案、考核责任人、加权总分与发布状态，并选择申诉考核项后提交；列表与详情字段与上游对齐（关联任务单号、考核阶段、考核方案、考核责任人、加权总分）。
+    2026-12-30（登记申诉上下结构）：按用户要求调整登记申诉为上下两段——“申诉信息”：申诉编号、状态、关联任务单、考核对象、所属部门、考核阶段、考核方案、考核责任人、加权总分、申诉人、申诉时间、申诉项、申诉理由；“处理信息”：处理人、处理时间、复评结果、复评得分、加权得分、处理意见（登记时只读占位，复评时填写）。登记申诉去除发布状态、申诉诉求；详情与处理页同步为同一套上下字段。2026-12-30（登记申诉微调）：去除“提交时生成”“提交时写入”等提示（显示“—”）；申诉人默认为当前登录用户；考核对象不显示对象类型括号。2026-12-30（申诉项与考核项明细）：申诉项改为下拉单选（选择关联任务单后可选该结果的考核项），其后展示所选考核项的权重(%)、客观指标/指标值、评分得分、加权得分、质量分档、评分说明（数据与「考核结果」页面考核项一致）；去掉加权总分字段。2026-12-30（列表与查询）：按用户要求列表字段调整为：申诉编号、状态、考核对象、所属部门、考核阶段、申诉人、申诉项、申诉理由、申诉时间、处理人、处理时间、任务单号；查询条件调整为：申诉编号、申诉人、考核对象、申诉时间（起止日期范围）。2026-12-30：登记申诉“申诉人”固定为当前登录用户，只读展示、不可编辑。
+    AI假设（待确认）：复评得分=所申诉考核项的复评得分；加权得分=复评后的加权总分（调整得分时填写并回写总分）；申诉编号规则 AR+年月+2位流水；可申诉对象为已完成考核的考核任务结果（已完成考核=任务状态“已考核”）；状态取待受理、已复评；复评结果取维持原结果、调整得分；处理人固定为厂长李国华（演示角色）；调整得分后回写当前结果总分；样例数据为虚构演示数据，与「考核结果」页面样例对应（KHX 考核项、FA 方案）。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:10px;justify-content:flex-start;white-space:nowrap}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:18px 0 10px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px;width:100%}
+    .field .vc-textarea{width:100%;min-height:56px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:3px;background:var(--panel-bg);color:var(--ink);font-size:13px;resize:vertical}
+    .field.span2{grid-column:span 2}.field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .required{color:var(--err);margin-right:3px}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-error{margin:12px 0 0}
+    .vc-search__item>label{text-align:left}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-tabs{margin:0 0 16px}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .check-list{display:flex;flex-wrap:wrap;gap:8px 18px}
+    .check-chip{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-size:13px;cursor:pointer}
+    .check-chip input{accent-color:var(--teal)}
+    .sub-table{overflow:visible;margin-bottom:8px}
+    .sub-table .vc-table{min-width:0}
+    .sub-table td.wrap{white-space:normal;line-height:1.6;color:var(--gray)}
+    /* 2026-12-27：操作列固定右侧（表头与单元格同步置顶，避免横向滚动时表头被其他列覆盖） */
+    .vc-table th.vc-table__ops{position:sticky;right:0;z-index:5;background:var(--table-head-bg);box-shadow:-1px 0 0 var(--panel-line)}
+    .vc-table td.vc-table__ops{position:sticky;right:0;z-index:4;background:var(--table-sticky-bg);box-shadow:-1px 0 0 var(--panel-line)}
+    .vc-table tbody tr:hover td.vc-table__ops{background:var(--table-sticky-hover)}
+    .vc-table tbody tr.is-selected td.vc-table__ops{background:var(--info-bg)}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1 id="title">申诉复评</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query" data-ops-inline="true" data-ops-start="3"></section>
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" id="table"><colgroup id="cols"></colgroup><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const REVIEWER='李国华';
+const CURRENT_USER=(()=>{try{const u=localStorage.getItem('waterplant.user');return (u&&u!=='admin'&&u!=='演示账号')?u:'王强'}catch(e){return '王强'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function button(text,fn,cls=''){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=fn;return b}
+const round1=n=>Math.round((Number(n)||0)*10)/10;
+const fmt=n=>n==null?'—':String(round1(n));
+function gradeOf(total){if(total==null)return '—';if(total>=90)return '优秀';if(total>=80)return '良好';if(total>=70)return '合格';return '待改进'}
+
+const APPEALS=[
+  {code:'AR261201',status:'待受理',resultCode:'AT261201006',target:'孙丽',targetType:'个人',dept:'水质化验室',period:'2026年12月',appellant:'孙丽',item:'AI004 现场问题发现与处置',reason:'现场发现的隐患已同步在班组交接记录中登记，评分依据中未体现，不应扣分',claim:'申请复核并调整现场问题发现与处置得分',time:'2026-12-23 09:20:00',originalTotal:91.4,finalTotal:91.4,handler:'',handledAt:'',opinion:'',reeval:'',reevalScore:null,newTotal:null},
+  {code:'AR261202',status:'已复评',resultCode:'AT261201007',target:'运行二班',targetType:'班组',dept:'生产运行部',period:'2026年12月',appellant:'王强',item:'AI004 现场问题发现与处置',reason:'两项现场问题已闭环，评分依据未体现',claim:'申请重新评定现场问题发现与处置得分',time:'2026-12-18 14:05:00',originalTotal:89.0,finalTotal:89.0,handler:'李国华',handledAt:'2026-12-19 10:20:00',opinion:'经核查，两项现场问题已闭环，评分依据已补充，不调整分数。',reeval:'维持原结果',reevalScore:80,newTotal:null},
+  {code:'AR261203',status:'已复评',resultCode:'AT261201007',target:'运行二班',targetType:'班组',dept:'生产运行部',period:'2026年12月',appellant:'王强',item:'AI002 保养准时率',reason:'保养工单按期完成率统计包含了审批延期工单，申请核实',claim:'申请核实保养准时率统计口径',time:'2026-12-18 15:10:00',originalTotal:89.0,finalTotal:89.0,handler:'李国华',handledAt:'2026-12-19 10:40:00',opinion:'经核查，延期工单未在周期内完成审批，按原统计口径执行。',reeval:'维持原结果',reevalScore:95,newTotal:null},
+  {code:'AR261204',status:'已复评',resultCode:'AT261101002',target:'刘洋',targetType:'个人',dept:'设备管理部',period:'2026年11月',appellant:'刘洋',item:'AI002 保养准时率',reason:'保养工单按期完成率统计口径包含了审批延期工单',claim:'申请修正保养准时率统计口径',time:'2026-11-27 09:15:00',originalTotal:82.1,finalTotal:86.3,handler:'李国华',handledAt:'2026-11-29 14:20:00',opinion:'核实保养工单延期统计后，保养准时率修正为 93.3%，AI002 得分调整为 88 分。',reeval:'调整得分',reevalScore:88,newTotal:86.3}
+];
+/* 已完成考核（已考核）的考核任务结果：与「考核结果」页面样例对应，仅这些结果可发起申诉 */
+const ITEM_META={
+  AI001:{name:'巡检准时率',metric:'巡检准时率/96.4%'},
+  AI002:{name:'保养准时率',metric:'保养准时率/93.3%'},
+  AI003:{name:'保养完成率',metric:'保养完成率/96.7%'},
+  AI004:{name:'现场问题发现与处置',metric:'—'},
+  AI005:{name:'团队协作与沟通',metric:'—'}
+};
+const SCHEME_ITEMS={
+  AS0001:[['AI001',25],['AI002',25],['AI003',20],['AI004',20],['AI005',10]],
+  AS0002:[['AI001',35],['AI002',25],['AI003',20],['AI004',15],['AI005',5]],
+  AS0003:[['AI002',30],['AI003',35],['AI004',20],['AI005',15]],
+  AS0004:[['AI001',20],['AI004',45],['AI005',35]],
+  AS0007:[['AI002',30],['AI003',30],['AI004',20],['AI005',20]]
+};
+const COMPLETED_RESULTS=[
+  {code:'AT261201001',target:'王强',targetType:'个人',dept:'生产运行部',stage:'2026年12月',planCode:'AP261201',schemeCode:'AS0001',schemeName:'生产运行部月度绩效考核方案',scorer:'张海峰',total:91.4,status:'已发布',scores:{AI001:94,AI002:95,AI003:92,AI004:86,AI005:88},notes:{AI004:'巡检异常处置及时，现场问题记录完整。',AI005:'班组协作主动，交接信息传递准确。'}},
+  {code:'AT261201002',target:'李敏',targetType:'个人',dept:'生产运行部',stage:'2026年12月',planCode:'AP261201',schemeCode:'AS0001',schemeName:'生产运行部月度绩效考核方案',scorer:'张海峰',total:84.8,status:'待复核',scores:{AI001:85,AI002:90,AI003:95,AI004:70,AI005:80},notes:{AI004:'现场问题发现较少，处置闭环基本完成。',AI005:'团队协作配合正常，跨班组交接无明显差错。'}},
+  {code:'AT261201012',target:'陈志刚',targetType:'个人',dept:'设备管理部',stage:'2026年12月',planCode:'AP261203',schemeCode:'AS0003',schemeName:'设备管理部月度绩效考核方案',scorer:'刘建国',total:88.8,status:'待复核',scores:{AI002:92,AI003:90,AI004:84,AI005:86},notes:{AI004:'维修班组隐患处置闭环及时。',AI005:'与运行班组协作顺畅。'}},
+  {code:'AT261201004',target:'运行一班',targetType:'班组',dept:'生产运行部',stage:'2026年12月',planCode:'AP261202',schemeCode:'AS0002',schemeName:'生产运行部班组月度考核方案',scorer:'张海峰',total:92.9,status:'待复核',scores:{AI001:96,AI002:96,AI003:90,AI004:85,AI005:90},notes:{AI004:'班组问题发现与闭环情况良好，交接记录完整。',AI005:'班组内部协作顺畅，交接班配合良好。'}},
+  {code:'AT261201010',target:'吴静',targetType:'个人',dept:'水质化验室',stage:'2026年12月',planCode:'AP261204',schemeCode:'AS0004',schemeName:'水质化验室月度绩效考核方案',scorer:'马文华',total:84.2,status:'待复核',scores:{AI001:92,AI004:80,AI005:85},notes:{AI004:'化验复核认真，部分原始记录签字缺失。',AI005:'交接班沟通顺畅。'}},
+  {code:'AT261201005',target:'维修班',targetType:'班组',dept:'设备管理部',stage:'2026年12月',planCode:'AP261205',schemeCode:'AS0007',schemeName:'设备管理部班组月度考核方案',scorer:'刘建国',total:89.8,status:'待发布',scores:{AI002:94,AI003:92,AI004:84,AI005:86},notes:{AI004:'维修班组隐患处置闭环及时。',AI005:'与运行班组协作良好。'}},
+  {code:'AT261201006',target:'孙丽',targetType:'个人',dept:'水质化验室',stage:'2026年12月',planCode:'AP261204',schemeCode:'AS0004',schemeName:'水质化验室月度绩效考核方案',scorer:'马文华',total:91.4,status:'已发布',scores:{AI001:98,AI004:88,AI005:92},notes:{AI004:'异常水样复检及时，数据记录完整。',AI005:'与运行班组沟通水质异常反馈及时。'}},
+  {code:'AT261201007',target:'运行二班',targetType:'班组',dept:'生产运行部',stage:'2026年12月',planCode:'AP261202',schemeCode:'AS0002',schemeName:'生产运行部班组月度考核方案',scorer:'张海峰',total:89.0,status:'已发布',scores:{AI001:88,AI002:95,AI003:90,AI004:80,AI005:88},notes:{AI004:'问题闭环及时，部分记录填写不规范。',AI005:'与运行一班交接配合正常。'}},
+  {code:'AT261101002',target:'刘洋',targetType:'个人',dept:'设备管理部',stage:'2026年11月',planCode:'AP261101',schemeCode:'AS0003',schemeName:'设备管理部月度绩效考核方案',scorer:'刘建国',total:86.3,status:'已发布',scores:{AI002:88,AI003:90,AI004:78,AI005:85},notes:{AI004:'设备隐患跟踪较到位，部分记录填写不完整。',AI005:'跨班组配合正常。'}}
+].map(r=>Object.assign({},r,{items:(SCHEME_ITEMS[r.schemeCode]||[]).map(([code,weight])=>{const m=ITEM_META[code]||{name:code,metric:'—'},score=r.scores[code];return {code,name:m.name,weight,metric:m.metric,score,weighted:round1(score*weight/100),grade:itemGrade(score),note:(r.notes&&r.notes[code])||''}})}));
+function itemGrade(score){if(score==null)return '';if(score>=90)return '优秀';if(score>=75)return '良好';if(score>=60)return '合格';return '待改进'}
+const GRADE_TAG={'优秀':'vc-tag--ok','良好':'vc-tag--info','合格':'vc-tag--warn','待改进':'vc-tag--err'};
+function completedResult(code){return COMPLETED_RESULTS.find(r=>r.code===code)||null}
+function nextAppealCode(){const ym=now().slice(2,4)+now().slice(5,7);const pref='AR'+ym;let max=0;APPEALS.forEach(a=>{if(String(a.code).startsWith(pref))max=Math.max(max,+String(a.code).slice(pref.length)||0)});return pref+String(max+1).padStart(2,'0')}
+const DEPTS=['生产运行部','设备管理部','水质化验室'];
+const CFG={
+  key:'code',
+  filters:[
+    {key:'code',label:'申诉编号',type:'text',keys:['code']},
+    {key:'appellant',label:'申诉人',type:'text',keys:['appellant']},
+    {key:'target',label:'考核对象',type:'text',keys:['target']},
+    {key:'timeRange',label:'申诉时间',type:'daterange',keys:['time']}
+  ],
+  columns:[
+    {key:'code',label:'申诉编号',type:'code',width:120},
+    {key:'status',label:'状态',type:'tag',width:86},
+    {key:'target',label:'考核对象',width:100},
+    {key:'dept',label:'所属部门',width:110},
+    {key:'period',label:'考核阶段',width:100},
+    {key:'appellant',label:'申诉人',width:90},
+    {key:'item',label:'申诉项',width:190},
+    {key:'reason',label:'申诉理由',width:280},
+    {key:'time',label:'申诉时间',type:'mono',width:150},
+    {key:'handler',label:'处理人',width:90},
+    {key:'handledAt',label:'处理时间',type:'mono',width:150},
+    {key:'resultCode',label:'任务单号',type:'mono',width:140}
+  ]
+};
+const STATUS_TAG={'待受理':'vc-tag--info','已复评':'vc-tag--ok'};
+const REEVAL_TAG={'维持原结果':'vc-tag--muted','调整得分':'vc-tag--warn'};
+let state={page:1,size:5,query:{},draft:null,editingCode:null,newAppeal:null};
+
+function setActions(items){$('actions').replaceChildren(...items)}
+function buildQuery(){
+  $('query').innerHTML=CFG.filters.map(f=>{
+    if(f.type==='select')return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><select class="vc-select" id="q-${f.key}"><option value="">请选择</option>${f.options.map(o=>`<option value="${esc(o)}" ${state.query[f.key]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+    if(f.type==='daterange')return `<div class="vc-search__item range"><label>${esc(f.label)}</label><span class="range-inputs"><input class="vc-input" type="date" id="q-${f.key}-start" value="${esc(state.query[f.key+'_start']||'')}" aria-label="${esc(f.label)}开始"><span>至</span><input class="vc-input" type="date" id="q-${f.key}-end" value="${esc(state.query[f.key+'_end']||'')}" aria-label="${esc(f.label)}结束"></span></div>`;
+    return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><input class="vc-input" id="q-${f.key}" value="${esc(state.query[f.key]||'')}" placeholder="请输入"></div>`;
+  }).join('')+'<div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>';
+  $('reset').onclick=()=>{state.query={};state.page=1;renderList()};
+  $('search').onclick=()=>{
+    const qv={};
+    CFG.filters.forEach(f=>{
+      if(f.type==='daterange'){qv[f.key+'_start']=($('q-'+f.key+'-start').value||'').trim();qv[f.key+'_end']=($('q-'+f.key+'-end').value||'').trim();}
+      else qv[f.key]=($('q-'+f.key).value||'').trim();
+    });
+    state.query=qv;state.page=1;renderList();
+  };
+}
+function filtered(){
+  const q=state.query;
+  return APPEALS.filter(r=>CFG.filters.every(f=>{
+    if(f.type==='daterange'){
+      const s=q[f.key+'_start'],e=q[f.key+'_end'];if(!s&&!e)return true;
+      const v=String(r[f.keys[0]]??'').slice(0,10);if(s&&v<s)return false;if(e&&v>e)return false;return true;
+    }
+    const val=q[f.key];if(!val)return true;
+    if(f.type==='select')return r[f.key]===val;
+    const keys=f.keys||[f.key];return keys.some(k=>String(r[k]??'').toLowerCase().includes(val.toLowerCase()));
+  })).sort((a,b)=>String(b.time||'').localeCompare(String(a.time||'')));
+}
+function cellVal(r,c){
+  if(c.key==='handler')return r.handler||'—';
+  if(c.key==='reeval')return r.reeval||'—';
+  return r[c.key];
+}
+function setupTable(){
+  const cols=CFG.columns,opsWidth=90;let total=44+opsWidth;
+  $('cols').innerHTML=cols.map(c=>`<col style="width:${c.width||120}px">`).join('')+`<col style="width:${opsWidth}px">`;
+  $('thead').innerHTML='<tr>'+cols.map((c,i)=>{total+=(c.width||120);const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');return `<th${cls.length?` class="${cls.join(' ')}"`:''}>${esc(c.label)}</th>`}).join('')+'<th class="vc-table__ops">操作</th></tr>';
+  $('table').style.setProperty('--table-min',total+'px');
+}
+/* ---------- 登记申诉（针对已完成考核的任务结果，支持一次申诉多个考核项） ---------- */
+function openAppealForm(){
+  state.newAppeal={resultCode:'',appellant:CURRENT_USER,item:'',reason:''};
+  stage('登记申诉',[button('返回列表',renderList,'vc-btn'),button('提交',saveAppealForm,'vc-btn vc-btn--primary')]);
+  drawAppealForm();
+}
+function readAppealForm(){
+  const d=state.newAppeal;
+  const rc=$('apResult'),it=$('apItem'),rs=$('apReason');
+  d.appellant=CURRENT_USER;
+  if(rc)d.resultCode=rc.value;if(it)d.item=it.value;if(rs)d.reason=rs.value;
+  return d;
+}
+function tvHtml(v){return `<span class="mtext">${esc(v===''||v==null?'—':v)}</span>`}
+function gradeHtml(g){return g?`<span class="vc-tag ${GRADE_TAG[g]||'vc-tag--info'}">${esc(g)}</span>`:tvHtml('')}
+function fillItemDetail(){
+  const d=state.newAppeal||{},r=completedResult(d.resultCode),it=(r?r.items:[]).find(x=>x.code+' '+x.name===d.item);
+  const set=(id,html)=>{const el=$(id);if(el)el.innerHTML=html};
+  set('apWeight',tvHtml(it?it.weight+'%':''));
+  set('apMetric',tvHtml(it?it.metric:''));
+  set('apScore',tvHtml(it?fmt(it.score)+' 分':''));
+  set('apWeighted',tvHtml(it?fmt(it.weighted):''));
+  set('apGrade',gradeHtml(it?it.grade:''));
+  set('apNote',tvHtml(it?(it.note||'—'):''));
+}
+function drawAppealForm(){
+  const d=state.newAppeal;
+  const r=completedResult(d.resultCode);
+  const myResults=COMPLETED_RESULTS.filter(r=>r.target===CURRENT_USER);
+  const resOpts='<option value="">'+(myResults.length?'请选择本人被考核的考核结果':'暂无可申诉的本人考核结果')+'</option>'+myResults.map(x=>`<option value="${esc(x.code)}" ${x.code===d.resultCode?'selected':''}>${esc(x.code+'｜'+x.stage+'｜'+fmt(x.total)+'分')}</option>`).join('');
+  const itemOpts=r?('<option value="">请选择</option>'+r.items.map(it=>{const v=it.code+' '+it.name;return `<option value="${esc(v)}" ${v===d.item?'selected':''}>${esc(v)}</option>`}).join('')):'<option value="">请先选择关联任务单</option>';
+  const it=r?r.items.find(x=>x.code+' '+x.name===d.item):null;
+  const tv=tvHtml;
+  $('form').innerHTML=`<div class="vc-section-head" style="margin-top:0"><h2>申诉信息</h2></div>
+  <div class="grid">
+    <div class="field"><label>申诉编号</label><div class="value">${tv('')}</div></div>
+    <div class="field"><label>状态</label><div class="value"><span class="vc-tag vc-tag--info">待受理</span></div></div>
+    <div class="field"><label><span class="required">*</span>关联任务单</label><div class="value"><select class="vc-select" id="apResult">${resOpts}</select></div></div>
+    <div class="field"><label>考核对象</label><div class="value">${tv(r?r.target:'')}</div></div>
+    <div class="field"><label>所属部门</label><div class="value">${tv(r?r.dept:'')}</div></div>
+    <div class="field"><label>考核阶段</label><div class="value">${tv(r?r.stage:'')}</div></div>
+    <div class="field"><label>考核方案</label><div class="value">${tv(r?r.schemeName:'')}</div></div>
+    <div class="field"><label>考核责任人</label><div class="value">${tv(r?r.scorer:'')}</div></div>
+    <div class="field"><label>申诉人</label><div class="value">${tv(CURRENT_USER)}</div></div>
+    <div class="field"><label>申诉时间</label><div class="value">${tv('')}</div></div>
+    <div class="field span2"><label><span class="required">*</span>申诉项</label><div class="value"><select class="vc-select" id="apItem" ${r?'':'disabled'}>${itemOpts}</select></div></div>
+    <div class="field"><label>权重(%)</label><div class="value" id="apWeight">${tv(it?it.weight+'%':'')}</div></div>
+    <div class="field span2"><label>客观指标/指标值</label><div class="value" id="apMetric">${tv(it?it.metric:'')}</div></div>
+    <div class="field"><label>评分得分</label><div class="value" id="apScore">${tv(it?fmt(it.score)+' 分':'')}</div></div>
+    <div class="field"><label>加权得分</label><div class="value" id="apWeighted">${tv(it?fmt(it.weighted):'')}</div></div>
+    <div class="field"><label>质量分档</label><div class="value" id="apGrade">${gradeHtml(it?it.grade:'')}</div></div>
+    <div class="field span3"><label>评分说明</label><div class="value" id="apNote">${tv(it?(it.note||'—'):'')}</div></div>
+    <div class="field span3"><label><span class="required">*</span>申诉理由</label><div class="value"><textarea class="vc-textarea" id="apReason" placeholder="请输入申诉理由">${esc(d.reason)}</textarea></div></div>
+  </div>
+  <div class="vc-section-head"><h2>处理信息</h2></div>
+  <div class="grid">
+    <div class="field"><label>处理人</label><div class="value">${tv('')}</div></div>
+    <div class="field"><label>处理时间</label><div class="value">${tv('')}</div></div>
+    <div class="field"><label>复评结果</label><div class="value">${tv('')}</div></div>
+    <div class="field"><label>复评得分</label><div class="value">${tv('')}</div></div>
+    <div class="field"><label>加权得分</label><div class="value">${tv('')}</div></div>
+    <div class="field span3"><label>处理意见</label><div class="value">${tv('')}</div></div>
+  </div><p class="vc-error" id="error" role="alert"></p>`;
+  $('apResult').onchange=()=>{readAppealForm();state.newAppeal.item='';drawAppealForm();};
+  $('apItem').onchange=()=>{readAppealForm();fillItemDetail();};
+  $('apReason').oninput=()=>{state.newAppeal.reason=$('apReason').value};
+}
+function saveAppealForm(){
+  const d=readAppealForm(),r=completedResult(d.resultCode);
+  if(!r){showError('请选择本人被考核的考核结果');return}
+  if(r.target!==CURRENT_USER){showError('仅可申诉本人被考核的考核结果');return}
+  const appellant=String(d.appellant||'').trim(),item=String(d.item||'').trim(),reason=String(d.reason||'').trim();
+  if(!appellant){showError('请填写申诉人');return}
+  if(!item){showError('请选择申诉项');return}
+  if(!reason){showError('请填写申诉理由');return}
+  APPEALS.unshift({code:nextAppealCode(),status:'待受理',resultCode:r.code,target:r.target,targetType:r.targetType,dept:r.dept,period:r.stage,appellant,item,items:[item],reason,claim:'',time:now(),originalTotal:r.total,finalTotal:r.total,handler:'',handledAt:'',opinion:'',reeval:'',reevalScore:null,newTotal:null});
+  state.newAppeal=null;renderList();
+}
+function renderList(){
+  $('title').textContent='申诉复评';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;state.draft=null;state.editingCode=null;state.newAppeal=null;
+  setActions([button('导出',exportCsv,'vc-btn'),button('登记申诉',openAppealForm,'vc-btn vc-btn--primary')]);
+  buildQuery();
+  const data=filtered(),pages=Math.max(1,Math.ceil(data.length/state.size));state.page=Math.min(state.page,pages);
+  const visible=data.slice((state.page-1)*state.size,state.page*state.size);
+  setupTable();
+  $('tbody').innerHTML=visible.map(r=>{
+    const id=esc(r.code);
+    const cells=CFG.columns.map((c,i)=>{
+      const v=cellVal(r,c);let h;
+      if(c.type==='code'&&i===0)h=`<button class="vc-table__link" type="button" data-open="${id}">${esc(v)}</button>`;
+      else if(c.key==='status')h=`<span class="vc-tag ${STATUS_TAG[v]||'vc-tag--info'}">${esc(v)}</span>`;
+      else if(c.key==='reeval')h=v==='—'?'—':`<span class="vc-tag ${REEVAL_TAG[v]||'vc-tag--info'}">${esc(v)}</span>`;
+      else h=esc(v===''||v==null?'—':v);
+      const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');
+      return `<td${cls.length?` class="${cls.join(' ')}"`:''}>${h}</td>`;
+    }).join('');
+    const act=r.status==='待受理'?'<button class="vc-table__link" type="button" data-act="handle" data-id="'+id+'">处理</button>':'—';
+    return `<tr>${cells}<td class="vc-table__ops"><span class="row-ops">${act}</span></td></tr>`;
+  }).join('')||`<tr><td class="empty" colspan="${CFG.columns.length+1}">暂无数据</td></tr>`;
+  document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{const a=APPEALS.find(x=>x.code===el.dataset.open);if(a)renderDetail(a)});
+  document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>{const a=APPEALS.find(x=>x.code===el.dataset.id);if(a)openHandle(a)});
+  $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${state.page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===state.size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${state.page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${state.page===pages?'disabled':''}>下一页</button></div>`;
+  $('pageSize').onchange=e=>{state.size=+e.target.value;state.page=1;renderList()};
+  $('prevPage').onclick=()=>{state.page--;renderList()};$('nextPage').onclick=()=>{state.page++;renderList()};
+}
+function exportCsv(){
+  const data=filtered();
+  const lines=[CFG.columns.map(c=>c.label),...data.map(r=>CFG.columns.map(c=>String(cellVal(r,c)??'')))];
+  const csv='\ufeff'+lines.map(l=>l.map(x=>`"${x.replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='考核申诉记录.csv';a.click();URL.revokeObjectURL(a.href);
+}
+
+/* ---------- 页面视图 ---------- */
+function stage(title,items){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(items);$('form').scrollTop=0}
+function valText(v){if(Array.isArray(v))return v.length?v.join('、'):'—';return v===''||v==null?'—':v}
+function layoutFields(fields){const out=(fields||[]).map(f=>Object.assign({},f));let col=0,rowStart=0;for(let i=0;i<out.length;i++){let sp=Math.max(1,Math.min(3,out[i].span||1));if(col+sp>3){if(i>rowStart){out[i-1].span=(out[i-1].span||1)+(3-col)}col=0;rowStart=i}out[i].span=Math.max(1,Math.min(3,sp));col=(col+out[i].span)%3}if(col>0&&out.length){out[out.length-1].span=Math.min(3,(out[out.length-1].span||1)+(3-col))}return out}
+function staticGrid(fields,r){fields=layoutFields(fields);return `<div class="grid">${fields.map(f=>`<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${esc(f.label)}</label><div class="value"><span class="mtext">${esc(valText(f.get?f.get(r):r[f.key]))}</span></div></div>`).join('')}</div>`}
+function tabsHtml(sections){
+  let html=`<div class="vc-tabs" role="tablist">${sections.map((s,i)=>`<button type="button" class="vc-tabs__item ${i===0?'vc-tabs__item--active':''}" data-tab="${i}">${esc(s.title)}</button>`).join('')}</div>`;
+  sections.forEach((s,i)=>{html+=`<div data-panel="${i}" ${i===0?'':'hidden'}>${s.html}</div>`});
+  return html;
+}
+function bindTabs(){const root=$('form');root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const idx=+b.dataset.tab;root.querySelectorAll('[data-tab]').forEach((x,j)=>x.classList.toggle('vc-tabs__item--active',j===idx));root.querySelectorAll('[data-panel]').forEach((p,j)=>p.hidden=j!==idx)})}
+function appealInfoFields(){
+  return [
+    {label:'申诉编号',get:a=>a.code},
+    {label:'状态',get:a=>a.status},
+    {label:'关联任务单',get:a=>a.resultCode},
+    {label:'考核对象',get:a=>a.target},
+    {label:'所属部门',get:a=>a.dept},
+    {label:'考核阶段',get:a=>a.period},
+    {label:'考核方案',get:a=>{const r=completedResult(a.resultCode);return r?r.schemeName:'—'}},
+    {label:'考核责任人',get:a=>{const r=completedResult(a.resultCode);return r?r.scorer:'—'}},
+    {label:'申诉人',get:a=>a.appellant},
+    {label:'申诉时间',get:a=>a.time},
+    {label:'申诉项',get:a=>a.item,span:2},
+    {label:'申诉理由',get:a=>a.reason,span:3}
+  ];
+}
+function handleInfoFields(){
+  return [
+    {label:'处理人',get:x=>x.handler||'—'},
+    {label:'处理时间',get:x=>x.handledAt||'—'},
+    {label:'复评结果',get:x=>x.reeval||'—'},
+    {label:'复评得分',get:x=>x.reevalScore==null?'—':fmt(x.reevalScore)},
+    {label:'加权得分',get:x=>x.status==='已复评'?fmt(x.finalTotal):'—'},
+    {label:'处理意见',get:x=>x.opinion||'—',span:3}
+  ];
+}
+function renderDetail(a){
+  stage('申诉详情',[button('返回列表',renderList,'vc-btn')]);
+  $('form').innerHTML='<div class="vc-section-head" style="margin-top:0"><h2>申诉信息</h2></div>'+staticGrid(appealInfoFields(),a)+'<div class="vc-section-head"><h2>处理信息</h2></div>'+staticGrid(handleInfoFields(),a);
+}
+function openHandle(a){
+  state.editingCode=a.code;state.draft=Object.assign({},a);
+  stage('申诉复评',[button('返回列表',renderList,'vc-btn'),button('保存',saveHandle,'vc-btn vc-btn--primary')]);
+  $('form').innerHTML='<div class="vc-section-head" style="margin-top:0"><h2>申诉信息</h2></div>'+staticGrid(appealInfoFields(),a)+`<div class="vc-section-head"><h2>处理信息</h2></div><div class="grid">
+    <div class="field"><label>处理人</label><div class="value"><span class="mtext">${esc(REVIEWER)}</span></div></div>
+    <div class="field"><label>处理时间</label><div class="value"><span class="mtext">—</span></div></div>
+    <div class="field"><label><span class="required">*</span>复评结果</label><div class="value"><select class="vc-select" id="apReeval"><option value="">请选择</option><option value="维持原结果">维持原结果</option><option value="调整得分">调整得分</option></select></div></div>
+    <div class="field"><label>复评得分</label><div class="value"><input class="vc-input" id="apReevalScore" type="number" min="0" max="100" step="0.1" value="" placeholder="调整得分时必填"></div></div>
+    <div class="field"><label>加权得分</label><div class="value"><input class="vc-input" id="apWeighted" type="number" min="0" max="100" step="0.1" value="" placeholder="调整得分时必填"></div></div>
+    <div class="field span3"><label><span class="required">*</span>处理意见</label><div class="value"><textarea class="vc-textarea" id="apOpinion" placeholder="请输入处理意见与复评依据"></textarea></div></div>
+  </div><p class="vc-error" id="error" role="alert"></p>`;
+}
+function showError(msg){const e=$('error');if(e){e.textContent=msg;e.scrollIntoView({block:'center'})}}
+function saveHandle(){
+  const a=APPEALS.find(x=>x.code===state.editingCode);if(!a)return;
+  const reeval=$('apReeval').value,opinion=($('apOpinion').value||'').trim(),rsRaw=$('apReevalScore').value.trim(),wtRaw=$('apWeighted').value.trim();
+  if(!reeval){showError('请选择复评结果');return}
+  let reevalScore=null,weighted=null;
+  if(reeval==='调整得分'){
+    reevalScore=rsRaw===''?null:Number(rsRaw);
+    weighted=wtRaw===''?null:Number(wtRaw);
+    if(reevalScore==null||!Number.isFinite(reevalScore)||reevalScore<0||reevalScore>100){showError('调整得分时请填写 0–100 的复评得分');return}
+    if(weighted==null||!Number.isFinite(weighted)||weighted<0||weighted>100){showError('调整得分时请填写 0–100 的加权得分');return}
+  }
+  if(!opinion){showError('请填写处理意见');return}
+  a.status='已复评';a.handler=REVIEWER;a.handledAt=now();a.opinion=opinion;a.reeval=reeval;a.reevalScore=reevalScore;a.newTotal=weighted;
+  if(reeval==='调整得分')a.finalTotal=weighted;
+  renderList();
+}
+renderList();
+  </script>
+</body>
+</html>

@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="water-operations">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>考核任务</title>
+  <!--
+    2026-12-27：依据已生成的考核项（AI001–AI006）与考核方案（AS0001–AS0008）重构考核任务页面，菜单依据 智驾_菜单页_V0.1.html「绩效考核／考核任务」；列表展示任务状态，超过截止日期的待接单/评分中任务显示“已逾期”并提供“重新生成”（新任务待接单、原任务作废）；评分表精简为10列，客观参考数据合并来源与数据值。
+    页面职责：承载评分人对个人或班组的实际评价——按状态/评分人查看待接单与已完成任务，展示个人/班组评分表；客观指标（巡检准时率、保养准时率、保养完成率）带入数据来源、计算逻辑、客观数据值参考；全部评分项由评分人填写评分得分，人工指标及低于60分的异常分数须填写评分依据；支持暂存、提交、异常分数校验、退回修改与评分修改记录。
+    AI假设（待确认）：编号规则 任务单号 AT+年月日+3位流水（如 AT261230001）；状态取待接单、评分中、待复核、待发布、已发布、已逾期（当前时间大于截止日期且状态为待接单/评分中的，直接置为已逾期，不再单独打逾期标签），其中复核、申诉、结果发布与结果查询在「考核结果」「申诉复评」菜单完成；客观数据值参考为演示数据；样例任务与人员为虚构演示数据。
+    2026-12-30：按用户要求“考核任务按工单的形式做成、任务编号改为任务单号”：考核任务改为工单（考核任务单）形态——列表“任务编号”改为“任务单号”，查询条件同步；点击任务单号或“评分”进入任务单详情（页面标题“考核任务单”），基础信息常驻只读（任务单号、状态、被考核对象、评分人、考核方案、考核计划、截止时间、接单人/接单时间、提交人/提交时间、总分、等级等），下方以“评分表／流转记录”页签展示；任务单详情即处理页：待接单顶部“接单”，评分中“保存／提交”（评分表可编辑、保存与提交后状态由页面表达），已逾期“重新生成”，其余状态只读；列表行操作仍为接单、评分、重新生成。
+    2026-12-30（后续）：按用户要求“暂存改为保存、去除导出按钮、操作栏去除、右上角增加按钮发布（选中之后可以发布）”：列表去除“导出”按钮与“操作”列，增加勾选列（全选/行勾选、整行浅青高亮），点击任务单号进入任务单页完成接单/评分/重新生成；列表右上角新增“发布”按钮（始终可点：未勾选提示“请先勾选待发布状态的考核任务单。”，选中项含非待发布单据提示“仅待发布状态的考核任务单可发布。”且整单不处理），勾选待发布的考核任务单后点击发布，状态置为已发布并写入发布人、发布时间与流转记录；评分页按钮“暂存”改为“保存”，流转记录动作同步为“保存”。
+    2026-12-30（过程记录）：按用户要求“流转记录改为过程记录；参照隐患整改的过程记录记录规则”：页签“流转记录”改为“过程记录”，按隐患整改过程记录样式展示——时间线节点（节点标题=动作、时间、操作人、说明），按时间倒序（最新在上，最新节点圆点高亮），无记录显示“暂无过程记录”。
+    2026-12-30（后续）：按用户要求“保存不用记录，按状态来记录即可；增加考核责任人，点击弹窗显示具体人员”：保存评分表不写过程记录，过程记录仅记录状态流转节点（接单、提交评分、退回重评、复核通过、结果发布、重新生成、自动逾期等），并清理样例中的保存记录；任务单右上角新增“评分责任人”按钮（位于返回列表之后），点击弹窗仅显示评分人具体人员。
+    2026-12-30（后续微调）：按用户要求“考核责任人改为评分责任人，只需要显示评分责任人；周期/阶段改为考核阶段”：按钮、弹窗标题与弹窗内容统一为“评分责任人”，弹窗仅显示评分人；基础信息“周期/阶段”字段名改为“考核阶段”。
+    2026-12-30（考核项）：按用户要求“页签评分表改为考核项；字段调整为：序号、编码、考核项、权重（%）、客观指标/指标值、评分得分、加权得分、评分说明”：页签“评分表”改为“考核项”；考核项表（评分中可编辑与其他状态只读）统一为上述8列，移除所属维度、客观参考数据、评分依据、校验列；提交校验仅校验全部分数已填且为0–100。
+    2026-12-30（加权总分）：按用户要求“去除考核项表底部加权总分/等级汇总；所属工厂之前增加字段加权总分，为加权得分的合计，自动计算”：移除考核项表下方汇总条；基础信息在结束日期与所属工厂之间新增“加权总分”字段，取各考核项加权得分合计（评分中随输入实时更新，无评分显示—）。
+    2026-12-30（列表与查询）：按用户要求列表字段调整为：任务单号、状态、考核阶段、考核对象、考核对象类型、所属部门、加权总分、开始日期、截止日期、评分责任人、接单人、接单时间、完成时间、计划编号、计划名称、创建时间（加权总分=加权得分合计，评分中按已填分数实时合计）；查询条件调整为：任务单号、状态、考核对象、开始日期（时间范围）、计划编号或名称、评分责任人；基础信息与列表“结束日期”统一改称“截止日期”。
+    2026-12-30（查询布局）：查询区按 4 列排列：第一行 任务单号、状态、考核对象、评分责任人；第二行 开始日期（起止范围，占2列）、计划编号或名称，重置/查询按钮位于第二行第4列靠右（data-ops-inline="true" data-ops-start="4"）。
+    2026-12-30（后续）：列表去除“考核对象类型”“所属部门”两列（剩余14列）；查询条件“评分责任人”改为输入框（按姓名模糊匹配）。
+    2026-12-30（任务单号）：按用户要求任务单号格式调整为 AT+年月日+3位流水（如 AT261230001）；样例单号同步更新（AT261201001～AT261201014、AT261101001～AT261101003），新生成单号按当日日期+3位流水递增。
+    2026-12-30（状态与责任人）：按用户要求考核任务状态调整为待接单、考核中、已考核、已逾期（原评分中→考核中，原待复核/待发布/已发布→已考核）；超期未完成（待接单/考核中）自动置为已逾期；提交评分后状态置为已考核并写入完成时间；查询条件、列表、按钮与弹窗中的“评分责任人”统一改为“考核责任人”。
+    2026-12-30（质量分档）：按用户要求在考核项表“加权得分”与“评分说明”之间新增“质量分档”列，根据评分得分按质量分档（优秀90–100、良好75–89、合格60–74、待改进0–59）自动判断，评分中随分数输入实时更新，未评分或分数无效显示“—”。
+    2026-12-30（去除发布）：按用户要求去除考核任务列表右上角“发布”按钮及发布功能，同时移除仅为发布选择的勾选列（列表恢复为14列、无操作列）。
+    2026-12-30（字段调整）：按用户要求考核任务单基础信息字段调整为：任务单号、状态、考核对象、考核对象类型、所属部门、考核方案、计划编号、考核计划、考核阶段、开始日期、结束日期、所属工厂、创建人、创建时间、接单人、接单时间、完成时间；列表列与查询条件同步改为“考核对象、考核对象类型、任务单号或考核对象”；开始/结束日期、所属工厂、创建人、创建时间取自对应考核计划（样例映射，演示数据），完成时间取提交评分时间。
+  -->
+  <link rel="stylesheet" href="../../assets/components/tokens.css">
+  <link rel="stylesheet" href="../../assets/components/components.css">
+  <style>
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{background:var(--bg-page);color:var(--ink);font:13px var(--font-ui)}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+    [hidden]{display:none!important}
+    .page{height:100%;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+    .page-head h1{margin:0;font-size:20px;line-height:1.5;white-space:nowrap}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .page>.vc-search{flex:none;margin-bottom:0}
+    .panel{background:var(--panel-bg);border:1px solid var(--line-soft);border-radius:6px}
+    .list{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 24px}
+    .list .vc-table__wrap{flex:1;min-height:0;overflow:auto;box-shadow:none;border-color:var(--line-soft)}
+    .row-ops{display:flex;align-items:center;gap:10px;justify-content:flex-start;white-space:nowrap}
+    .empty{height:160px;text-align:center;color:var(--gray)}
+    .form{flex:1;min-height:0;overflow:auto;padding:24px}
+    .form .vc-section-head{margin:18px 0 10px}
+    .form .vc-section-head:first-child{margin-top:0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+    .field{display:grid;grid-template-columns:110px minmax(0,1fr);min-height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .field>label{display:flex;align-items:center;padding:6px 10px;background:var(--bg-soft);color:var(--gray);font-size:13px}
+    .field>.value{display:flex;align-items:center;min-width:0;padding:6px 10px;background:var(--panel-bg)}
+    .field .vc-input,.field .vc-select{height:30px;line-height:28px;font-size:13px;width:100%}
+    .field.span2{grid-column:span 2}.field.span3{grid-column:1/-1}
+    .field .mtext{color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+    .required{color:var(--err);margin-right:3px}
+    input:not([type="checkbox"]):not([type="radio"]):focus,select:focus,textarea:focus{outline:none;box-shadow:none;border-color:var(--line-soft)}
+    .vc-error{margin:12px 0 0}
+    .vc-search__item>label{text-align:left}
+    .vc-search__item.range{grid-column:span 2}
+    .range-inputs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+    .range-inputs .vc-input{flex:1;min-width:0}
+    .range-inputs>span{color:var(--gray-l);flex:none}
+    .vc-btn{padding:0 14px;letter-spacing:0}
+    .vc-btn--primary:hover{filter:none;background:var(--teal);border-color:var(--teal);color:#fff}
+    .vc-table th{letter-spacing:0;text-transform:none;border-bottom-color:var(--line-soft)}
+    .vc-pager__btn{padding:0 14px}
+    .vc-tabs{margin:0 0 16px}
+    .sub-table{overflow:visible;margin-bottom:8px}
+    .sub-table .vc-table{min-width:0}
+    .sub-table .vc-input.cell,.sub-table .vc-select.cell{height:28px;line-height:26px;font-size:13px;width:100%;min-width:76px}
+    .sub-table td.wrap{white-space:normal;line-height:1.6;color:var(--gray)}
+    .score-table td{vertical-align:middle}
+    .score-sum{margin-top:10px;padding:10px 14px;border:1px solid var(--line-soft);border-radius:6px;background:var(--bg-soft);color:var(--gray);line-height:1.8}
+    .score-sum b{color:var(--ink);font-family:var(--font-mono);font-weight:600}
+    .flag-bad{color:var(--err);white-space:nowrap}
+    .flag-ok{color:var(--gray);white-space:nowrap}
+    /* 2026-12-30：过程记录参照隐患整改过程记录样式（时间线、时间倒序） */
+    .timeline{display:flex;flex-direction:column}
+    .tl-node{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:12px;position:relative;padding-bottom:14px}
+    .tl-node:last-child{padding-bottom:0}
+    .tl-node:not(:last-child)::before{content:'';position:absolute;left:7px;top:14px;bottom:0;width:2px;background:var(--line)}
+    .tl-dot{width:16px;height:16px;border-radius:50%;border:3px solid var(--teal);background:var(--panel-bg);margin-top:3px;position:relative;z-index:1}
+    .tl-node:first-child .tl-dot{background:var(--teal)}
+    .tl-content{border:1px solid var(--line-soft);border-radius:4px;background:var(--bg-soft);padding:8px 12px}
+    .tl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .tl-step{font-weight:600;color:var(--ink)}
+    .tl-time{color:var(--gray);font-size:12px}
+    .tl-op{color:var(--gray);font-size:12px}
+    .tl-note{margin-top:4px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+    /* 2026-12-30：考核责任人弹窗 */
+    .vc-modal.owner-modal{width:min(420px,94vw)}
+    .owner-list{display:flex;flex-wrap:wrap;gap:8px}
+    .owner-chip{display:inline-block;padding:4px 10px;border-radius:3px;background:var(--info-bg);color:var(--teal);font-size:13px}
+    /* 2026-12-27：操作列固定右侧（表头与单元格同步置顶，避免横向滚动时表头被其他列覆盖） */
+    .vc-table th.vc-table__ops{position:sticky;right:0;z-index:5;background:var(--table-head-bg);box-shadow:-1px 0 0 var(--panel-line)}
+    .vc-table td.vc-table__ops{position:sticky;right:0;z-index:4;background:var(--table-sticky-bg);box-shadow:-1px 0 0 var(--panel-line)}
+    .vc-table tbody tr:hover td.vc-table__ops{background:var(--table-sticky-hover)}
+    .vc-table tbody tr.is-selected td.vc-table__ops{background:var(--info-bg)}
+    @media(max-width:1000px){.vc-search{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.field.span2,.field.span3{grid-column:1/-1}}
+    @media(max-width:640px){.page{padding:12px}.page-head{gap:12px;align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}.vc-search{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.field.span2,.field.span3{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head"><h1 id="title">考核任务</h1><div class="actions" id="actions"></div></header>
+    <section class="vc-search" id="query" data-ops-inline="true" data-ops-start="4"></section>
+    <section class="panel list" id="list">
+      <div class="vc-table__wrap">
+        <table class="vc-table vc-table--freeze" id="table"><colgroup id="cols"></colgroup><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+      </div>
+      <footer class="vc-pager" id="pager"></footer>
+    </section>
+    <section class="panel form" id="form" hidden></section>
+  </main>
+  <div class="vc-modal__mask" id="ownerMask" hidden></div>
+  <div class="vc-modal owner-modal" id="ownerDialog" role="dialog" aria-modal="true" aria-labelledby="ownerTitle" hidden>
+    <div class="vc-modal__head"><h3 id="ownerTitle">考核责任人</h3><button class="vc-modal__close" type="button" id="ownerClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="vc-modal__body" id="ownerBody"></div>
+    <div class="vc-modal__foot"><button class="vc-btn" type="button" id="ownerOk">关闭</button></div>
+  </div>
+  <div class="vc-toast" id="toast" hidden></div>
+  <script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURRENT_USER=(()=>{try{return localStorage.getItem('waterplant.user')||'演示账号'}catch(e){return '演示账号'}})();
+function now(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace('T',' ')}
+function todayStr(){return now().slice(0,10)}
+function addDays(n){const d=new Date(Date.now()+n*86400000);const p=x=>String(x).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
+function isOverdue(t){return !t.voided&&t.status==='已逾期'}
+function refreshOverdue(){
+  const td=todayStr(),tm=now();
+  TASKS.forEach(t=>{
+    if(t.voided)return;
+    if(['待接单','考核中'].includes(t.status)&&t.deadline&&t.deadline<td){
+      const before=t.status;t.status='已逾期';t.logs=t.logs||[];
+      t.logs.push({time:tm,actor:'系统',action:'自动逾期',note:'当前时间超过截止日期（'+t.deadline+'）且状态为'+before+'，系统自动置为已逾期'});
+    }
+  });
+}
+function nextTaskCode(){const n=now();const pref='AT'+n.slice(2,4)+n.slice(5,7)+n.slice(8,10);let max=0;TASKS.forEach(t=>{if(String(t.code).startsWith(pref))max=Math.max(max,+String(t.code).slice(pref.length)||0)});return pref+String(max+1).padStart(3,'0')}
+function toast(msg){const t=$('toast');if(!t)return;t.textContent=msg;t.hidden=false;clearTimeout(window._tt);window._tt=setTimeout(()=>t.hidden=true,3500)}
+function button(text,fn,cls='',disabled=false){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
+const round1=n=>Math.round((Number(n)||0)*10)/10;
+const fmt=n=>n==null?'—':String(round1(n));
+const numVal=v=>v===''||v==null?null:Number(v);
+
+const ITEMS={
+  AI001:{name:'巡检准时率',dimension:'工作效率',type:'客观指标',source:'巡检工单',metric:'巡检准时率',
+    caliber:'巡检准时率 = 按期完成巡检工单数 ÷ 应完成巡检工单数 × 100%\n按期完成巡检工单数：统计周期内状态为“已完成”且完成时间≤计划结束时间的巡检工单数。\n应完成巡检工单数：统计周期内计划结束时间落在本周期内的巡检工单总数。',
+    standard:'按期完成率≥98%得100分，每低1个百分点扣5分，低于85%得0分；按巡检工单计划完成时间统计。',refData:'96.4%'},
+  AI002:{name:'保养准时率',dimension:'工作效率',type:'客观指标',source:'保养工单',metric:'保养准时率',
+    caliber:'保养准时率 = 按期完成保养工单数 ÷ 应完成保养工单数 × 100%\n按期完成保养工单数：统计周期内状态为“已保养”且完成时间≤计划结束时间的保养工单数。\n应完成保养工单数：统计周期内计划结束时间落在本周期内的保养工单总数。',
+    standard:'按期完成率≥95%得100分，每低1个百分点扣4分，低于80%得0分；以保养工单计划完成时间统计。',refData:'93.3%'},
+  AI003:{name:'保养完成率',dimension:'工作效率',type:'客观指标',source:'保养工单',metric:'保养完成率',
+    caliber:'保养完成率 = 已保养工单数 ÷ 应完成保养工单数 × 100%\n已保养工单数：统计周期内是否完成为“是”的保养工单数。\n应完成保养工单数：统计周期内计划结束时间落在本周期内的保养工单总数。',
+    standard:'完成率≥95%得100分，每低1个百分点扣4分，低于80%得0分；以已保养工单数÷计划保养工单数计算。',refData:'96.7%'},
+  AI004:{name:'现场问题发现与处置',dimension:'工作质量',type:'人工指标',source:'—',metric:'—',caliber:'—',standard:'按问题发现质量、处置闭环情况分档评分：优秀90–100分、良好75–89分、合格60–74分、待改进0–59分。',refData:'—'},
+  AI005:{name:'团队协作与沟通',dimension:'团队协作',type:'人工指标',source:'—',metric:'—',caliber:'—',standard:'依据跨班组协作、信息传递与配合情况评分，需填写评分说明；出现推诿影响生产的，每次扣10分。',refData:'—'}
+};
+const SCHEMES={
+  'AS0001':{name:'生产运行部月度绩效考核方案',items:[['AI001',25],['AI002',25],['AI003',20],['AI004',20],['AI005',10]]},
+  'AS0002':{name:'生产运行部班组月度考核方案',items:[['AI001',35],['AI002',25],['AI003',20],['AI004',15],['AI005',5]]},
+  'AS0003':{name:'设备管理部月度绩效考核方案',items:[['AI002',30],['AI003',35],['AI004',20],['AI005',15]]},
+  'AS0004':{name:'水质化验室月度绩效考核方案',items:[['AI001',20],['AI004',45],['AI005',35]]},
+  'AS0007':{name:'设备管理部班组月度考核方案',items:[['AI002',30],['AI003',30],['AI004',20],['AI005',20]]}
+};
+const STATUS_TAG={'待接单':'vc-tag--muted','考核中':'vc-tag--info','已考核':'vc-tag--ok','已逾期':'vc-tag--err'};
+const GRADE_TAG={'优秀':'vc-tag--ok','良好':'vc-tag--info','合格':'vc-tag--warn','待改进':'vc-tag--err'};
+
+const SCORER_LIST=['张海峰','刘建国','马文华'];
+const DEFAULT_TIERS=[{level:'优秀',max:100,min:90},{level:'良好',max:89,min:75},{level:'合格',max:74,min:60},{level:'待改进',max:59,min:0}];
+
+const PLANS={
+  'AP261205':{startDate:'2026-12-01',endDate:'2026-12-31',plant:'江陵污水厂',createdBy:'刘建国',createdAt:'2026-12-01 08:50:00'},
+  'AP261203':{startDate:'2026-12-01',endDate:'2026-12-22',plant:'江陵污水厂',createdBy:'刘建国',createdAt:'2026-12-01 08:40:00'},
+  'AP261201':{startDate:'2026-12-01',endDate:'2026-12-20',plant:'江陵污水厂',createdBy:'张海峰',createdAt:'2026-12-01 08:30:00'},
+  'AP261204':{startDate:'2026-12-01',endDate:'2026-12-19',plant:'江陵污水厂',createdBy:'马文华',createdAt:'2026-12-01 08:35:00'},
+  'AP261202':{startDate:'2026-12-01',endDate:'2026-12-18',plant:'江陵污水厂',createdBy:'张海峰',createdAt:'2026-12-01 08:25:00'},
+  'AP261101':{startDate:'2026-11-01',endDate:'2026-11-20',plant:'江陵污水厂',createdBy:'刘建国',createdAt:'2026-11-01 08:40:00'}
+};
+function buildTask(def){
+  const sc=SCHEMES[def.schemeCode];
+  const items=sc.items.map(([code,weight])=>{
+    const m=ITEMS[code];
+    let score='';if(def.scores&&Object.prototype.hasOwnProperty.call(def.scores,code))score=def.scores[code];
+    return {code,name:m.name,dimension:m.dimension,type:m.type,weight,source:m.source,metric:m.metric,caliber:m.caliber,dataValue:m.refData,standard:m.standard,tiers:m.tiers||DEFAULT_TIERS,score,note:(def.notes&&def.notes[code])||''};
+  });
+  const recv=['考核中','已考核'].includes(def.status);
+  const firstLog=def.logs&&def.logs[0]?def.logs[0].time:'';
+  const receivedBy=def.receivedBy!==undefined?def.receivedBy:(recv?def.scorer:'');
+  const receivedAt=def.receivedAt!==undefined?def.receivedAt:(recv?(firstLog||def.updatedAt||''):'');
+  const pubLog=(def.logs||[]).slice().reverse().find(l=>l.action==='结果发布');
+  const publishedAt=def.publishedAt!==undefined?def.publishedAt:(pubLog?pubLog.time:'');
+  const publisher=def.publisher!==undefined?def.publisher:(pubLog?pubLog.actor:'');
+  const pi=PLANS[def.planCode]||{};
+  const startDate=def.startDate||pi.startDate||'';
+  const endDate=def.endDate||pi.endDate||def.deadline||'';
+  const plant=def.plant||pi.plant||'江陵污水厂';
+  const createdBy=def.createdBy||pi.createdBy||'';
+  const createdAt=def.createdAt||pi.createdAt||firstLog||def.updatedAt||'';
+  const completedAt=def.completedAt!==undefined?def.completedAt:(def.submittedAt||'');
+  return Object.assign({schemeCode:def.schemeCode,schemeName:sc.name,submittedAt:'',submittedBy:'',returnReason:'',logs:[],finalTotal:null,createdAt:def.updatedAt||'',updatedAt:def.updatedAt||''},def,{receivedBy,receivedAt,publishedAt,publisher,startDate,endDate,plant,createdBy,createdAt,completedAt,items});
+}
+let TASKS=[
+  buildTask({code:'AT261201013',planCode:'AP261205',planName:'2026年12月设备管理部班组月度考核',schemeCode:'AS0007',period:'2026年12月',target:'电仪班',targetType:'班组',dept:'设备管理部',team:'',scorer:'刘建国',deadline:'2026-12-31',status:'待接单',updatedAt:'2026-12-01 08:51:00',logs:[]}),
+  buildTask({code:'AT261201014',planCode:'AP261205',planName:'2026年12月设备管理部班组月度考核',schemeCode:'AS0007',period:'2026年12月',target:'机修班',targetType:'班组',dept:'设备管理部',team:'',scorer:'刘建国',deadline:'2026-12-31',status:'考核中',updatedAt:'2026-12-29 16:05:00',scores:{AI002:90,AI003:88},logs:[{time:'2026-12-29 15:20:00',actor:'刘建国',action:'接单',note:'考核责任人接单，进入考核'}]}),
+  buildTask({code:'AT261201012',planCode:'AP261203',planName:'2026年12月设备管理部个人月度考核',schemeCode:'AS0003',period:'2026年12月',target:'陈志刚',targetType:'个人',dept:'设备管理部',team:'维修班',scorer:'刘建国',deadline:'2026-12-22',status:'已考核',updatedAt:'2026-12-18 14:25:00',scores:{AI002:92,AI003:90,AI004:84,AI005:86},notes:{AI004:'维修班组隐患处置闭环及时。',AI005:'与运行班组协作顺畅。'},submittedAt:'2026-12-18 14:20:00',submittedBy:'刘建国',logs:[{time:'2026-12-18 14:20:00',actor:'刘建国',action:'提交评分',note:'提交复核'}]}),
+  buildTask({code:'AT261201010',planCode:'AP261204',planName:'2026年12月水质化验室个人月度考核',schemeCode:'AS0004',period:'2026年12月',target:'吴静',targetType:'个人',dept:'水质化验室',team:'化验班',scorer:'马文华',deadline:'2026-12-19',status:'已考核',updatedAt:'2026-12-18 16:45:00',scores:{AI001:92,AI004:80,AI005:85},notes:{AI004:'化验复核认真，部分原始记录签字缺失。',AI005:'交接班沟通顺畅。'},submittedAt:'2026-12-18 16:40:00',submittedBy:'马文华',logs:[{time:'2026-12-18 16:40:00',actor:'马文华',action:'提交评分',note:'提交复核'}]}),
+  buildTask({code:'AT261201008',planCode:'AP261203',planName:'2026年12月设备管理部个人月度考核',schemeCode:'AS0003',period:'2026年12月',target:'刘洋',targetType:'个人',dept:'设备管理部',team:'维修班',scorer:'刘建国',deadline:'2026-12-22',status:'考核中',updatedAt:'2026-12-19 10:05:00',scores:{AI002:95,AI003:90,AI004:85,AI005:90},notes:{AI004:'设备隐患闭环跟踪到位。',AI005:'跨班组配合良好。'},logs:[]}),
+  buildTask({code:'AT261201007',planCode:'AP261202',planName:'2026年12月生产运行部班组月度考核',schemeCode:'AS0002',period:'2026年12月',target:'运行二班',targetType:'班组',dept:'生产运行部',team:'',scorer:'张海峰',deadline:'2026-12-18',status:'已考核',updatedAt:'2026-12-17 10:30:00',scores:{AI001:88,AI002:95,AI003:90,AI004:80,AI005:88},notes:{AI004:'问题闭环及时，部分记录填写不规范。',AI005:'与运行一班交接配合正常。'},submittedAt:'2026-12-15 16:30:00',submittedBy:'张海峰',logs:[{time:'2026-12-15 16:30:00',actor:'张海峰',action:'提交评分',note:'提交复核'},{time:'2026-12-17 09:50:00',actor:'李国华',action:'复核通过',note:'复核通过，同意发布。'},{time:'2026-12-17 10:30:00',actor:'李国华',action:'结果发布',note:'考核结果已发布'}]}),
+  buildTask({code:'AT261201006',planCode:'AP261204',planName:'2026年12月水质化验室个人月度考核',schemeCode:'AS0004',period:'2026年12月',target:'孙丽',targetType:'个人',dept:'水质化验室',team:'化验班',scorer:'马文华',deadline:'2026-12-19',status:'已考核',updatedAt:'2026-12-22 10:15:00',scores:{AI001:98,AI004:88,AI005:92},notes:{AI004:'异常水样复检及时，数据记录完整。',AI005:'与运行班组沟通水质异常反馈及时。'},submittedAt:'2026-12-17 14:10:00',submittedBy:'马文华',logs:[{time:'2026-12-17 14:10:00',actor:'马文华',action:'提交评分',note:'提交复核'},{time:'2026-12-21 10:05:00',actor:'李国华',action:'复核通过',note:'复核通过，同意发布。'},{time:'2026-12-22 10:15:00',actor:'李国华',action:'结果发布',note:'考核结果已发布'}]}),
+  buildTask({code:'AT261201005',planCode:'AP261205',planName:'2026年12月设备管理部班组月度考核',schemeCode:'AS0007',period:'2026年12月',target:'维修班',targetType:'班组',dept:'设备管理部',team:'',scorer:'刘建国',deadline:'2026-12-31',status:'已考核',updatedAt:'2026-12-24 09:35:00',scores:{AI002:94,AI003:92,AI004:84,AI005:86},notes:{AI004:'维修班组隐患处置闭环及时。',AI005:'与运行班组协作良好。'},submittedAt:'2026-12-21 15:20:00',submittedBy:'刘建国',logs:[{time:'2026-12-21 15:20:00',actor:'刘建国',action:'提交评分',note:'提交复核'},{time:'2026-12-24 09:30:00',actor:'李国华',action:'复核通过',note:'复核通过，同意发布。'}]}),
+  buildTask({code:'AT261201004',planCode:'AP261202',planName:'2026年12月生产运行部班组月度考核',schemeCode:'AS0002',period:'2026年12月',target:'运行一班',targetType:'班组',dept:'生产运行部',team:'',scorer:'张海峰',deadline:'2026-12-18',status:'已考核',updatedAt:'2026-12-16 11:15:00',scores:{AI001:96,AI002:96,AI003:90,AI004:85,AI005:90},notes:{AI004:'班组问题发现与闭环情况良好，交接记录完整。',AI005:'班组内部协作顺畅，交接班配合良好。'},submittedAt:'2026-12-16 11:10:00',submittedBy:'张海峰',logs:[{time:'2026-12-16 11:10:00',actor:'张海峰',action:'提交评分',note:'提交复核'}]}),
+  buildTask({code:'AT261201003',planCode:'AP261201',planName:'2026年12月生产运行部个人月度考核',schemeCode:'AS0001',period:'2026年12月',target:'赵磊',targetType:'个人',dept:'生产运行部',team:'运行一班',scorer:'张海峰',deadline:'2026-12-20',status:'考核中',updatedAt:'2026-12-18 16:40:00',scores:{AI001:92,AI002:96,AI003:96,AI004:82,AI005:85},notes:{AI004:'主动发现曝气池液位异常并上报，处置及时。',AI005:'与维修班协作顺畅。'},logs:[]}),
+  buildTask({code:'AT261201002',planCode:'AP261201',planName:'2026年12月生产运行部个人月度考核',schemeCode:'AS0001',period:'2026年12月',target:'李敏',targetType:'个人',dept:'生产运行部',team:'运行二班',scorer:'张海峰',deadline:'2026-12-20',status:'已考核',updatedAt:'2026-12-17 11:35:00',scores:{AI001:85,AI002:90,AI003:95,AI004:70,AI005:80},notes:{AI004:'现场问题发现较少，处置闭环基本完成。',AI005:'团队协作配合正常，跨班组交接无明显差错。'},submittedAt:'2026-12-17 11:30:00',submittedBy:'张海峰',returnReason:'',logs:[{time:'2026-12-16 09:05:00',actor:'李国华',action:'退回重评',note:'定性项“团队协作与沟通”缺少评分依据，请补充后重新提交。'},{time:'2026-12-17 11:30:00',actor:'张海峰',action:'提交评分',note:'补充评分依据后重新提交'}]}),
+  buildTask({code:'AT261201011',planCode:'AP261201',planName:'2026年12月生产运行部个人月度考核',schemeCode:'AS0001',period:'2026年12月',target:'周敏',targetType:'个人',dept:'生产运行部',team:'运行二班',scorer:'张海峰',deadline:'2026-12-20',status:'待接单',updatedAt:'2026-12-01 08:32:00',logs:[]}),
+  buildTask({code:'AT261201009',planCode:'AP261203',planName:'2026年12月设备管理部个人月度考核',schemeCode:'AS0003',period:'2026年12月',target:'何军',targetType:'个人',dept:'设备管理部',team:'电仪班',scorer:'刘建国',deadline:'2026-12-22',status:'待接单',updatedAt:'2026-12-01 08:42:00',logs:[]}),
+  buildTask({code:'AT261201001',planCode:'AP261201',planName:'2026年12月生产运行部个人月度考核',schemeCode:'AS0001',period:'2026年12月',target:'王强',targetType:'个人',dept:'生产运行部',team:'运行一班',scorer:'张海峰',deadline:'2026-12-20',status:'已考核',updatedAt:'2026-12-18 09:30:00',scores:{AI001:94,AI002:95,AI003:92,AI004:86,AI005:88},notes:{AI004:'巡检异常处置及时，现场问题记录完整。',AI005:'班组协作主动，交接信息传递准确。'},submittedAt:'2026-12-16 10:20:00',submittedBy:'张海峰',logs:[{time:'2026-12-16 10:20:00',actor:'张海峰',action:'提交评分',note:'提交复核'},{time:'2026-12-17 11:00:00',actor:'李国华',action:'复核通过',note:'复核通过，同意发布。'},{time:'2026-12-18 09:30:00',actor:'李国华',action:'结果发布',note:'考核结果已发布'}]})
+];
+
+const CFG={
+  title:'考核任务',key:'code',
+  filters:[
+    {key:'code',label:'任务单号',type:'text',keys:['code']},
+    {key:'status',label:'状态',type:'select',options:['待接单','考核中','已考核','已逾期']},
+    {key:'target',label:'考核对象',type:'text',keys:['target']},
+    {key:'scorer',label:'考核责任人',type:'text',keys:['scorer']},
+    {key:'startRange',label:'开始日期',type:'daterange',keys:['startDate']},
+    {key:'planKw',label:'计划编号或名称',type:'text',keys:['planCode','planName']}
+  ],
+  columns:[
+    {key:'code',label:'任务单号',type:'code',width:130},
+    {key:'status',label:'状态',type:'tag',width:86},
+    {key:'period',label:'考核阶段',width:104},
+    {key:'target',label:'考核对象',width:110},
+    {key:'total',label:'加权总分',type:'mono',align:'right',width:86},
+    {key:'startDate',label:'开始日期',type:'mono',width:100},
+    {key:'endDate',label:'截止日期',type:'mono',width:100},
+    {key:'scorer',label:'考核责任人',width:100},
+    {key:'receivedBy',label:'接单人',width:90},
+    {key:'receivedAt',label:'接单时间',type:'mono',width:150},
+    {key:'completedAt',label:'完成时间',type:'mono',width:150},
+    {key:'planCode',label:'计划编号',type:'mono',width:110},
+    {key:'planName',label:'计划名称',width:220},
+    {key:'createdAt',label:'创建时间',type:'mono',width:150}
+  ]
+};
+let state={page:1,size:5,query:{},draft:null,editingId:null,current:null,tab:'score',selected:new Set()};
+function scoredAll(t){return (t.items||[]).length>0&&t.items.every(it=>Number.isFinite(numVal(it.score)))}
+function calcTotal(t){
+  if(t.finalTotal!=null&&Number.isFinite(Number(t.finalTotal)))return round1(t.finalTotal);
+  if(!scoredAll(t))return null;
+  return round1(t.items.reduce((s,it)=>s+(numVal(it.score)||0)*(Number(it.weight)||0)/100,0));
+}
+function gradeOf(total){if(total==null)return '—';if(total>=90)return '优秀';if(total>=80)return '良好';if(total>=70)return '合格';return '待改进'}
+function noteRequired(it){
+  const s=numVal(it.score);
+  if(it.type==='人工指标')return true;
+  return s!=null&&Number.isFinite(s)&&s<60;
+}
+function itemFlag(t,it){
+  if(String(it.score??'').trim()==='')return {bad:false,text:'未评分'};
+  const score=numVal(it.score);
+  if(!Number.isFinite(score)||score<0||score>100)return {bad:true,text:'分数无效'};
+  if(noteRequired(it)&&!String(it.note||'').trim())return {bad:true,text:it.type==='人工指标'?'需填评分依据':'异常，需填评分依据'};
+  return {bad:false,text:'正常'};
+}
+function init(){refreshOverdue();buildQuery();renderList()}
+function buildQuery(){
+  $('query').innerHTML=CFG.filters.map(f=>{
+    if(f.type==='select')return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><select class="vc-select" id="q-${f.key}"><option value="">请选择</option>${f.options.map(o=>`<option value="${esc(o)}" ${state.query[f.key]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+    if(f.type==='daterange')return `<div class="vc-search__item range"><label>${esc(f.label)}</label><span class="range-inputs"><input class="vc-input" type="date" id="q-${f.key}-start" value="${esc(state.query[f.key+'_start']||'')}" aria-label="${esc(f.label)}开始"><span>至</span><input class="vc-input" type="date" id="q-${f.key}-end" value="${esc(state.query[f.key+'_end']||'')}" aria-label="${esc(f.label)}结束"></span></div>`;
+    return `<div class="vc-search__item"><label for="q-${f.key}">${esc(f.label)}</label><input class="vc-input" id="q-${f.key}" value="${esc(state.query[f.key]||'')}" placeholder="请输入"></div>`;
+  }).join('')+'<div class="vc-search__ops"><button class="vc-btn" type="button" id="reset">重置</button><button class="vc-btn vc-btn--primary" type="button" id="search">查询</button></div>';
+  $('reset').onclick=()=>{state.query={};state.page=1;state.selected.clear();renderList()};
+  $('search').onclick=()=>{
+    const qv={};
+    CFG.filters.forEach(f=>{
+      if(f.type==='daterange'){qv[f.key+'_start']=($('q-'+f.key+'-start').value||'').trim();qv[f.key+'_end']=($('q-'+f.key+'-end').value||'').trim();}
+      else qv[f.key]=($('q-'+f.key).value||'').trim();
+    });
+    state.query=qv;state.page=1;state.selected.clear();renderList();
+  };
+}
+function filtered(){
+  const q=state.query;
+  return TASKS.filter(r=>!r.voided).filter(r=>CFG.filters.every(f=>{
+    if(f.type==='daterange'){
+      const s=q[f.key+'_start'],e=q[f.key+'_end'];if(!s&&!e)return true;
+      const v=String(r[f.keys[0]]??'');if(s&&v<s)return false;if(e&&v>e)return false;return true;
+    }
+    const val=q[f.key];if(!val)return true;
+    if(f.type==='select')return r[f.key]===val;
+    const keys=f.keys||[f.key];return keys.some(k=>String(r[k]??'').toLowerCase().includes(val.toLowerCase()));
+  })).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
+}
+function cellValue(r,c){
+  if(c.key==='total')return fmt(scoreSum(r));
+  if(c.key==='grade')return gradeOf(calcTotal(r));
+  if(c.key==='schemeName')return [r.schemeCode,r.schemeName].filter(Boolean).join(' ');
+  return r[c.key];
+}
+function setActions(items){$('actions').replaceChildren(...items)}
+function setupTable(){
+  const cols=CFG.columns;let total=0;
+  $('cols').innerHTML=cols.map(c=>`<col style="width:${c.width||120}px">`).join('');
+  $('thead').innerHTML='<tr>'+cols.map((c,i)=>{total+=(c.width||120);const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');return `<th${cls.length?` class="${cls.join(' ')}"`:''}>${esc(c.label)}</th>`}).join('')+'</tr>';
+  $('table').style.setProperty('--table-min',total+'px');
+}
+function renderList(){
+  state.draft=null;state.editingId=null;state.current=null;
+  $('title').textContent='考核任务';$('query').hidden=false;$('list').hidden=false;$('form').hidden=true;
+  setActions([]);
+  buildQuery();
+  const data=filtered(),pages=Math.max(1,Math.ceil(data.length/state.size));state.page=Math.min(state.page,pages);
+  const visible=data.slice((state.page-1)*state.size,state.page*state.size);
+  setupTable();
+  $('tbody').innerHTML=visible.map(r=>{
+    const id=esc(r.code);
+    const cells=CFG.columns.map((c,i)=>{
+      const v=cellValue(r,c);let h;
+      if(c.type==='code'&&i===0)h=`<button class="vc-table__link" type="button" data-open="${id}">${esc(v)}</button>`;
+      else if(c.key==='status')h=`<span class="vc-tag ${STATUS_TAG[v]||'vc-tag--info'}">${esc(v)}</span>`;
+      else if(c.type==='tag')h=`<span class="vc-tag ${GRADE_TAG[v]||'vc-tag--info'}">${esc(v)}</span>`;
+      else h=esc(v===''||v==null?'—':v);
+      const cls=[];if(i===0&&c.type==='code')cls.push('vc-table__id','vc-table__mono');if(c.type==='mono')cls.push('vc-table__mono');if(c.align==='right')cls.push('vc-table__num');
+      return `<td${cls.length?` class="${cls.join(' ')}"`:''}>${h}</td>`;
+    }).join('');
+    return `<tr>${cells}</tr>`;
+  }).join('')||`<tr><td class="empty" colspan="${CFG.columns.length}">暂无数据</td></tr>`;
+  document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{const t=TASKS.find(x=>x.code===el.dataset.open);if(t)openDetail(t)});
+  $('pager').innerHTML=`<span class="vc-pager__total">共 ${data.length} 条</span><span class="vc-pager__info">第 ${state.page} / ${pages} 页</span><div class="vc-pager__right"><select class="vc-pager__size" id="pageSize" aria-label="每页条数">${[5,10,20,50].map(n=>`<option value="${n}" ${n===state.size?'selected':''}>${n}条/页</option>`).join('')}</select><button class="vc-pager__btn" id="prevPage" type="button" ${state.page===1?'disabled':''}>上一页</button><button class="vc-pager__btn" id="nextPage" type="button" ${state.page===pages?'disabled':''}>下一页</button></div>`;
+  $('pageSize').onchange=e=>{state.size=+e.target.value;state.page=1;renderList()};
+  $('prevPage').onclick=()=>{state.page--;renderList()};$('nextPage').onclick=()=>{state.page++;renderList()};
+}
+function stage(title,items){$('title').textContent=title;$('query').hidden=true;$('list').hidden=true;$('form').hidden=false;setActions(items);$('form').scrollTop=0}
+function valText(v){if(Array.isArray(v))return v.length?v.join('、'):'—';return v===''||v==null?'—':v}
+function layoutFields(fields){const out=(fields||[]).map(f=>Object.assign({},f));let col=0,rowStart=0;for(let i=0;i<out.length;i++){let sp=Math.max(1,Math.min(3,out[i].span||1));if(col+sp>3){if(i>rowStart){out[i-1].span=(out[i-1].span||1)+(3-col)}col=0;rowStart=i}out[i].span=Math.max(1,Math.min(3,sp));col=(col+out[i].span)%3}if(col>0&&out.length){out[out.length-1].span=Math.min(3,(out[out.length-1].span||1)+(3-col))}return out}
+function staticGrid(fields,r){fields=layoutFields(fields);return `<div class="grid">${fields.map(f=>`<div class="field ${f.span===3?'span3':f.span===2?'span2':''}"><label>${esc(f.label)}</label><div class="value"><span class="mtext">${esc(valText(f.get?f.get(r):r[f.key]))}</span></div></div>`).join('')}</div>`}
+function staticTable(cols,rows){
+  return `<div class="vc-table__wrap sub-table"><table class="vc-table"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${(rows||[]).map(row=>`<tr>${cols.map(c=>`<td${c.wrap?' class="wrap"':''}>${esc(valText(c.get(row)))}</td>`).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${cols.length}">暂无数据</td></tr>`}</tbody></table></div>`;
+}
+/* ---------- 考核任务单（工单形式）详情与处理 ---------- */
+function metricVal(it){return (it.type==='客观指标'&&it.metric&&it.metric!=='—')?(it.metric+(it.dataValue?'/'+it.dataValue:'')):'—';}
+function refText(it){return (it.type==='客观指标'&&it.dataValue)?((it.source&&it.source!=='—'?it.source+'：':'')+it.dataValue):'—';}
+function tierOf(it){
+  const raw=String(it.score??'').trim();if(raw==='')return '—';
+  const v=Number(raw);if(!Number.isFinite(v)||v<0||v>100)return '—';
+  const tiers=Array.isArray(it.tiers)&&it.tiers.length?it.tiers:DEFAULT_TIERS;
+  const hit=tiers.find(t=>t&&t.max!==''&&t.min!==''&&v<=Number(t.max)&&v>=Number(t.min));
+  return hit?hit.level:'—';
+}
+function scoreCols(){
+  return [
+    {label:'序号',get:it=>it._i},{label:'编码',get:it=>it.code},{label:'考核项',get:it=>it.name},{label:'权重(%)',get:it=>it.weight},
+    {label:'客观指标/指标值',get:it=>metricVal(it)},
+    {label:'评分得分',get:it=>it.score===''?'—':it.score},{label:'加权得分',get:it=>round1((numVal(it.score)||0)*(Number(it.weight)||0)/100)},
+    {label:'质量分档',get:it=>tierOf(it)},
+    {label:'评分说明',get:it=>it.standard||'—',wrap:true}
+  ];
+}
+function scoreSum(t){
+  let any=false,s=0;
+  (t.items||[]).forEach(it=>{const v=numVal(it.score);if(String(it.score??'').trim()!==''&&Number.isFinite(v)){any=true;s+=v*(Number(it.weight)||0)/100}});
+  return any?round1(s):null;
+}
+function curTask(){return TASKS.find(x=>x.code===state.current)}
+function statusTag(s){return `<span class="vc-tag ${STATUS_TAG[s]||'vc-tag--info'}">${esc(s)}</span>`}
+function detailField(label,html,span3){return `<div class="field${span3?' span3':''}"><label>${esc(label)}</label><div class="value">${html}</div></div>`}
+function txtHtml(v){return `<span class="mtext">${esc(valText(v))}</span>`}
+function detailFields(t){
+  const list=[
+    ['任务单号',txtHtml(t.code)],['状态',statusTag(t.status)],['考核对象',txtHtml(t.target)],
+    ['考核对象类型',txtHtml(t.targetType)],['所属部门',txtHtml(t.dept)],
+    ['考核方案',txtHtml(t.schemeName||'—')],
+    ['计划编号',txtHtml(t.planCode||'—')],['考核计划',txtHtml(t.planName||'—')],
+    ['考核阶段',txtHtml(t.period||'—')],
+    ['开始日期',txtHtml(t.startDate||'—')],['截止日期',txtHtml(t.endDate||'—')],
+    ['加权总分',`<span class="mtext" id="totalField">${esc(scoreSum(t)==null?'—':fmt(scoreSum(t)))}</span>`],
+    ['所属工厂',txtHtml(t.plant||'—')],['创建人',txtHtml(t.createdBy||'—')],['创建时间',txtHtml(t.createdAt||'—')],
+    ['接单人',txtHtml(t.receivedBy||'—')],['接单时间',txtHtml(t.receivedAt||'—')],['完成时间',txtHtml(t.completedAt||'—')]
+  ];
+  if(t.returnReason)list.push(['退回原因',txtHtml(t.returnReason),true]);
+  return list;
+}
+function closeOwners(){if($('ownerMask'))$('ownerMask').hidden=true;if($('ownerDialog'))$('ownerDialog').hidden=true}
+function openOwners(t){
+  const scorers=String(t.scorer||'').split(/[、,，]/).map(x=>x.trim()).filter(Boolean);
+  const chips=arr=>arr.length?`<div class="owner-list">${arr.map(n=>`<span class="owner-chip">${esc(n)}</span>`).join('')}</div>`:'<span class="vc-muted">—</span>';
+  $('ownerBody').innerHTML=chips(scorers);
+  $('ownerMask').hidden=false;$('ownerDialog').hidden=false;
+  $('ownerOk').onclick=closeOwners;$('ownerClose').onclick=closeOwners;$('ownerMask').onclick=closeOwners;
+}
+function taskActions(t){
+  const btns=[button('返回列表',renderList,'vc-btn'),button('考核责任人',()=>openOwners(t),'vc-btn')];
+  if(t.status==='待接单')btns.push(button('接单',()=>acceptTask(t,true),'vc-btn vc-btn--primary'));
+  if(t.status==='考核中'){btns.push(button('保存',saveDraft,'vc-btn'));btns.push(button('提交',submitScore,'vc-btn vc-btn--primary'))}
+  if(t.status==='已逾期')btns.push(button('重新生成',()=>regenerateTask(t,true),'vc-btn vc-btn--primary'));
+  return btns;
+}
+function openDetail(t){
+  if(!t)return;
+  state.current=t.code;state.tab='score';state.draft=JSON.parse(JSON.stringify(t));
+  stage('考核任务单',taskActions(t));
+  drawDetail();
+}
+function logTableHtml(t){
+  const logs=(t.logs||[]).slice().reverse();
+  if(!logs.length)return '<div class="empty">暂无过程记录</div>';
+  return `<div class="timeline">${logs.map(l=>`<div class="tl-node"><span class="tl-dot"></span><div class="tl-content"><div class="tl-head"><span class="tl-step">${esc(l.action||'—')}</span><span class="tl-time">${esc(l.time||'—')}</span><span class="tl-op">${esc(l.actor||'')}</span></div>${l.note?`<div class="tl-note">${esc(l.note)}</div>`:''}</div></div>`).join('')}</div>`;
+}
+function scoreTableHtml(t){
+  const items=t.items||[];
+  if(t.status!=='考核中'){
+    const rows=items.map((it,i)=>Object.assign({_i:i+1},it));
+    return staticTable(scoreCols(),rows);
+  }
+  let html='<div class="vc-table__wrap sub-table"><table class="vc-table score-table"><colgroup><col style="width:44px"><col style="width:86px"><col style="width:150px"><col style="width:68px"><col style="width:140px"><col style="width:92px"><col style="width:84px"><col style="width:86px"><col></colgroup><thead><tr><th>序号</th><th>编码</th><th>考核项</th><th>权重(%)</th><th>客观指标/指标值</th><th>评分得分</th><th>加权得分</th><th>质量分档</th><th>评分说明</th></tr></thead><tbody>';
+  html+=items.map((it,i)=>{
+    const w=round1((numVal(it.score)||0)*(Number(it.weight)||0)/100);
+    return `<tr><td>${i+1}</td><td class="vc-table__mono">${esc(it.code)}</td><td>${esc(it.name)}</td><td>${esc(it.weight)}</td><td>${esc(metricVal(it))}</td>
+      <td><input class="vc-input cell" type="number" min="0" max="100" step="0.1" data-si="${i}" value="${esc(it.score)}" aria-label="${esc(it.name)}评分得分"></td>
+      <td id="w-${i}">${esc(w)}</td>
+      <td id="t-${i}">${esc(tierOf(it))}</td>
+      <td style="white-space:normal;line-height:1.5;color:var(--gray)">${esc(it.standard||'—')}</td></tr>`;
+  }).join('');
+  html+='</tbody></table></div>';
+  return html;
+}
+function drawDetail(){
+  const src=curTask();if(!src)return;
+  const t=src.status==='考核中'?state.draft:src;
+  let html='<div class="vc-section-head" style="margin-top:0"><h2>基础信息</h2></div><div class="grid">'+detailFields(t).map(f=>detailField(f[0],f[1],f[2])).join('')+'</div>';
+  html+=`<div class="vc-tabs" role="tablist" style="margin-top:18px">
+    <button type="button" class="vc-tabs__item ${state.tab==='score'?'vc-tabs__item--active':''}" data-tab="score">考核项</button>
+    <button type="button" class="vc-tabs__item ${state.tab==='log'?'vc-tabs__item--active':''}" data-tab="log">过程记录</button>
+  </div>`;
+  html+=`<div data-tabpanel="score" ${state.tab==='score'?'':'hidden'}>${scoreTableHtml(t)}</div>`;
+  html+=`<div data-tabpanel="log" ${state.tab==='log'?'':'hidden'}>${logTableHtml(t)}</div>`;
+  html+='<p class="vc-error" id="error" role="alert"></p>';
+  $('form').innerHTML=html;
+  $('form').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;$('form').querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('vc-tabs__item--active',x===b));$('form').querySelectorAll('[data-tabpanel]').forEach(p=>p.hidden=p.dataset.tabpanel!==state.tab)});
+  if(t.status==='考核中')bindScoreInputs();
+}
+function bindScoreInputs(){
+  $('form').querySelectorAll('[data-si]').forEach(inp=>inp.oninput=()=>{const i=+inp.dataset.si;state.draft.items[i].score=inp.value===''?'':inp.value;updateScoreSummary()});
+  updateScoreSummary();
+}
+function updateScoreSummary(){
+  const t=state.draft,items=t.items||[];
+  items.forEach((it,i)=>{
+    const w=round1((numVal(it.score)||0)*(Number(it.weight)||0)/100);
+    const wEl=$('w-'+i);if(wEl)wEl.textContent=String(w);
+    const tEl=$('t-'+i);if(tEl)tEl.textContent=tierOf(it);
+  });
+  const total=scoreSum(t);
+  const tv=$('totalField');if(tv)tv.textContent=total==null?'—':fmt(total);
+}
+function collectScoreInputs(){
+  const t=state.draft;
+  (t.items||[]).forEach((it,i)=>{const si=$('form').querySelector(`[data-si="${i}"]`);if(si)it.score=si.value===''?'':si.value});
+  return t;
+}
+function showFormError(msg){const e=$('error');if(e){e.textContent=msg;e.scrollIntoView({block:'center'})}}
+function validateScore(t,mode){
+  for(let i=0;i<t.items.length;i++){
+    const it=t.items[i];
+    if(String(it.score??'').trim()===''){
+      if(mode==='submit')return '第 '+(i+1)+' 行「'+it.name+'」尚未评分';
+      continue;
+    }
+    const v=numVal(it.score);
+    if(!Number.isFinite(v)||v<0||v>100)return '第 '+(i+1)+' 行「'+it.name+'」评分须为 0–100 的数字';
+  }
+  return '';
+}
+function acceptTask(t,keepDetail){
+  if(t.status!=='待接单')return;
+  const tm=now();t.status='考核中';t.receivedBy=t.scorer;t.receivedAt=tm;t.updatedAt=tm;t.logs=t.logs||[];
+  t.logs.push({time:tm,actor:t.scorer,action:'接单',note:'评分人接单，进入评分'});
+  if(keepDetail)openDetail(t);else renderList();
+}
+function saveDraft(){
+  const t=collectScoreInputs();const err=validateScore(t,'draft');
+  if(err){showFormError(err);return}
+  const tm=now();t.status='考核中';t.updatedAt=tm;
+  Object.assign(curTask(),JSON.parse(JSON.stringify(t)));
+  openDetail(curTask());
+}
+function submitScore(){
+  const t=collectScoreInputs();const err=validateScore(t,'submit');
+  if(err){showFormError(err);return}
+  t.items.forEach(it=>{it.score=Number(it.score)});
+  const tm=now(),total=calcTotal(t);
+  t.status='已考核';t.submittedAt=tm;t.completedAt=tm;t.submittedBy=t.scorer;t.returnReason='';t.finalTotal=null;t.updatedAt=tm;t.logs=t.logs||[];
+  t.logs.push({time:tm,actor:t.scorer,action:'提交评分',note:'提交复核，加权总分 '+fmt(total)});
+  Object.assign(curTask(),JSON.parse(JSON.stringify(t)));
+  openDetail(curTask());
+}
+function regenerateTask(t,openNew){
+  if(t.status!=='已逾期')return;
+  const tm=now();
+  const nt=JSON.parse(JSON.stringify(t));
+  nt.code=nextTaskCode();nt.status='待接单';nt.deadline=addDays(7);nt.updatedAt=tm;nt.createdAt=tm;nt.submittedAt='';nt.completedAt='';nt.submittedBy='';nt.receivedBy='';nt.receivedAt='';nt.returnReason='';nt.logs=[{time:tm,actor:CURRENT_USER,action:'重新生成',note:'原任务单 '+t.code+'（已逾期）已作废，重新生成待接单任务单'}];
+  nt.items.forEach(it=>{it.score='';it.note=''});
+  t.voided=true;t.updatedAt=tm;
+  TASKS.push(nt);
+  if(openNew)openDetail(nt);else renderList();
+}
+init();
+  </script>
+</body>
+</html>
